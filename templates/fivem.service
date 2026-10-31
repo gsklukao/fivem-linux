@@ -1,0 +1,108 @@
+# =============================================================================
+# fivem.service — FXServer (FiveM) no servidor
+# -----------------------------------------------------------------------------
+# Instalar:  /etc/systemd/system/fivem.service
+# Recarregar: systemctl daemon-reload
+# Operar:    systemctl start|stop|restart fivem
+# Logs:      journalctl -u fivem -f    (ou -b -o cat)
+#
+# Decisoes:
+#  - roda como usuario de sistema "fivem", nunca como root;
+#  - sandbox do systemd: / somente leitura, sem home, sem devices, sem caps;
+#  - limites de cgroup para o servidor nao competir com o roteador/DNS/DHCP;
+#  - KillSignal=SIGINT: o FXServer trata Ctrl+C para desligar salvando dados.
+#
+# Estado: F1 (LAN only). Nada publicado na WAN.
+# =============================================================================
+
+[Unit]
+Description=FiveM FXServer (LAN lab) - by XxKingxX
+Documentation=https://docs.fivem.net/docs/server-manual/
+After=network-online.target
+Wants=network-online.target
+# Nao amarrar em network-online para nao travar boot se o WAN demorar:
+# o FXServer sobe, falha no login e o Restart cuida disso.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=fivem
+Group=fivemadm
+WorkingDirectory=/opt/fivem/server-data
+Environment=HOME=/opt/fivem
+# F2: dados do txAdmin (painel, admins, bans) dentro do server-data.
+Environment=TXHOST_DATA_PATH=/opt/fivem/server-data/txData
+# +exec server.cfg carrega a configuracao do diretorio de trabalho.
+ExecStartPre=/usr/local/sbin/fivem-preflight
+# PROBLEMA: o FXServer encerra com "Quitting: Ctrl-C pressed in server console"
+# quando o stdin chega em EOF — e o systemd entrega /dev/null por padrao, o que
+# gera EOF imediato. Solucao: abrir um FIFO em modo leitura+escrita (nao
+# bloqueia e nao entrega dados); as leituras do console ficam esperando para
+# sempre. O "exec" mantem o PID principal = FXServer, para o Restart funcionar.
+RuntimeDirectory=fivem
+RuntimeDirectoryMode=0750
+ExecStartPre=-/usr/bin/mkfifo -m 600 /run/fivem/stdin
+# F2: SEM "+exec server.cfg". Nesse modo o FXServer inicia o txAdmin
+# (componente monitor) na 40120, e o txAdmin sobe o servidor usando o cfg
+# gerenciado por ele (autostart=true apos a configuracao inicial).
+# ATENCAO: neste modo o stdin do FIFO vai para o monitor, NAO para o servidor
+# de jogo — "fivem send/say" so funcionam no modo classico. O console do dia a
+# dia e o painel; o FIFO fica como console do monitor (recuperacao).
+ExecStart=/bin/sh -c 'exec 0<>/run/fivem/stdin; exec /opt/fivem/current/run.sh'
+# SIGINT = desligamento gracioso do FXServer (salva e fecha).
+# KillMode=mixed: o SIGINT vai SO para o processo principal (o monitor do
+# txAdmin), que manda "quit" no console do servidor filho e espera ele sair.
+# No modo padrao (control-group), o systemd mandava SIGINT tambem no filho ao
+# mesmo tempo -> o servidor morria com SIGSEGV em vez de desligar limpo.
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutStopSec=90
+# Restart=always (e nao on-failure): quando falta a license key o FXServer
+# encerra com codigo 0, e o on-failure nao reiniciaria. O StartLimit acima
+# evita loop infinito; "systemctl stop" continua parando de verdade.
+Restart=always
+RestartSec=5
+
+# --- cgroup: deixa 2 threads e RAM para roteador/DNS/DHCP --------------------
+CPUQuota=600%
+MemoryHigh=6G
+MemoryMax=8G
+TasksMax=4096
+LimitNOFILE=65536
+
+# --- hardening ---------------------------------------------------------------
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/fivem/server-data /opt/fivem/logs
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectProc=invisible
+# Sem ProcSubset=pid: o txAdmin le /proc/uptime e, sem ele, loga
+# "[pidusage] We couldn't find uptime from /proc/uptime" a cada 60 s.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+# @system-service cobre o que o FXServer/V8 usa (threads, mmap, futex, epoll).
+# NAO usar MemoryDenyWriteExecute: o JIT do V8 precisa de pagina executavel.
+SystemCallFilter=@system-service
+UMask=0027
+
+# --- log --------------------------------------------------------------------
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fivem
+
+[Install]
+WantedBy=multi-user.target

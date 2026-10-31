@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# =============================================================================
+# fivem-preflight — checagens rapidas antes de subir o FXServer
+#
+# Roda como ExecStartPre do fivem.service. Nao altera nada: so verifica.
+# Objetivo: falhar em 1 segundo com mensagem clara quando falta algo obvio,
+# em vez de deixar o FXServer morrer com erro generico.
+#
+# Uso manual:  runuser -u fivem -- /usr/local/sbin/fivem-preflight
+# =============================================================================
+set -uo pipefail
+
+ARTIFACT="/opt/fivem/current"
+DATA="/opt/fivem/server-data"
+CFG="$DATA/server.cfg"
+SECRETS="$DATA/secrets.cfg"
+LOG="/opt/fivem/logs"
+fail=0
+
+msg() { printf '[preflight] %s\n' "$*"; }
+
+# 1. artefato
+if [ ! -x "$ARTIFACT/run.sh" ]; then
+    msg "ERRO: $ARTIFACT/run.sh nao existe ou nao e executavel"
+    fail=1
+fi
+
+# 2. configuracao
+if [ ! -r "$CFG" ]; then
+    msg "ERRO: $CFG nao existe ou nao pode ser lido"
+    fail=1
+fi
+if [ ! -r "$SECRETS" ]; then
+    msg "ERRO: $SECRETS nao existe ou nao pode ser lido"
+    fail=1
+fi
+
+# 3. diretorios de escrita
+for d in "$DATA" "$LOG"; do
+    if [ ! -w "$d" ]; then
+        msg "ERRO: $d nao e gravavel pelo usuario $(id -un)"
+        fail=1
+    fi
+done
+
+# 4. license key (aviso, nao bloqueio: quem valida e o FXServer)
+if [ -r "$SECRETS" ] && ! grep -Eq '^[[:space:]]*set[[:space:]]+sv_licenseKey[[:space:]]+"[^"]+"' "$SECRETS"; then
+    msg "AVISO: nenhuma sv_licenseKey ativa em secrets.cfg"
+    msg "         o FXServer vai encerrar com 'does not have a license key'"
+    msg "         crie a key em https://portal.cfx.re/servers/registration-keys"
+fi
+
+# 5. estado da porta (informativo; nao falha)
+if ss -lntu 2>/dev/null | grep -qE ':(30120|40120)\b'; then
+    msg "AVISO: ja existe processo escutando em 30120/40120"
+fi
+
+if [ "$fail" -ne 0 ]; then
+    msg "preflight FALHOU — corrija os erros acima"
+    exit 1
+fi
+
+msg "ok — artefato, configs e diretorios prontos"
+exit 0

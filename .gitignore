@@ -1,0 +1,16 @@
+# RAG local: banco e cache de fontes (reproduzíveis com `fivemkb ingest`)
+kb/data/
+kb/sources/
+
+# Backups que carregam credencial/hash (txData/admins.json)
+backups/*.tar.gz
+backups/*.tgz
+
+# Dumps de banco
+*.sql.gz
+
+# Ruído de ferramentas
+*.log
+__pycache__/
+node_modules/
+.DS_Store
