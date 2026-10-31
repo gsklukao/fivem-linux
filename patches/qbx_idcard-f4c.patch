@@ -1,0 +1,257 @@
+diff -ruN a/config/shared.lua b/config/shared.lua
+--- a/config/shared.lua	2026-09-25 22:19:47.000000000 -0300
++++ b/config/shared.lua	2026-10-31 20:07:48.353560388 -0300
+@@ -10,25 +10,25 @@
+ 
+     licenses = {
+         ['id_card'] = {
+-            header = 'Identity',
++            header = 'Identidade',
+             background = '#ebf7fd',
+             backgroundImage = 'https://i.ibb.co/vxvGzg1/card.png',
+             prop = 'prop_franklin_dl'
+         },
+         ['driver_license'] = {
+-            header = 'Driver License',
++            header = 'Habilitacao',
+             background = '#febbbb',
+             backgroundImage = 'https://i.ibb.co/vxvGzg1/card.png',
+             prop = 'prop_franklin_dl',
+         },
+         ['weaponlicense'] = {
+-            header = 'Weapon License',
++            header = 'Porte de Arma',
+             background = '#c7ffe5',
+             backgroundImage = 'https://i.ibb.co/vxvGzg1/card.png',
+             prop = 'prop_franklin_dl',
+         },
+         ['lawyerpass'] = {
+-            header = 'Lawyer Pass',
++            header = 'OAB',
+             background = '#f9c491',
+             backgroundImage = 'https://i.ibb.co/vxvGzg1/card.png',
+             prop = 'prop_cs_r_business_card'
+diff -ruN a/lang/global.js b/lang/global.js
+--- a/lang/global.js	2026-09-25 22:19:47.000000000 -0300
++++ b/lang/global.js	2026-10-31 20:07:42.805013224 -0300
+@@ -1,9 +1,9 @@
+ export const Global = {
+     lang_header: 'Los Santos',
+-    lang_lastname: 'Last Name',
+-    lang_firstname: 'First Name',
+-    lang_citizenid: 'CitizenID',
+-    lang_dob: 'Dob',
+-    lang_sex: 'Sex',
+-    lang_nat: 'Nationality',
+-};
+\ No newline at end of file
++    lang_lastname: 'Sobrenome',
++    lang_firstname: 'Nome',
++    lang_citizenid: 'Registro (CID)',
++    lang_dob: 'Nascimento',
++    lang_sex: 'Sexo',
++    lang_nat: 'Nacionalidade',
++};
+diff -ruN a/main/client.lua b/main/client.lua
+--- a/main/client.lua	2026-09-25 22:19:47.000000000 -0300
++++ b/main/client.lua	2026-10-31 20:21:54.029188537 -0300
+@@ -12,6 +12,36 @@
+     openID = bool
+ end
+ 
++-- Fecha a carteira pelo lado do cliente. Serve de saida garantida quando o
++-- NUI nao recebe o teclado (SetNuiFocusKeepInput mantem o input no jogo, entao
++-- o keydown do CEF pode nao chegar) ou quando o jogador nao acha o botao.
++local function closeCard()
++    if not openID then return end
++    nuiFocus(false)
++    SendNUIMessage({ type = 'close' })
++end
++
++-- BACK (Backspace) e ESC fecham a carteira; o controle fica preso no jogo
++-- enquanto ela esta aberta para o jogador nao sair andando com o documento.
++CreateThread(function()
++    while true do
++        if openID then
++            Wait(0)
++            DisableControlAction(0, 177, true) -- INPUT_CELLPHONE_CANCEL / BACK
++            DisableControlAction(0, 202, true) -- INPUT_FRONTEND_CANCEL / ESC
++            if IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 202) then
++                closeCard()
++            end
++        else
++            Wait(250)
++        end
++    end
++end)
++
++RegisterCommand('fecharcarteira', function()
++    closeCard()
++end, false)
++
+ --- Load animation dictionary
+ ---@param dict string Animation dictionary
+ local function loadAnimDict(dict)
+@@ -85,9 +115,21 @@
+ end)
+ 
+ exports.ox_inventory:displayMetadata({
+-    firstname = 'Firstname',
+-    lastname = 'Lastname',
+-    nationality = 'Nationality',
+-    birthdate = 'Birthdate',
+-    citizenid = 'eID'
+-})
+\ No newline at end of file
++    firstname = 'Nome',
++    lastname = 'Sobrenome',
++    nationality = 'Nacionalidade',
++    birthdate = 'Nascimento',
++    citizenid = 'Registro (CID)'
++})
++
++-- Rede de seguranca: nunca deixar o NUI com foco depois que a carteira sai de
++-- cena (unload do personagem, morte, restart do resource).
++RegisterNetEvent('QBCore:Client:OnPlayerUnload', function()
++    closeCard()
++end)
++
++AddEventHandler('onResourceStop', function(resourceName)
++    if resourceName ~= GetCurrentResourceName() then return end
++    SetNuiFocus(false, false)
++    SetNuiFocusKeepInput(false)
++end)
+diff -ruN a/main/server.lua b/main/server.lua
+--- a/main/server.lua	2026-09-25 22:19:47.000000000 -0300
++++ b/main/server.lua	2026-10-31 20:07:48.353935500 -0300
+@@ -77,7 +77,7 @@
+                 firstname = charinfo.firstname,
+                 lastname = charinfo.lastname,
+                 birthdate = charinfo.birthdate,
+-                sex = charinfo.gender == 0 and 'Male' or 'Female',
++                sex = charinfo.gender == 0 and 'Masculino' or 'Feminino',
+                 nationality = charinfo.nationality,
+                 cardtype = item,
+                 mugShot = metadata.mugShot,
+diff -ruN a/web/css/style.css b/web/css/style.css
+--- a/web/css/style.css	2026-09-25 22:19:47.000000000 -0300
++++ b/web/css/style.css	2026-10-31 20:22:13.938349791 -0300
+@@ -31,6 +31,7 @@
+ }
+  #um-idcard {
+     visibility: hidden;
++    position: relative;
+     width: 43vh;
+     height: auto;
+     border-radius: 1.3vh;
+@@ -135,4 +136,35 @@
+ 
+ #cid_div {
+     display: none;
+-}
+\ No newline at end of file
++}
++
++/* F4c: botao de fechar a carteira (saida garantida quando o teclado do CEF
++   nao recebe o foco por causa do SetNuiFocusKeepInput). */
++#close-card {
++    position: absolute;
++    top: 8px;
++    right: 10px;
++    width: 34px;
++    height: 34px;
++    border: none;
++    border-radius: 50%;
++    background: rgba(0, 0, 0, 0.55);
++    color: #fff;
++    font-size: 20px;
++    line-height: 1;
++    cursor: pointer;
++    z-index: 10;
++}
++
++#close-card:hover {
++    background: rgba(0, 0, 0, 0.8);
++}
++
++/* F4c: dica de fechamento embaixo da carteira. */
++#um-idcard .closehint {
++    font-size: 1.1vh;
++    opacity: 0.6;
++    padding: 0.6vh 0 1vh;
++    text-transform: uppercase;
++    letter-spacing: 0.05vh;
++}
+diff -ruN a/web/index.html b/web/index.html
+--- a/web/index.html	2026-09-25 22:19:47.000000000 -0300
++++ b/web/index.html	2026-10-31 20:22:13.938134881 -0300
+@@ -1,5 +1,5 @@
+ <!DOCTYPE html>
+-<html lang="en">
++<html lang="pt-BR">
+ <head>
+     <meta charset="UTF-8">
+     <meta http-equiv="X-UA-Compatible" content="IE=edge">
+@@ -9,6 +9,7 @@
+ </head>
+ <body>
+     <div id="um-idcard" class="anim">
++        <button id="close-card" type="button" title="Fechar (Backspace)">&times;</button>
+         <div id="badge">
+             <img id="badgeimg" src="">
+             <span id="badgegrade"></span>
+@@ -59,6 +60,7 @@
+             <img src="flags/32.png">
+          </div>
+         </div>
++        <div class="closehint">Backspace ou X para fechar</div>
+     </div>
+     <script type="module" defer src="js/main.js"></script>
+ </body>
+diff -ruN a/web/js/main.js b/web/js/main.js
+--- a/web/js/main.js	2026-09-25 22:19:47.000000000 -0300
++++ b/web/js/main.js	2026-10-31 20:21:54.029412782 -0300
+@@ -29,10 +29,17 @@
+   badgeElement.style.display = 'flex';
+ };
+ 
+-const closeFunction = () => {
++// Esconde a carteira sem avisar o cliente (usado quando o cliente manda
++// fechar, para nao entrar em loop de mensagens).
++const hideCard = () => {
+   getElementById('um-idcard').classList.remove('animate__animated', 'animate__fadeInLeft', 'animate__faster');
+   setVisibility('hidden');
+   setBadgeVisibility('none');
++};
++
++// Fechamento pela propria NUI (botao X ou tecla).
++const closeFunction = () => {
++  hideCard();
+   fetchNui('closeIdCard');
+ };
+ 
+@@ -78,6 +85,8 @@
+     openIdCard(playerData);
+   } else if (type === 'configData') {
+     Object.assign(config, configData);
++  } else if (type === 'close') {
++    hideCard();
+   }
+ });
+ 
+@@ -88,6 +97,13 @@
+ });
+ 
+ document.addEventListener('keydown', (e) => {
+-  if (e.key !== config.idCardSettings.closeKey) return;
+-  closeFunction();
++  if (e.key === 'Escape' || e.key === 'Backspace' || e.key === config.idCardSettings.closeKey) {
++    closeFunction();
++  }
++});
++
++// Botao X: saida garantida mesmo quando o CEF nao recebe o teclado.
++document.addEventListener('DOMContentLoaded', () => {
++  const btn = document.getElementById('close-card');
++  if (btn) btn.addEventListener('click', closeFunction);
+ });
