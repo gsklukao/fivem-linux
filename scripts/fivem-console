@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# =============================================================================
+# fivem-console — console do FXServer em uma tela so (tmux)
+#
+#   painel esquerdo: log ao vivo (journalctl -f)
+#   painel direito : envio de comandos (fivem-send)
+#
+# Rodar de novo enquanto a sessao existir apenas reanexa, sem duplicar.
+# Sair: Ctrl+B depois D (detach) — o servidor continua rodando.
+# =============================================================================
+set -uo pipefail
+
+SESSION=fivem
+
+if ! systemctl is-active --quiet fivem; then
+    echo "[erro] fivem.service nao esta ativo. Rode: systemctl start fivem" >&2
+    exit 1
+fi
+
+if tmux has-session -t "$SESSION" 2>/dev/null; then
+    exec tmux attach -t "$SESSION"
+fi
+
+tmux new-session -d -s "$SESSION" -n console \
+    "journalctl -u fivem -f -o cat | sed -u 's/\x1b\[[0-9;]*m//g'"
+tmux split-window -h -t "$SESSION":0 "fivem-send"
+tmux select-pane -t "$SESSION":0.0
+
+exec tmux attach -t "$SESSION"

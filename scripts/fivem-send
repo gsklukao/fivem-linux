@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# =============================================================================
+# fivem-send — envia comandos ao console do FXServer
+#
+# O FXServer roda sob systemd sem TTY, mas o stdin dele e um FIFO
+# (/run/fivem/stdin). Escrever nesse FIFO e equivalente a digitar no console.
+#
+# Uso interativo:  fivem-send          (Ctrl+D para sair)
+# Uso direto:      echo "say oi" | fivem-send --raw
+#                  fivem-send --raw "status"
+# =============================================================================
+set -uo pipefail
+
+FIFO=/run/fivem/stdin
+
+if ! systemctl is-active --quiet fivem; then
+    echo "[erro] fivem.service nao esta ativo (systemctl start fivem)" >&2
+    exit 1
+fi
+if [ ! -p "$FIFO" ]; then
+    echo "[erro] FIFO $FIFO nao existe (servidor reiniciando?)" >&2
+    exit 1
+fi
+
+enviar() {
+    # timeout evita travar caso o servidor morra entre a checagem e a escrita
+    if ! timeout 2 bash -c 'printf "%s\n" "$1" > "$2"' _ "$1" "$FIFO" 2>/dev/null; then
+        echo "[erro] falha ao enviar comando (servidor parado?)" >&2
+        return 1
+    fi
+}
+
+if [ "${1:-}" = "--raw" ]; then
+    shift
+    if [ "$#" -gt 0 ]; then
+        enviar "$*"
+    else
+        while IFS= read -r linha; do [ -n "$linha" ] && enviar "$linha"; done
+    fi
+    exit 0
+fi
+
+echo "Console do FXServer — Ctrl+D para sair."
+echo "Exemplos: status | say ola | ensure chat | refresh | quit (cuidado)"
+echo
+while IFS= read -r -p 'fivem> ' cmd; do
+    [ -z "$cmd" ] && continue
+    enviar "$cmd" || break
+done
+echo

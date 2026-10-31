@@ -1,0 +1,17 @@
+# =============================================================================
+# MariaDB — uso do FiveM/Qbox no servidor (by XxKingxX)
+# - escuta SO em loopback: o banco nunca fica exposto na LAN/WAN;
+# - tuning modesto: o host tambem e roteador (NAT/DNS/DHCP) e roda o FXServer.
+# =============================================================================
+[mysqld]
+bind-address                 = 127.0.0.1
+# nao resolver DNS reverso dos clientes (tudo e 127.0.0.1 mesmo)
+skip-name-resolve
+# ~1/3 do que sobra depois do FXServer (8 GiB max) e do resto do host
+innodb_buffer_pool_size     = 512M
+innodb_log_file_size        = 128M
+innodb_flush_log_at_trx_commit = 2
+max_connections             = 64
+table_open_cache            = 2000
+character-set-server        = utf8mb4
+collation-server            = utf8mb4_unicode_ci

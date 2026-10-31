@@ -1,0 +1,309 @@
+#!/usr/bin/env bash
+# =============================================================================
+# fivem — comando unico de operacao do FXServer no servidor
+#
+#   fivem                 -> status resumido
+#   fivem start           -> inicia
+#   fivem stop [-y]       -> para (pede confirmacao)
+#   fivem restart [-y]    -> reinicia e espera voltar
+#   fivem status          -> estado detalhado
+#   fivem console         -> console (log + comandos) via tmux
+#   fivem log [-f] [N]    -> ultimas N linhas (ou acompanha com -f)
+#   fivem boot            -> log do boot atual, do inicio
+#   fivem players         -> quem esta online
+#   fivem db              -> estado do banco (qbox / MariaDB)
+#   fivem db backup       -> dump comprimido do banco
+#   fivem say "texto"     -> mensagem no chat
+#   fivem send "cmd"      -> comando cru no console do FXServer
+#   fivem edit [arquivo]  -> edita config (padrao: server.cfg)
+#   fivem help            -> ajuda
+#
+# Roda como root (systemctl + journalctl). Nao abre nada na WAN.
+# =============================================================================
+set -uo pipefail
+export LC_ALL=C
+
+SERVICE=fivem
+FIFO=/run/fivem/stdin
+INFO="http://127.0.0.1:30120"
+DATA=/opt/fivem/server-data
+YES=0
+
+# ---------------------------------------------------------------- utilidades
+need_root() {
+    if [ "$(id -u)" -ne 0 ]; then
+        echo "precisa de root: sudo fivem $*" >&2
+        exit 1
+    fi
+}
+
+is_up() { systemctl is-active --quiet "$SERVICE"; }
+
+confirm() {
+    local msg=$1
+    [ "$YES" -eq 1 ] && return 0
+    if [ ! -t 0 ]; then
+        echo "sem terminal interativo: use -y para confirmar" >&2
+        return 1
+    fi
+    local r
+    read -rp "$msg [s/N] " r
+    case "$r" in s|S|sim|SIM) return 0 ;; *) return 1 ;; esac
+}
+
+players_json() { curl -s -m 2 "$INFO/players.json" 2>/dev/null; }
+
+player_count() {
+    local n
+    n="$(players_json | jq 'length' 2>/dev/null)" || n=""
+    [ -n "$n" ] && printf '%s' "$n" || printf '?'
+}
+
+server_version() {
+    curl -s -m 2 "$INFO/info.json" 2>/dev/null | jq -r '.server // empty' 2>/dev/null
+}
+
+# O nome da convar no info.json mudou no 38055: sv_maxClients (C maiusculo).
+server_slots() {
+    local n
+    n="$(curl -s -m 2 "$INFO/info.json" 2>/dev/null \
+        | jq -r '.vars.sv_maxClients // .vars.sv_maxclients // empty' 2>/dev/null)"
+    echo "${n:-32}"
+}
+
+uptime_human() {
+    local ts now
+    ts="$(systemctl show "$SERVICE" -p ActiveEnterTimestamp --value)"
+    [ -z "$ts" ] && { echo "-"; return; }
+    now="$(date +%s)"
+    local start
+    start="$(date -d "$ts" +%s 2>/dev/null)" || { echo "-"; return; }
+    local s=$(( now - start ))
+    printf '%dh%02dmin' $(( s / 3600 )) $(( (s % 3600) / 60 ))
+}
+
+wan_state() {
+    if nft list chain inet filter input 2>/dev/null | grep -qE 'iifname "ppp\*" (tcp|udp) dport 30120'; then
+        echo "ABERTA (cuidado)"
+    else
+        echo "fechada"
+    fi
+}
+
+wait_ready() {
+    local i
+    for i in $(seq 1 40); do
+        if curl -sf -m 1 -o /dev/null "$INFO/info.json"; then
+            echo "$i"
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+# -------------------------------------------------------------------- acoes
+txadmin_up() { ss -lnt 2>/dev/null | grep -q ':40120 '; }
+
+cmd_status() {
+    if is_up; then
+        local ver; ver="$(server_version || true)"
+        if [ -n "$ver" ]; then
+            printf 'FiveM / servidor\n'
+            printf '  servico : NO AR (ha %s)\n' "$(uptime_human)"
+            printf '  versao  : %s\n' "$ver"
+            printf '  online  : %s/%s\n' "$(player_count)" "$(server_slots)"
+            printf '  portas  : 30120 tcp+udp (LAN)\n'
+            printf '  txAdmin : %s\n' "$(txadmin_up && echo 'http://192.168.1.1:40120' || echo 'fora do ar')"
+            printf '  WAN     : %s\n' "$(wan_state)"
+        else
+            printf 'FiveM / servidor\n'
+            printf '  servico : ATIVO, mas o servidor (30120) nao responde\n'
+            printf '  txAdmin : %s\n' "$(txadmin_up && echo 'http://192.168.1.1:40120' || echo 'fora do ar')"
+            printf '  WAN     : %s\n' "$(wan_state)"
+            printf '\n  ver o motivo: fivem log     (ou o painel do txAdmin)\n'
+        fi
+    else
+        printf 'FiveM / servidor\n'
+        printf '  servico : PARADO\n'
+        printf '  WAN     : %s\n' "$(wan_state)"
+        printf '\n  iniciar: fivem start\n'
+    fi
+}
+
+cmd_start() {
+    if is_up; then echo "ja esta no ar (fivem status)"; return 0; fi
+    systemctl start "$SERVICE" || { echo "falhou ao iniciar (fivem log)" >&2; return 1; }
+    echo -n "iniciando... "
+    if s="$(wait_ready)"; then echo "pronto em ${s}s"; else echo "NAO respondeu (fivem log)"; return 1; fi
+}
+
+cmd_stop() {
+    is_up || { echo "ja esta parado"; return 0; }
+    confirm "parar o servidor? jogadores serao desconectados" || { echo "cancelado"; return 0; }
+    systemctl stop "$SERVICE" && echo "parado"
+}
+
+cmd_restart() {
+    confirm "reiniciar o servidor? jogadores serao desconectados" || { echo "cancelado"; return 0; }
+    systemctl restart "$SERVICE" || { echo "falhou ao reiniciar" >&2; return 1; }
+    echo -n "reiniciando... "
+    if s="$(wait_ready)"; then echo "pronto em ${s}s"; else echo "NAO respondeu (fivem log)"; return 1; fi
+}
+
+cmd_players() {
+    local n
+    n="$(player_count)"
+    if [ "$n" = "0" ]; then echo "ninguem online (0/$(server_slots))"; return 0; fi
+    if [ "$n" = "?" ]; then echo "servidor nao respondeu (fivem status)" >&2; return 1; fi
+    echo "online: $n/$(server_slots)"
+    players_json | jq -r '.[] | "  \(.id)\t\(.name)\t\(.ping)ms"' 2>/dev/null \
+        || players_json
+}
+
+cmd_log() {
+    local follow=0 n=40
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            -f|--follow) follow=1; shift ;;
+            ''|*[!0-9]*) echo "uso: fivem log [-f] [linhas]" >&2; return 1 ;;
+            *) n=$1; shift ;;
+        esac
+    done
+    if [ "$follow" -eq 1 ]; then
+        journalctl -u "$SERVICE" -f -o cat | sed -u 's/\x1b\[[0-9;]*m//g'
+    else
+        journalctl -u "$SERVICE" -n "$n" -o cat --no-pager | sed 's/\x1b\[[0-9;]*m//g'
+    fi
+}
+
+require_classic() {
+    if txadmin_up; then
+        echo "modo txAdmin ativo: o FIFO vai para o monitor, nao para o servidor." >&2
+        echo "use o console do painel: http://192.168.1.1:40120 (ou 100.64.0.10 na tailnet)" >&2
+        return 1
+    fi
+    return 0
+}
+
+cmd_send() {
+    [ "$#" -gt 0 ] || { echo "uso: fivem send \"comando\"" >&2; return 1; }
+    require_classic || return 1
+    /usr/local/bin/fivem-send --raw "$*"
+}
+
+cmd_say() {
+    [ "$#" -gt 0 ] || { echo "uso: fivem say \"mensagem\"" >&2; return 1; }
+    require_classic || return 1
+    /usr/local/bin/fivem-send --raw "say $*"
+}
+
+cmd_edit() {
+    local f="${1:-$DATA/server.cfg}"
+    [ -e "$f" ] || { echo "nao existe: $f" >&2; return 1; }
+    "${EDITOR:-nano}" "$f"
+    echo
+    echo "lembrete: para aplicar, rode  fivem restart"
+}
+
+cmd_boot() {
+    journalctl -u "$SERVICE" -b -o cat --no-pager | sed 's/\x1b\[[0-9;]*m//g'
+}
+
+# --------------------------------------------------------------------- banco
+DB_NAME=qbox
+DB_BACKUPS=/opt/fivem/backups/db
+DB_KEEP=14
+
+db_up() { mariadb -e 'SELECT 1' >/dev/null 2>&1; }
+
+cmd_db() {
+    local sub="${1:-status}"
+    case "$sub" in
+        status|"")
+            if ! db_up; then
+                echo "MariaDB nao responde (systemctl status mariadb)" >&2
+                return 1
+            fi
+            printf 'Banco (MariaDB local)\n'
+            mariadb -N -e "SELECT CONCAT('  versao : ', VERSION());"
+            mariadb -N -e "SELECT CONCAT('  banco  : ', SCHEMA_NAME, ' (', ROUND(SUM(data_length+index_length)/1024/1024, 2), ' MB)')
+                           FROM information_schema.SCHEMATA s
+                           JOIN information_schema.TABLES t ON t.table_schema = s.SCHEMA_NAME
+                           WHERE SCHEMA_NAME='$DB_NAME' GROUP BY SCHEMA_NAME;"
+            mariadb -N -e "SELECT CONCAT('  tabelas: ', COUNT(*)) FROM information_schema.TABLES WHERE table_schema='$DB_NAME';"
+            mariadb -N -e "SELECT CONCAT('  jogadores: ', COUNT(*)) FROM $DB_NAME.players;"
+            mariadb -N -e "SELECT CONCAT('  conexoes: ', COUNT(*), ' (', @@max_connections, ' max)') FROM information_schema.PROCESSLIST;"
+            local last
+            last="$(ls -1t "$DB_BACKUPS"/*.sql.gz 2>/dev/null | head -1)"
+            printf '  backup : %s\n' "${last:-nenhum (fivem db backup)}"
+            ;;
+        backup|dump)
+            db_up || { echo "MariaDB nao responde" >&2; return 1; }
+            install -d -m 750 "$DB_BACKUPS"
+            local out="$DB_BACKUPS/$DB_NAME-$(date +%Y%m%d-%H%M%S).sql.gz"
+            if ! mysqldump --single-transaction --quick --routines --events \
+                    --default-character-set=utf8mb4 "$DB_NAME" | gzip -9 > "$out"; then
+                rm -f "$out"; echo "falhou o dump" >&2; return 1
+            fi
+            gzip -t "$out" || { echo "dump corrompido: $out" >&2; return 1; }
+            chmod 600 "$out"
+            printf 'backup: %s (%s)\n' "$out" "$(du -h "$out" | cut -f1)"
+            # retencao: mantem os N mais novos
+            ls -1t "$DB_BACKUPS"/"$DB_NAME"-*.sql.gz 2>/dev/null | tail -n +$((DB_KEEP+1)) | xargs -r rm -f
+            printf 'retencao: %s arquivos em %s\n' "$(ls -1 "$DB_BACKUPS"/*.sql.gz 2>/dev/null | wc -l)" "$DB_BACKUPS"
+            ;;
+        *)
+            echo "uso: fivem db [status|backup]" >&2; return 1 ;;
+    esac
+}
+
+cmd_help() {
+    cat <<'EOF'
+fivem — operacao do FXServer (servidor)
+
+  fivem                 status resumido
+  fivem start           inicia e espera ficar pronto
+  fivem stop [-y]       para (com confirmacao)
+  fivem restart [-y]    reinicia e espera ficar pronto
+  fivem status          estado detalhado
+  fivem console         console: log + comandos (tmux; sai com Ctrl+B D)
+  fivem log [-f] [N]    ultimas N linhas (-f acompanha ao vivo)
+  fivem boot            log do boot atual, do inicio
+  fivem players         jogadores online
+  fivem db              estado do banco (versao, tabelas, tamanho, backup)
+  fivem db backup       gera dump comprimido em /opt/fivem/backups/db
+  fivem say "texto"     mensagem no chat (so no modo classico)
+  fivem send "cmd"      comando cru (so no modo classico)
+  fivem edit [arquivo]  edita config (padrao server.cfg)
+  fivem help            esta ajuda
+
+Com o txAdmin ativo, comandos do jogo vao pelo console do painel (40120);
+o FIFO do modo classico fala com o monitor, nao com o servidor.
+Nada e publicado na WAN: 30120 fica so na LAN/tailnet.
+EOF
+}
+
+# ---------------------------------------------------------------- dispatcher
+if [ "${1:-}" = "-y" ] || [ "${1:-}" = "--yes" ]; then YES=1; shift; fi
+action="${1:-status}"
+[ "$#" -gt 0 ] && shift
+# aceita o -y tambem depois do subcomando: "fivem restart -y"
+if [ "${1:-}" = "-y" ] || [ "${1:-}" = "--yes" ]; then YES=1; shift; fi
+
+case "$action" in
+    start)            need_root start;   cmd_start ;;
+    stop)             need_root stop;    cmd_stop ;;
+    restart)          need_root restart; cmd_restart ;;
+    status|st)        cmd_status ;;
+    console)          need_root console; exec /usr/local/bin/fivem-console ;;
+    log|logs)         cmd_log "$@" ;;
+    boot)             cmd_boot ;;
+    players|who)      cmd_players ;;
+    db|banco)         need_root db;       cmd_db "$@" ;;
+    say)              need_root say;     cmd_say "$@" ;;
+    send)             need_root send;    cmd_send "$@" ;;
+    edit|cfg)         need_root edit;    cmd_edit "$@" ;;
+    help|-h|--help)   cmd_help ;;
+    *)                echo "comando desconhecido: $action" >&2; echo; cmd_help; exit 1 ;;
+esac

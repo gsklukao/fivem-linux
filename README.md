@@ -1,0 +1,282 @@
+# FiveM no Linux — do zero ao servidor em produção
+
+**by XxKingxX**
+
+Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
+
+> **Status:** **F0, F1, F2, F2b e F4 concluídas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local e **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`). 13 resources, boot limpo, banco conectado. Falta só o **join/criação de personagem** para fechar a F4; **F3 (WAN)** só com aprovação. Nada exposto na WAN.
+>
+> **Host de referência:** máquina de teste — Ubuntu LTS, 4 vCPU, RAM suficiente, disco suficiente.
+>
+> **Stack alvo:** FXServer 38055 + txAdmin + Qbox + MariaDB 11.8 + `ox_lib`/`oxmysql`/`ox_inventory`/`ox_target`, 32 slots.
+
+---
+
+## Estrutura
+
+```text
+.
+├── docs/
+│   ├── _lab/                 # medições, baselines e evidências
+│   │   ├── f0-baseline.md
+│   │   ├── f0-baseline-20261031-150609.txt
+│   │   ├── f0-inbound-20261031-150850.txt
+│   │   ├── f1-install.md
+│   │   ├── f2-txadmin.md
+│   │   ├── f2b-artifact-38055.md
+│   │   ├── f4-qbox-mariadb.md
+│   │   └── a1-rag-e-ollama.md
+│   ├── _fontes/              # material bruto de pesquisa
+│   │   └── informacoes.md
+│   └── (capítulos 00–13)     # em construção
+├── kb/                       # RAG local (FTS5 + embeddings Ollama)
+│   ├── src/                  # ingest, search, cli, mcp
+│   ├── data/fivemkb.sqlite   # base (fora do Git)
+│   └── sources/              # cache de natives/docs
+├── tools/
+│   └── localai.mjs           # trabalho de volume no Ollama (/usr/local/bin/localai)
+├── templates/                # cópias versionadas do que roda no host
+│   ├── server.cfg            # cfg da F4 (convars, ensure, ACEs)
+│   ├── mariadb-99-fivem.cnf  # tuning do MariaDB
+│   ├── fivem                 # CLI de operação (/usr/local/bin/fivem)
+│   ├── fivem.service
+│   ├── fivem-preflight
+│   └── nftables.conf
+├── scripts/                  # baseline, testes de entrada, CLI
+│   ├── f0-baseline.sh
+│   ├── f0-inbound-test.sh
+│   ├── fivem
+│   ├── fivem-console
+│   ├── fivem-send
+│   └── migrations/           # SQL aplicado à mão (playerskins)
+├── backups/                  # cópias de configuração antes de mudanças
+└── README.md
+```
+
+## Fases
+
+| Fase | Entrega | Status |
+|---|---|---|
+| F0 | Baseline do host + teste de link/entrada | **concluído (TCP)** |
+| F1 | Pacotes, usuário, layout, artefato, firewall, systemd, boot LAN | **concluída** |
+| F2 | txAdmin (painel LAN/tailnet) + testes | **concluída** |
+| F2b | Atualização do artefato 35245 → 38055 (txAdmin 8.1.1 → 8.1.2) | **concluída** |
+| F3 | Publicação WAN (regras `30120` em `wan0`) + metadados no portal | pendente (exige aprovação) |
+| F4 | MariaDB + Qbox + recursos base (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`) | **concluída** (falta join de validação) |
+| F4b | `qbx_idcard` + `qbx_licenses` + `qbx_spawn` (opcional) | pendente |
+| F5 | Hardening, backup, monitoramento, auditoria | pendente |
+| F6 | Documentação e publicação | pendente |
+| A1 | RAG local (`fivemkb`) + Ollama (`localai`) para desenvolvimento | **concluído** (corpus fase 1) |
+
+## Baseline em números (F0)
+
+| Métrica | Valor |
+|---|---|
+| Upload | 114,5 Mbps |
+| Download | 567,7 Mbps |
+| Latência (1.1.1.1) | 14,9 ms médios, 0% perda |
+| RAM | RAM suficiente (com folga) |
+| Disco | disco suficiente (com folga) |
+| Conntrack | 301 / 262.144 (0,11%) |
+| Entrada WAN TCP 30120 | 4/4 nós externos OK |
+| Porta após o teste | fechada novamente (auto-rollback) |
+
+Detalhes e erros/correções: [`docs/_lab/f0-baseline.md`](docs/_lab/f0-baseline.md).
+
+## Estado do servidor (F1 + F2 + F2b + F4)
+
+| Item | Valor |
+|---|---|
+| Artefato | FXServer **38055** (`current` → `artifacts/38055`), SHA-256 local no `MANIFEST`; **35245** mantido para rollback |
+| Dados | `cfx-server-data` @ `c6afa39` (20 resources, com `chat` copiado) |
+| Usuário | `fivem` (uid dedicado) / grupo `fivemadm` (gid dedicado), sem shell |
+| Serviço | `fivem.service` (systemd, sandbox, cgroup 6 CPU / 8 GiB, `KillMode=mixed`) |
+| Logs | `journalctl -u fivem` + `server-data/txData/default/logs/` |
+| Jogo | `30120` TCP+UDP — **somente LAN** |
+| txAdmin | **v8.1.2** embutido — `40120/tcp`, **somente LAN/tailnet** |
+| Painel | `http://192.168.1.1:40120` (LAN) · `http://100.64.0.10:40120` (tailnet) |
+| Admin | conta `admin` (login Cfx.re), `txData/admins.json` |
+| txData | `/opt/fivem/server-data/txData` (via `TXHOST_DATA_PATH`) |
+| WAN | **nenhuma porta aberta** |
+| Boot | painel sobe o jogo: valida key, 13 resources, `30120` TCP+UDP ativos |
+| Slots | `sv_maxclients 32` / OneSync `true` |
+| Game build | `3889` (default do txAdmin 8.1.2; ajustável no painel) |
+| `sv_lan` | `false` (necessário para identifiers/txAdmin; WAN segue barrada no firewall) |
+| Resiliência | `restart` e `kill -9` testados (systemd reergue) |
+
+### Banco e framework (F4)
+
+| Item | Valor |
+|---|---|
+| Motor | **MariaDB 11.8.6** (`1:11.8.6-5ubuntu0.1`, pacote do Ubuntu; mínimo do Qbox é 10.9) |
+| Escuta | `127.0.0.1:3306` — **nunca** na LAN/WAN; não existe regra de firewall para `3306` |
+| Tuning | `/etc/mysql/mariadb.conf.d/99-fivem.cnf` (buffer pool 512M, `max_connections` 64, `utf8mb4`) |
+| Banco | `qbox` (`utf8mb4_unicode_ci`) + usuário dedicado `qbox@127.0.0.1` |
+| Credencial | `mysql_connection_string` no `secrets.cfg` (`600`), nunca no Git |
+| Tabelas | 6 — `players`, `bans`, `player_groups`, `player_vehicles`, `users`, `ox_inventory` |
+| Framework | **Qbox** — `qbx_core` **1.24.1** + `qbx_vehicles` **1.4.2** |
+| Bibliotecas | `ox_lib` **3.41.0**, `oxmysql` **2.14.3**, `ox_inventory` **2.48.1**, `ox_target` **1.18.1**, `cfxlua-require` |
+| Inventário | 50 slots / 30 kg por jogador (`inventory:slots` / `inventory:weight`) |
+| Spawn | `-540.58, -212.02, 37.65` (208.88) — `startingApartment = false` |
+| Starter | 1 celular (`id_card`/CNH voltam na F4b) |
+| Layout | `resources/[ox]` (bibliotecas) e `resources/[qbox]` (framework) |
+| Proveniência | zips em `/opt/fivem/packages` + `SHA256SUMS` conferido antes de extrair |
+| Backup do banco | `fivem db backup` → `/opt/fivem/backups/db/*.sql.gz` (`600`, mantém 14) |
+| ACEs | `group.admin command allow` + `deny` em `quit`/`add_ace`/`add_principal`/`remove_*` |
+
+> **Boot limpo:** 0 `Warning`, 0 `SCRIPT ERROR`, 0 `Access denied`, e
+> `Database server connection established!`. Restam só duas linhas cosméticas de
+> `No such command a.` / `ver.` (§11.9) e o `Argument count mismatch` do txAdmin
+> (§11.10).
+
+> No modo txAdmin, `fivem send`/`fivem say` são bloqueados de propósito: o FIFO
+> de stdin fala com o **monitor**, não com o servidor de jogo. Comandos de jogo
+> vão pelo console do painel.
+
+## Operação rápida
+
+```bash
+fivem                 # status (estado, uptime, online, WAN)
+fivem start           # inicia (painel + jogo)
+fivem stop            # para (confirma)
+fivem restart -y      # reinicia e espera voltar
+fivem boot            # log completo do boot atual
+fivem log -f          # log ao vivo
+fivem players         # quem está online
+fivem db              # banco: versão, tamanho, tabelas, jogadores, último backup
+fivem db backup       # dump comprimido + teste do .gz + retenção de 14
+fivem edit            # edita o server.cfg
+```
+
+```text
+$ fivem db
+Banco (MariaDB local)
+  versao : 11.8.6-MariaDB-5ubuntu0.1 from Ubuntu
+  banco  : qbox (0.31 MB)
+  tabelas: 6
+  jogadores: 0
+  conexoes: 11 (64 max)
+  backup : /opt/fivem/backups/db/qbox-20261031-165032.sql.gz
+```
+
+```text
+$ fivem db backup
+backup: /opt/fivem/backups/db/qbox-20261031-165032.sql.gz (4.0K)
+retencao: 1 arquivos em /opt/fivem/backups/db
+```
+
+Consulta direta (somente leitura, roda como root no host):
+
+```bash
+mariadb qbox -e "SELECT citizenid, name, job, JSON_EXTRACT(money,'\$.cash') AS cash FROM players;"
+```
+
+Painel: `http://192.168.1.1:40120` — console, players, config e logs do jogo.
+
+No cliente (mesma LAN): **F8** → `connect 192.168.1.1:30120`.
+
+## Ferramentas de desenvolvimento
+
+Não são necessárias para jogar — existem para construir e depurar (A1).
+
+```bash
+fivemkb status                  # acervo: chunks, vetores, versões
+fivemkb search "sv_lan identifiers" --limit 3
+fivemkb ask "ped invisível no spawn" --as-of 2026-10-31
+fivemkb ingest resources        # depois de mexer em resource
+fivemkb embed                   # gera vetores que faltam (natives ficam fora)
+
+localai check                   # modelo local, VRAM, orçamento
+localai expand "erro de spawn"  # termos para a busca
+localai triage --journal --since "17:22"
+localai sum /tmp/dump.txt --max-chunks 3
+```
+
+O acervo tem escopo (`fivem`/`shopee`/`infra`) e metadados temporais
+(`version`, `as_of`, `history`); a saída do modelo local é insumo, nunca
+decisão. Detalhes em [`a1-rag-e-ollama.md`](docs/_lab/a1-rag-e-ollama.md).
+
+## Decisões fechadas
+
+- Host isolado (usuário dedicado, systemd sandbox, cgroup).
+- Jogo: `30120` TCP+UDP **liberado na LAN**; WAN só na F3, com aprovação explícita.
+- txAdmin: `40120/tcp` **somente LAN/tailnet** (nunca na WAN).
+- txAdmin **embutido** no artefato (modo monitor, sem `+exec` na unit); dados em
+  `server-data/txData`; `KillMode=mixed` para o stop ser orquestrado por ele.
+- Artefato: seguir o **"latest"** da API da Cfx.re (com o anterior mantido para
+  rollback), porque o "recommended" fica congelado e trava o txAdmin.
+- Framework: **Qbox** (começando do zero).
+- Banco: **MariaDB do pacote do Ubuntu (11.8.6)**, não a 12.3 LTS do site —
+  atende o mínimo do Qbox (10.9), recebe correção pelo `apt` e evita mais um
+  repositório externo. O caminho para a 12.3 fica documentado na F4 (§2.1).
+- Instalação do framework **manual** (não pela *recipe* do txAdmin): cada
+  recurso entra com versão e SHA-256 registrados em `packages/SHA256SUMS`.
+- Banco **nunca** escuta fora de `127.0.0.1`; não existe regra de firewall para `3306`.
+- ACEs de `group.admin` declarados no `server.cfg` (não em runtime): o `ox_lib`
+  tenta `add_ace` a partir de script, o que o console recusa. Efeito colateral
+  aceito: `/addpermission` no jogo é negado — permissão se edita no `cfg`.
+- Slots: **32** (medir CPU antes de subir).
+- License key: preenchida manualmente pelo dono no `secrets.cfg`.
+- Backup: `restic` + `fivem db backup` + `txData`.
+
+## Como reproduzir o baseline
+
+```bash
+sudo bash scripts/f0-baseline.sh
+```
+
+O script é **somente leitura**: não instala, não altera firewall e não abre portas. A saída vai para `docs/_lab/f0-baseline-<timestamp>.txt`.
+
+## Avisos
+
+- **Nunca** publique `sv_licenseKey`, senha do banco, webhooks ou o IP real em screenshots.
+- O `info.json` do servidor expõe `sv_licenseKeyToken` — **nunca** publique esse JSON.
+- O `txData` (admins.json com hashes, bans, logs) ainda **não** entra no backup: pendência da F5.
+
+## Pendências imediatas
+
+- **Join de validação da F4**: entrar com o PC (GTA V + FiveM), criar personagem,
+  confirmar spawn, inventário (`TAB`), celular inicial e a linha em `players`.
+- Rotacionar a license key do portal Cfx.re: ela apareceu em uma saída de
+  terminal durante o diagnóstico da F4. Trocar no `portal.cfx.re` e atualizar
+  `secrets.cfg` (`fivem restart -y`). Não há motivo para manter a key atual.
+- Backup do `txData` na rotina (F5) — hoje só o banco tem dump automático.
+- **Nunca** cole a license key no chat, em issue ou em commit — só no `secrets.cfg`.
+- **Nunca** rode o FXServer como root.
+- **Nunca** use `flush ruleset` no `nftables` deste host (apaga as tabelas do Tailscale).
+- Antes de qualquer mudança de firewall: `nft -c -f /etc/nftables.conf` e backup em `backups/`.
+- Recursos FiveM rodam código no servidor: trate todo script de terceiro como não confiável.
+
+## Erros e correções (índice)
+
+Cada fase tem a sua própria seção de erros, com a saída real e o que resolveu:
+
+| Fase | Documento | Erros documentados |
+|---|---|---|
+| F2 | [`f2-txadmin.md`](docs/_lab/f2-txadmin.md) §4 | `E1005`, SIGSEGV no stop, `ProcSubset`, painel em `0.0.0.0` |
+| F2b | [`f2b-artifact-38055.md`](docs/_lab/f2b-artifact-38055.md) §5 | SEGV não era do sandbox, game build, `sv_maxclients` renomeado |
+| F4 | [`f4-qbox-mariadb.md`](docs/_lab/f4-qbox-mariadb.md) §11 | `inventory:framework`, `qbx_vehicles`, ordem do `ox_target`, tabelas fantasma, `qbx_idcard`, `add_ace` negado, `No such command a./ver.`, **ped invisível no spawn**, **`SCRIPT ERROR` de `playerskins`** |
+| A1 | [`a1-rag-e-ollama.md`](docs/_lab/a1-rag-e-ollama.md) §7 | limitações medidas do 3B local: formato ignorado, classificação errada, alucinação de nome |
+
+## Links úteis
+
+- Servidor vanilla: https://docs.fivem.net/docs/server-manual/setting-up-a-server-vanilla/
+- txAdmin: https://docs.fivem.net/docs/server-manual/setting-up-a-server-txadmin/
+- Download de artefatos: https://docs.fivem.net/docs/server-download/
+- Comandos/convars: https://docs.fivem.net/docs/server-manual/server-commands/
+- Segurança de eventos: https://docs.fivem.net/docs/developers/server-security/
+- Portal Cfx.re (license key): https://portal.cfx.re
+- `cfx-server-data`: https://github.com/citizenfx/cfx-server-data
+- Qbox (instalação): https://docs.qbox.re/installation
+- Qbox (recursos): https://docs.qbox.re/resources/qbx_core
+- `qbx_core`: https://github.com/Qbox-project/qbx_core
+- `qbx_vehicles`: https://github.com/Qbox-project/qbx_vehicles
+- ox: https://overextended.dev · `ox_inventory`: https://overextended.dev/ox_inventory
+- MariaDB: https://mariadb.org/documentation/
+- restic: https://restic.readthedocs.io
+- nftables: https://wiki.nftables.org
+
+## Licença
+
+- Texto: CC BY-SA 4.0
+- Scripts: MIT
