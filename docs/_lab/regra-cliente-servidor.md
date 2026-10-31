@@ -87,6 +87,9 @@ linha no `docs/_lab/f4x-*.md`.
 | `ox_target` | OK | cliente (interação), sem escrita |
 | `ox_lib` | OK | biblioteca; `lib.callback` já força `source` no 1º argumento |
 | `illenium-appearance` | OK com ressalva | `saveAppearance` usa `source` → `citizenid` (correto). Ressalva: `generateOutfitCode(_, outfitID)` ignora o `source` e aceita `outfitID` do cliente — dá para gerar código de outfit alheio (dado cosmético, sem dinheiro). Anotado para patch quando mexermos em outfits. |
+| `MugShotBase64` | OK | client-only (NUI): converte pedheadshot em base64. Sem evento de rede, sem dinheiro, sem banco. |
+| `qbx_idcard` | OK | metadata montado no servidor a partir do `charinfo`; o cliente só manda a foto, e o servidor valida prefixo base64 + limite de 512 KB. O evento que exibe a carteira é `AddEventHandler` (não é net event) e o alvo é escolhido no servidor (mesmo bucket, ≤ 3 m). |
+| `qbx_cityhall` | OK | callback valida tipo na whitelist, `licences[id] == true`, distância < 20 m do city hall e cobra com `RemoveMoney` no servidor; `SetJob` só com job da whitelist. |
 
 ## 8. Por que isso importa neste servidor
 

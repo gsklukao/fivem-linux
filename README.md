@@ -4,7 +4,7 @@
 
 Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
 
-> **Status:** **F0, F1, F2, F2b, F4 e F4b concluídas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`) e **`illenium-appearance` 5.7.0** (aparência/roupas). 14 resources, boot limpo, banco conectado. Spawn visível e inventário/celular validados (F4 fechada). **F3 (WAN)** só com aprovação. Nada exposto na WAN.
+> **Status:** **F0, F1, F2, F2b, F4 e F4b concluídas; F4c implementada aguardando o teste do jogador** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0** (aparência/roupas) e **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH). 17 resources, boot limpo, selftest **26/26**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
 >
 > **Host de referência:** máquina de teste — Ubuntu LTS, 4 vCPU, RAM suficiente, disco suficiente.
 >
@@ -26,6 +26,9 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 │   │   ├── f2b-artifact-38055.md
 │   │   ├── f4-qbox-mariadb.md
 │   │   ├── f4b-aparencia.md
+│   │   ├── f4c-documentos.md
+│   │   ├── regra-cliente-servidor.md
+│   │   ├── pipeline-fases.md
 │   │   └── a1-rag-e-ollama.md
 │   ├── _fontes/              # material bruto de pesquisa
 │   │   └── informacoes.md
@@ -64,8 +67,13 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F2b | Atualização do artefato 35245 → 38055 (txAdmin 8.1.1 → 8.1.2) | **concluída** |
 | F3 | Publicação WAN (regras `30120` em `wan0`) + metadados no portal | pendente (exige aprovação) |
 | F4 | MariaDB + Qbox + recursos base (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`) | **concluída** (falta join de validação) |
-| F4b | `illenium-appearance` (aparência/roupas, gênero, `playerskins`) | **concluída** (falta teste de loja) |
-| F4c | `qbx_idcard` + `qbx_licenses` + `qbx_spawn` (opcional) | pendente |
+| F4b | `illenium-appearance` (aparência/roupas, gênero, `playerskins`) | **concluída** |
+| F4c | `qbx_idcard` + `qbx_cityhall` + `MugShotBase64` (identidade/CNH) | **implementada** (falta teste do jogador) |
+| F4d | `qbx_police` + `qbx_evidence` (ficha, multas, mandados) | pendente |
+| F4e | banco/ATM (sem resource oficial no Qbox) | pendente |
+| F4f | `qbx_garages` + `qbx_vehicleshop` + `qbx_vehiclekeys` | pendente |
+| F4g | `qbx_properties` + `qbx_spawn` (casas) | pendente |
+| F4h | `qbx_hud` + `qbx_radialmenu` | pendente |
 | F5 | Hardening, backup, monitoramento, auditoria | pendente |
 | F6 | Documentação e publicação | pendente |
 | A1 | RAG local (`fivemkb`) + Ollama (`localai`) para desenvolvimento | **concluído** (corpus fase 1) |
@@ -120,7 +128,9 @@ Detalhes e erros/correções: [`docs/_lab/f0-baseline.md`](docs/_lab/f0-baseline
 | Bibliotecas | `ox_lib` **3.41.0**, `oxmysql` **2.14.3**, `ox_inventory` **2.48.1**, `ox_target` **1.18.1**, `cfxlua-require` |
 | Inventário | 50 slots / 30 kg por jogador (`inventory:slots` / `inventory:weight`) |
 | Spawn | `-540.58, -212.02, 37.65` (208.88) — `startingApartment = false` |
-| Starter | 1 celular (`id_card`/CNH voltam na F4c) |
+| Starter | celular + `id_card` + `driver_license` (F4c) |
+| Documentos | `qbx_idcard` (item com foto base64) + `qbx_cityhall` (prefeitura) |
+| Gate | `srv1_selftest` no boot + `scripts/fase-check.sh` |
 | Layout | `resources/[ox]` (bibliotecas), `resources/[qbox]` (framework) e `resources/[illenium]` (aparência) |
 | Aparência | **illenium-appearance 5.7.0** — `playerskins`, criador no 1º personagem, lojas/barbearia (locale `pt-BR`) |
 | Proveniência | zips em `/opt/fivem/packages` + `SHA256SUMS` conferido antes de extrair |
@@ -240,8 +250,9 @@ O script é **somente leitura**: não instala, não altera firewall e não abre 
 
 - **F4 fechada**: spawn visível, inventário (`TAB`) e celular confirmados
   (celular em `players.inventory` dos 2 personagens).
-- **Testar a F4b no cliente**: criador de aparência no personagem novo, loja de
-  roupa/barbearia e persistência da skin depois do relog.
+- **Testar a F4c no cliente** (portão 4): pegar ID/CNH na prefeitura, abrir a
+  carteira, cortar o cabelo e conferir a foto, mostrar para outro jogador,
+  relogar e criar um personagem novo (nasce com os documentos).
 - Rotacionar a license key do portal Cfx.re: ela apareceu em uma saída de
   terminal durante o diagnóstico da F4. Trocar no `portal.cfx.re` e atualizar
   `secrets.cfg` (`fivem restart -y`). Não há motivo para manter a key atual.
@@ -262,6 +273,7 @@ Cada fase tem a sua própria seção de erros, com a saída real e o que resolve
 | F2b | [`f2b-artifact-38055.md`](docs/_lab/f2b-artifact-38055.md) §5 | SEGV não era do sandbox, game build, `sv_maxclients` renomeado |
 | F4 | [`f4-qbox-mariadb.md`](docs/_lab/f4-qbox-mariadb.md) §11 | `inventory:framework`, `qbx_vehicles`, ordem do `ox_target`, tabelas fantasma, `qbx_idcard`, `add_ace` negado, `No such command a./ver.`, **ped invisível no spawn**, **`SCRIPT ERROR` de `playerskins`** |
 | F4b | [`f4b-aparencia.md`](docs/_lab/f4b-aparencia.md) §4 | `No such export GetCoreObject in resource qb-core` (ordem do `ensure`), `version "main"` no manifest |
+| F4c | [`f4c-documentos.md`](docs/_lab/f4c-documentos.md) §3 | ordem `ox_inventory` → `qbx_idcard`; `starterItems` volta a dar `assert` se o `qbx_idcard` não estiver rodando |
 | A1 | [`a1-rag-e-ollama.md`](docs/_lab/a1-rag-e-ollama.md) §7 | limitações medidas do 3B local: formato ignorado, classificação errada, alucinação de nome |
 
 ## Links úteis
