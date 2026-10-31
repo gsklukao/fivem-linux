@@ -1,0 +1,58 @@
+diff -ruN a/config/shared.lua b/config/shared.lua
+--- a/config/shared.lua	2026-09-25 21:44:14.000000000 -0300
++++ b/config/shared.lua	2026-10-31 20:07:54.035397578 -0300
+@@ -4,7 +4,7 @@
+             coords = vec3(-265.0, -963.6, 31.2),
+             showBlip = true,
+             blip = {
+-                label = 'City Services',
++                label = 'Prefeitura',
+                 shortRange = true,
+                 sprite = 487,
+                 display = 4,
+@@ -14,18 +14,18 @@
+             licenses = {
+                 ['id'] = {
+                     item = 'id_card',
+-                    label = 'ID',
+-                    cost = 50,
++                    label = 'Identidade',
++                    cost = 0, -- F4c: sem banco ainda; documento gratis no lab
+                 },
+                 ['driver'] = {
+                     item = 'driver_license',
+-                    label = 'Driver License',
+-                    cost = 50,
++                    label = 'Habilitacao',
++                    cost = 0,
+                 },
+                 ['weapon'] = {
+                     item = 'weaponlicense',
+-                    label = 'Weapon License',
+-                    cost = 50,
++                    label = 'Porte de Arma',
++                    cost = 0, -- so libera se metadata.licences.weapon = true (policia)
+                 },
+             },
+         },
+@@ -34,13 +34,13 @@
+     employment = {
+         enabled = true, -- Set to false to disable the employment menu
+         jobs = {
+-            unemployed = 'Unemployed',
+-            trucker = 'Trucker',
+-            taxi = 'Taxi',
+-            tow = 'Tow Truck',
+-            reporter = 'News Reporter',
+-            garbage = 'Garbage Collector',
+-            bus = 'Bus Driver',
++            unemployed = 'Desempregado',
++            trucker = 'Caminhoneiro',
++            taxi = 'Taxista',
++            tow = 'Guincho',
++            reporter = 'Reporter',
++            garbage = 'Coletor de Lixo',
++            bus = 'Motorista de Onibus',
+         },
+     },
+ }

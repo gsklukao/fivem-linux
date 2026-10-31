@@ -144,6 +144,29 @@ journalctl -u fivem -f | grep -iE "idcard|cityhall|mugshot|SCRIPT ERROR"
 mariadb qbox -e "SELECT citizenid, inventory FROM players\G"
 ```
 
+## 9.1 Erro no teste do jogador: nao conseguia fechar a carteira
+
+**Sintoma (31/10 20:15):** usar o item abre a carteira, mas nao havia como
+tirar da tela.
+
+**Causa:** o fechamento dependia so do `keydown` do CEF, e o resource abre o NUI
+com `SetNuiFocusKeepInput(true)` (para o jogador poder andar com o documento na
+mao). Com o input mantido no jogo, o teclado pode nao chegar na pagina, entao o
+`Backspace` do `config.js` nunca disparava — e nao existia botao nem comando de
+saida.
+
+**Correcao (patch `patches/qbx_idcard-f4c.patch`):**
+
+| Camada | O que foi feito |
+|---|---|
+| cliente | `closeCard()` + thread que escuta `BACK` (177) e `ESC` (202) com o controle preso no jogo |
+| cliente | comando `/fecharcarteira` como ultimo recurso |
+| NUI | botao **X** no canto, `Escape`/`Backspace` tambem fecham, dica "Backspace ou X para fechar" |
+| seguranca | `QBCore:Client:OnPlayerUnload` e `onResourceStop` devolvem o foco (`SetNuiFocus(false)`) |
+
+Licao para as proximas UIs: **toda NUI precisa de saida por tecla, por botao e
+por comando** — nunca depender de um unico caminho.
+
 ## 10. Limites conhecidos
 
 - A foto é gerada **no primeiro uso** do documento; depois fica gravada no
