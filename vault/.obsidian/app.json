@@ -1,0 +1,10 @@
+{
+  "promptDelete": false,
+  "fileSortOrder": "byModifiedTime",
+  "alwaysUpdateLinks": true,
+  "newLinkFormat": "shortest",
+  "useMarkdownLinks": true,
+  "showLineNumber": false,
+  "attachmentFolderPath": "attachments",
+  "livePreview": true
+}
