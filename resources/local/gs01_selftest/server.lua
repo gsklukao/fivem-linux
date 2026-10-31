@@ -53,6 +53,7 @@ add('recurso ox_lib', function() return started('ox_lib') end)
 add('recurso ox_target', function() return started('ox_target') end)
 add('recurso ox_inventory', function() return started('ox_inventory') end)
 add('recurso qbx_core', function() return started('qbx_core') end)
+add('recurso srv1_documentos', function() return started('srv1_documentos') end)
 add('recurso qbx_vehicles', function() return started('qbx_vehicles') end)
 add('recurso illenium-appearance', function() return started('illenium-appearance') end)
 add('recurso MugShotBase64', function() return started('MugShotBase64') end)
@@ -64,6 +65,9 @@ add('export qbx_core:GetPlayer', function() return hasExport('qbx_core', 'GetPla
 add('export ox_inventory:AddItem', function() return hasExport('ox_inventory', 'AddItem') end)
 add('export qbx_idcard:GetMetaLicense', function() return hasExport('qbx_idcard', 'GetMetaLicense') end)
 add('export qbx_idcard:CreateMetaLicense', function() return hasExport('qbx_idcard', 'CreateMetaLicense') end)
+add('export srv1_documentos:GetCNH', function() return hasExport('srv1_documentos', 'GetCNH') end)
+add('export srv1_documentos:EnsureCNH', function() return hasExport('srv1_documentos', 'EnsureCNH') end)
+add('export srv1_documentos:HasCategory', function() return hasExport('srv1_documentos', 'HasCategory') end)
 
 -- ------------------------------------------------------------------- itens
 for _, name in ipairs({ 'id_card', 'driver_license', 'weaponlicense', 'lawyerpass' }) do
