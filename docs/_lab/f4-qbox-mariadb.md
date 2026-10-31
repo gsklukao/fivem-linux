@@ -558,7 +558,11 @@ Se aparecer a linha do personagem, a F4 está fechada de ponta a ponta.
 **Resultado do primeiro join (31/10 17:14):** o personagem foi criado
 (`Pikolino`, `citizenid JEN7XNKL`) e o chat funcionou, mas o ped **não era
 renderizado** na tela do cliente — andava e dirigia, invisível. Causa e correção
-em §11.11. O join continua pendente de confirmação visual depois do patch.
+em §11.11.
+
+**Segundo join (31/10 18:37):** ped **visível** depois do *Play*
+(`spawnAt: vis=true alpha=255 cam=-1`), anda e dirige. Restam inventário (`TAB`),
+celular inicial e a aparência (F4b) para fechar o checklist.
 
 ---
 
@@ -814,6 +818,8 @@ room= cam= switch= tut= dead=` e o comando `pedfix` para reaplicar sem relogar.
 - [x] `templates/server.cfg` e `templates/mariadb-99-fivem.cnf` sincronizados
 - [x] `spawnAt` corrigido (ped visível, sem `spawnmanager` legado — §11.11)
 - [x] preview do multichar com ped na câmera e gênero respeitado (§11.13)
+- [x] ped visível depois do *Play* (confirmado no cliente em 31/10 18:37)
+- [ ] inventário (`TAB`) + celular inicial conferidos
 - [x] migration `playerskins` aplicada (sem `SCRIPT ERROR` no login — §11.12)
 - [ ] **join + criação de personagem no cliente** (§9.5)
 - [ ] `qbx_idcard`/`qbx_licenses` (F4b, opcional) para `id_card`/CNH
