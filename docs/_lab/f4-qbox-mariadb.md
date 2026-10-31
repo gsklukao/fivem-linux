@@ -830,8 +830,9 @@ room= cam= switch= tut= dead=` e o comando `pedfix` para reaplicar sem relogar.
 
 Com a F4 fechada, a ordem que faz sentido é:
 
-1. **F4b (opcional, curta):** `qbx_idcard` + `qbx_licenses` para devolver
+1. **F4c (curta):** `qbx_idcard` + `qbx_licenses` para devolver
    `id_card`/`driver_license`; `qbx_spawn` se quisermos apartamento.
+   (A F4b virou a aparência — `illenium-appearance`, ver `f4b-aparencia.md`.)
 2. **F5:** backup automatizado (`restic` + `fivem db backup` + `txData`),
    hardening (fail2ban já ativo, revisar cgroup e `sv_` perigosas),
    monitoramento e auditoria de recursos de terceiros.
