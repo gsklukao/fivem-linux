@@ -561,8 +561,9 @@ renderizado** na tela do cliente — andava e dirigia, invisível. Causa e corre
 em §11.11.
 
 **Segundo join (31/10 18:37):** ped **visível** depois do *Play*
-(`spawnAt: vis=true alpha=255 cam=-1`), anda e dirige. Restam inventário (`TAB`),
-celular inicial e a aparência (F4b) para fechar o checklist.
+(`spawnAt: vis=true alpha=255 cam=-1`), anda e dirige. Inventário/celular conferidos
+no banco em 31/10 19:15 (`players.inventory`: `phone` nos 2 personagens) e aparência
+na F4b (`f4b-aparencia.md`). Checklist da F4 fechado.
 
 ---
 
@@ -819,7 +820,7 @@ room= cam= switch= tut= dead=` e o comando `pedfix` para reaplicar sem relogar.
 - [x] `spawnAt` corrigido (ped visível, sem `spawnmanager` legado — §11.11)
 - [x] preview do multichar com ped na câmera e gênero respeitado (§11.13)
 - [x] ped visível depois do *Play* (confirmado no cliente em 31/10 18:37)
-- [ ] inventário (`TAB`) + celular inicial conferidos
+- [x] inventário (`TAB`) + celular inicial conferidos (31/10 19:15: `players.inventory` dos 2 personagens tem `phone`)
 - [x] migration `playerskins` aplicada (sem `SCRIPT ERROR` no login — §11.12)
 - [ ] **join + criação de personagem no cliente** (§9.5)
 - [ ] `qbx_idcard`/`qbx_licenses` (F4b, opcional) para `id_card`/CNH

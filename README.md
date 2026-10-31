@@ -4,7 +4,7 @@
 
 Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
 
-> **Status:** **F0, F1, F2, F2b, F4 e F4b concluídas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`) e **`illenium-appearance` 5.7.0** (aparência/roupas). 14 resources, boot limpo, banco conectado. Spawn visível validado no cliente; falta só conferir inventário/celular para fechar a F4. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
+> **Status:** **F0, F1, F2, F2b, F4 e F4b concluídas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`) e **`illenium-appearance` 5.7.0** (aparência/roupas). 14 resources, boot limpo, banco conectado. Spawn visível e inventário/celular validados (F4 fechada). **F3 (WAN)** só com aprovação. Nada exposto na WAN.
 >
 > **Host de referência:** máquina de teste — Ubuntu LTS, 4 vCPU, RAM suficiente, disco suficiente.
 >
@@ -238,8 +238,8 @@ O script é **somente leitura**: não instala, não altera firewall e não abre 
 
 ## Pendências imediatas
 
-- **Fechar a F4**: spawn visível já confirmado no cliente; falta conferir
-  inventário (`TAB`), celular inicial e a linha em `players`.
+- **F4 fechada**: spawn visível, inventário (`TAB`) e celular confirmados
+  (celular em `players.inventory` dos 2 personagens).
 - **Testar a F4b no cliente**: criador de aparência no personagem novo, loja de
   roupa/barbearia e persistência da skin depois do relog.
 - Rotacionar a license key do portal Cfx.re: ela apareceu em uma saída de
