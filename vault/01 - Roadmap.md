@@ -12,7 +12,7 @@ Cada fase só começa com o **OK do jogador** na anterior. Detalhe do processo e
 | F4c | RG/CNH na prefeitura (`qbx_idcard` + `qbx_cityhall`) | ✅ aceita |
 | **F4c.1** | RG só ao nascer + CNH com categoria **AB unificada** + card mostrando categoria + sistema de pedido com aceite/recusa + RG/CNH distintos | ✅ concluído |
 | F4c.2 | Fiscalização: sem CNH não dirige? **Não** — multa na abordagem/compra (depende da F4d) | 📋 planejado |
-| F4d | Polícia, ficha, multas, mandados, pontos na CNH, `grantlicense` | 📋 planejado |
+| **F4d** | Polícia, ficha, multas, mandados, pontos na CNH, `grantlicense` | 🔨 em andamento |
 | F4e | Banco/ATM | 📋 planejado |
 | F4f | Veículos: garagem, loja, chave, placa (Mercosul) e CRLV | 📋 planejado |
 | F4i | Registro de armas (série → dono) + armas raspadas | 📋 planejado |
