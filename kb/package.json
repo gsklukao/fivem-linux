@@ -1,6 +1,6 @@
 {
   "name": "fivemkb",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "RAG local e escopado (fivem/app/infra) com metadados temporais, FTS5 + embeddings Ollama",
