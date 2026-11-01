@@ -3,6 +3,7 @@
 // Aqui nada decide conteúdo: escolhe, deduplica, encurta e cita. Se o
 // agente precisar do texto literal, pede `kb_get <id>`.
 import { snippet } from './text.js';
+import { vectorExpandedText } from './terms.js';
 
 // ~3.8 chars/token em pt-BR técnico (mistura de prosa, código e caminhos).
 export const CHARS_PER_TOKEN = 3.8;
@@ -301,13 +302,16 @@ export function idsView(payload, { limit = 8 } = {}) {
 export function digest(payload, { budget = 900, sources = 3, perSource = 2 } = {}) {
   const results = dedupeSnippets(capPerSource(capPerGroup(scoreRatioFilter(payload.results || []), 4), perSource));
   const picked = results.slice(0, sources * perSource);
+  // O recorte procura os termos que existem NO TEXTO (inglês/identificador).
+  // Usar a consulta crua em PT faria o trecho cair sempre no começo do chunk.
+  const excerptQuery = payload.query ? vectorExpandedText(payload.query) : '';
   const bullets = [];
   let used = 0;
   for (const r of picked) {
     const room = budget - used - 70;
     if (room < 110) break;
     // uma linha por achado: newline dentro do bullet quebra a leitura
-    const excerpt = bodyOf(bestExcerpt(r.content || r.snippet, payload.query, { max: Math.min(room, 240) }), room)
+    const excerpt = bodyOf(bestExcerpt(r.content || r.snippet, excerptQuery, { max: Math.min(room, 240) }), room)
       .replace(/\s*\n\s*/g, ' ; ')
       .replace(/\s{2,}/g, ' ');
     const bullet = `- ${excerpt} [${r.id} · ${shortSource(r.source)}${r.version ? ` v${r.version}` : ''}]`;
