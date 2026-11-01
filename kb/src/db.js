@@ -63,8 +63,7 @@ CREATE TABLE IF NOT EXISTS ingests (
   key TEXT PRIMARY KEY,
   ts  TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS query_log (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+CREATE TABLE IF NOT EXISTS query_log (  id         INTEGER PRIMARY KEY AUTOINCREMENT,
   ts         TEXT NOT NULL,
   tool       TEXT NOT NULL,
   scope      TEXT NOT NULL,
@@ -74,6 +73,12 @@ CREATE TABLE IF NOT EXISTS query_log (
   chars      INTEGER NOT NULL DEFAULT 0,
   full_chars INTEGER NOT NULL DEFAULT 0,
   ms         INTEGER
+);
+CREATE TABLE IF NOT EXISTS term_cache (
+  query  TEXT PRIMARY KEY,
+  terms  TEXT NOT NULL,
+  source TEXT NOT NULL,
+  ts     TEXT NOT NULL
 );
 `);
 }
@@ -176,8 +181,7 @@ export function logQuery(entry) {
   }
 }
 
-export function queryStats(db, { days = 7 } = {}) {
-  try {
+export function queryStats(db, { days = 7 } = {}) {  try {
     const row = db
       .prepare(
         `SELECT COUNT(*) AS calls,
@@ -201,6 +205,25 @@ export function queryStats(db, { days = 7 } = {}) {
     };
   } catch {
     return null; // base antiga, sem query_log
+  }
+}
+
+// Consultas que não acharam nada: a fila de curadoria do glossário.
+export function misses(db, { days = 7, limit = 20 } = {}) {
+  try {
+    return db
+      .prepare(
+        `SELECT query, COUNT(*) AS n, MAX(ts) AS last
+           FROM query_log
+          WHERE ts >= datetime('now', ?) AND results = 0
+          GROUP BY lower(query)
+          ORDER BY n DESC, last DESC
+          LIMIT ?`,
+      )
+      .all(`-${Number(days)} days`, Number(limit))
+      .map((r) => ({ query: r.query, n: Number(r.n), last: r.last }));
+  } catch {
+    return [];
   }
 }
 

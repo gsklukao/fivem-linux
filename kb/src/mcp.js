@@ -11,7 +11,7 @@ import { brief, idsView, digest, fullSize, estTokens } from './compact.js';
 import { DEFAULT_SCOPE, currentBuild, EMBED_MODEL, DB_PATH } from './paths.js';
 
 const PROTOCOL = '2024-11-05';
-const SERVER = { name: 'fivem-kb', version: '0.2.0' };
+const SERVER = { name: 'fivem-kb', version: '0.2.1' };
 
 const TOOLS = [
   {

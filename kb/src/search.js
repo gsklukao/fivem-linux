@@ -6,68 +6,14 @@ import { openDb } from './db.js';
 import { embedTexts, fromBlob, cosine } from './embed.js';
 import { snippet } from './text.js';
 import { groupKey, capPerSource } from './compact.js';
+import { ftsExpandedExpr, vectorExpandedText, expansionNotes } from './terms.js';
 import { DEFAULT_SCOPE } from './paths.js';
 
 // unicode61 não indexa `_` como parte do token, então `sv_lan` vira `sv lan`.
-// Reagrupamos identificadores em frases para recuperar o termo original.
-// Palavras funcionais ficam fora do FTS (elas dominam o OR e trazem ruído);
-// a busca vetorial continua usando a frase inteira.
-//
-// `nomic-embed-text` é centrado em inglês: pergunta em português recupera
-// pouco. Glossário curto e determinístico (sem LLM) melhora o recall do
-// canal vetorial sem tocar no FTS, que continua indexando o texto original.
-const PT_EN = {
-  coordenada: 'coordinates world position',
-  coordenadas: 'coordinates world position',
-  posicao: 'position coords',
-  jogador: 'player',
-  jogadores: 'players',
-  ped: 'ped',
-  veiculo: 'vehicle',
-  veiculos: 'vehicles',
-  arma: 'weapon',
-  armas: 'weapons',
-  dinheiro: 'money cash',
-  banco: 'bank account',
-  inventario: 'inventory items',
-  item: 'item inventory',
-  itens: 'items inventory',
-  distancia: 'distance',
-  notificacao: 'notification',
-  mensagem: 'message',
-  comando: 'command',
-  permissao: 'permission ace',
-  grupo: 'group job',
-  emprego: 'job',
-  servico: 'service job',
-  garagem: 'garage vehicle',
-  casa: 'house property',
-  documento: 'document id card',
-  documentos: 'documents id card',
-  carteira: 'license card',
-  identidade: 'identity id card',
-  telefone: 'phone call',
-  celular: 'phone mobile',
-  abrir: 'open',
-  fechar: 'close',
-  pegar: 'get',
-  obter: 'get',
-  criar: 'create',
-  remover: 'remove delete',
-  adicionar: 'add',
-  definir: 'set',
-  verificar: 'check is',
-  desenhar: 'draw',
-  texto: 'text',
-  tela: 'screen hud',
-  animacao: 'animation',
-  modelo: 'model',
-  placa: 'plate',
-  prefeitura: 'cityhall',
-  policia: 'police',
-  hospital: 'hospital',
-  mecanico: 'mechanic',
-};
+// Identificadores também chegam em CamelCase (`getEntityCoords`) enquanto o
+// catálogo usa UPPER_SNAKE (`GET_ENTITY_COORDS`): quebramos nos dois sentidos.
+// Palavras funcionais ficam fora do FTS (elas dominam o OR e trazem ruído).
+// O glossário PT→EN mora em `terms.js` e entra como AND de grupos (OR dentro).
 const STOPWORDS = new Set([
   'a', 'o', 'as', 'os', 'um', 'uma', 'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas',
   'por', 'para', 'pra', 'com', 'sem', 'que', 'qual', 'quais', 'como', 'onde', 'quando', 'porque',
@@ -76,6 +22,13 @@ const STOPWORDS = new Set([
   'an', 'of', 'to', 'in', 'on', 'for', 'and', 'or', 'is', 'are', 'was', 'with', 'how',
   'what', 'when', 'where', 'why', 'do', 'does', 'it', 'this', 'that', 'from', 'by', 'at', 'be',
 ]);
+
+// GetEntityCoords -> Get Entity Coords; XMLHttpRequest -> XML Http Request.
+function splitCamel(token) {
+  return token
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+}
 
 function queryGroups(q) {
   const raw = String(q || '')
@@ -86,43 +39,36 @@ function queryGroups(q) {
   for (const token of raw.split(/\s+/)) {
     if (token.length <= 2 && !/[_\-.\d]/.test(token)) continue;
     if (STOPWORDS.has(token.toLowerCase())) continue;
-    const parts = token.split(/[_\-.]+/).filter((p) => p.length >= 2);
-    if (!parts.length) continue;
-    if (parts.length === 1) groups.push(`"${parts[0]}"`);
-    else groups.push(`"${parts.join(' ')}"`);
+    for (const piece of splitCamel(token).split(/\s+/)) {
+      const parts = piece.split(/[_\-.]+/).filter((p) => p.length >= 2);
+      if (!parts.length) continue;
+      if (parts.length === 1) groups.push(`"${parts[0]}"`);
+      else groups.push(`"${parts.join(' ')}"`);
+    }
   }
   const uniq = [...new Set(groups)];
   if (uniq.length) return uniq;
   // consulta inteira em stopwords: volta ao comportamento antigo
-  const all = raw
+  const all = splitCamel(raw)
     .split(/\s+/)
     .filter((t) => t.length >= 2)
     .map((t) => `"${t}"`);
   return [...new Set(all)];
 }
 
+/**
+ * Expressões em ordem: literal, glossário (AND de grupos) e, como último
+ * recurso, o frouxo. O story do corpus é bilíngue — doc do projeto em PT,
+ * native em EN — então literal e glossário são somados (não excludentes).
+ */
 function matchExpressions(q) {
   const groups = queryGroups(q);
-  if (!groups.length) return [];
-  const strict = groups.join(' AND ');
+  if (!groups.length) return { primary: [], fallback: null };
+  const primary = [groups.join(' AND ')];
+  const expanded = ftsExpandedExpr(q);
+  if (expanded && !primary.includes(expanded)) primary.push(expanded);
   const loose = groups.join(' OR ');
-  return strict === loose ? [strict] : [strict, loose];
-}
-
-function expandForVector(q) {
-  const terms = String(q || '')
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}_]+/u)
-    .filter((t) => t.length >= 3 && !STOPWORDS.has(t));
-  const extra = new Set(terms);
-  for (const t of terms) {
-    for (const key of [t, t.replace(/s$/, '')]) {
-      const mapped = PT_EN[key];
-      if (mapped) for (const w of mapped.split(/\s+/)) if (!extra.has(w)) extra.add(w);
-    }
-  }
-  if (!terms.length) return q;
-  return extra.size > terms.length ? [...extra].join(' ') : terms.join(' ');
+  return { primary, fallback: primary.includes(loose) ? null : loose };
 }
 
 function temporalWhere({ asOf, history, version }) {
@@ -200,6 +146,7 @@ export async function search(query, opts = {}) {
     history = false,
     vector = true,
     kinds = null,
+    llmExpand = process.env.KB_LLM_EXPAND !== '0',
   } = opts;
 
   const db = openDb();
@@ -226,22 +173,40 @@ export async function search(query, opts = {}) {
   const kindParams = kinds && kinds.length ? kinds : [];
 
   // ── FTS ────────────────────────────────────────────────────────────
+  // Vence a primeira expressão que traz resultado: literal > glossário >
+  // frouxo. Misturar as três coloca linha de README ao lado de native.
+  const { primary, fallback } = matchExpressions(q);
   const ftsScores = new Map();
-  for (const match of matchExpressions(q)) {
+  let usedGlossary = false;
+  const runFts = (match, tag = 'literal') => {
+    const rows = db
+      .prepare(
+        `SELECT d.id, bm25(docs_fts) AS bm
+           FROM docs_fts
+           JOIN docs d ON d.id = docs_fts.rowid
+          WHERE docs_fts MATCH ? AND d.scope = ?${twSql}${kindSql}
+          ORDER BY bm LIMIT ?`,
+      )
+      .all(match, scope, ...twParams, ...kindParams, Math.max(limit * 8, 40));
+    rows.forEach((r, i) => {
+      const id = Number(r.id);
+      if (!ftsScores.has(id)) ftsScores.set(id, { rank: i + 1, bm: Number(r.bm), tag });
+    });
+    return rows.length;
+  };
+  for (const match of primary) {
     try {
-      const rows = db
-        .prepare(
-          `SELECT d.id, bm25(docs_fts) AS bm
-             FROM docs_fts
-             JOIN docs d ON d.id = docs_fts.rowid
-            WHERE docs_fts MATCH ? AND d.scope = ?${twSql}${kindSql}
-            ORDER BY bm LIMIT ?`,
-        )
-        .all(match, scope, ...twParams, ...kindParams, Math.max(limit * 8, 40));
-      rows.forEach((r, i) => ftsScores.set(Number(r.id), { rank: i + 1, bm: Number(r.bm) }));
-      if (ftsScores.size >= limit) break;
+      const n = runFts(match, match === primary[0] ? 'literal' : 'glossary');
+      if (n && match !== primary[0]) usedGlossary = true;
     } catch {
-      // match malformado: tenta o próximo (loose)
+      // expressão malformada: tenta a próxima
+    }
+  }
+  if (!ftsScores.size && fallback) {
+    try {
+      runFts(fallback);
+    } catch {
+      /* nada */
     }
   }
 
@@ -249,7 +214,7 @@ export async function search(query, opts = {}) {
   const vecScores = new Map();
   if (vector) {
     try {
-      const [qvec] = await embedTexts([expandForVector(q)]);
+      const [qvec] = await embedTexts([vectorExpandedText(q)]);
       if (qvec && qvec.length) {
         const rows = db
           .prepare(
@@ -275,15 +240,28 @@ export async function search(query, opts = {}) {
   }
 
   // ── Fusão RRF ──────────────────────────────────────────────────────
+  // Quando o FTS veio do glossário, ele é a parte curada da consulta:
+  // pesa mais que o vetor (que é inglês-cêntrico e erra PT).
   const K = 60;
   const merged = new Map();
-  for (const [id, { rank }] of ftsScores) merged.set(id, (merged.get(id) || 0) + 1 / (K + rank));
+  for (const [id, { rank, tag }] of ftsScores) {
+    const w = tag === 'glossary' ? 1.6 : 1;
+    merged.set(id, (merged.get(id) || 0) + (w / (K + rank)));
+  }
   for (const [id, { rank }] of vecScores) merged.set(id, (merged.get(id) || 0) + 1 / (K + rank));
 
   const ids = [...merged.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit * 3).map(([id]) => id);
+
   if (!ids.length) {
     db.close();
-    return { query: q, scope, results: [], warnings: [...warnings, 'Nenhum trecho encontrado para esses termos.'] };
+    return {
+      query: q,
+      scope,
+      results: [],
+      lexical: false,
+      expanded: expansionNotes(q),
+      warnings: [...warnings, 'Nenhum trecho encontrado para esses termos.'],
+    };
   }
 
   const placeholders = ids.map(() => '?').join(',');
@@ -295,11 +273,14 @@ export async function search(query, opts = {}) {
     .all(...ids);
   const byId = new Map(docs.map((d) => [Number(d.id), d]));
 
+  // A sobreposição lexical vale para o que foi buscado (consulta + glossário),
+  // senão um doc em PT sempre ganha de uma native em EN.
+  const overlapQuery = vectorExpandedText(q);
   const scored = ids
     .map((id) => {
       const d = byId.get(id);
       if (!d) return null;
-      return { id, d, base: merged.get(id) || 0, overlap: lexicalOverlap(q, d) };
+      return { id, d, base: merged.get(id) || 0, overlap: lexicalOverlap(overlapQuery, d) };
     })
     .filter(Boolean);
   // Se algum resultado cobre bem os termos da consulta, quem não cobre
@@ -387,13 +368,55 @@ export async function search(query, opts = {}) {
   }
 
   warnings.push(...warningsFor(results, { asOf, version: build }));
-  if (!ftsScores.size) warnings.push('Sem correspondência lexical (FTS): resultado veio da busca semântica.');
   if (vector && !vecScores.size) warnings.push('Sem correspondência semântica: resultado veio do FTS.');
 
+  const payload = {
+    query: q,
+    scope,
+    asOf,
+    build,
+    history,
+    exact,
+    lexical: ftsScores.size > 0,
+    results,
+    expanded: expansionNotes(q),
+    expandedBy: usedGlossary ? 'glossary' : null,
+    warnings,
+  };
   db.close();
-  return { query: q, scope, asOf, build, history, exact, results, warnings };
-}
 
+  // ── Fallback L3 ────────────────────────────────────────────────────
+  // Só quando o corpus não tem NADA lexical (resultado veio só do vetor):
+  // é o caso "falei errado". O modelo local propõe termos e a busca roda de
+  // novo; a nova tentativa só vale se tiver correspondência lexical. Se não
+  // houver, devolve o resultado vetorial com aviso — nunca finge acerto.
+  if (!payload.lexical && llmExpand && !opts._fromExpansion) {
+    const { llmExpandTerms } = await import('./expand.js');
+    const terms = await llmExpandTerms(q, { scope });
+    if (terms.terms.length) {
+      const retry = await search(`${q} ${terms.terms.join(' ')}`.trim(), { ...opts, llmExpand: false, _fromExpansion: true });
+      if (retry.lexical) {
+        return {
+          ...retry,
+          expanded: terms.terms,
+          expandedBy: terms.source,
+          warnings: [
+            `Nada literal para "${q}"; termos propostos pelo modelo local (${terms.source}): ${terms.terms.join(', ')}. Confira o trecho antes de afirmar.`,
+            ...retry.warnings,
+          ],
+        };
+      }
+    }
+    payload.warnings = [
+      ...payload.warnings,
+      payload.results.length
+        ? 'Sem correspondência lexical: resultado é só semântico — confira antes de afirmar.'
+        : 'Nenhum trecho com correspondência lexical: o acervo não cobre esses termos.',
+      ...(terms.source === 'off' ? ['Modelo local indisponível; expansão não rodou.'] : []),
+    ];
+  }
+  return payload;
+}
 export function getDoc(id) {
   const db = openDb({ readonly: true });
   try {

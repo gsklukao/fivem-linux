@@ -2,7 +2,7 @@
 // fivemkb init | ingest | embed | search | ask | sources | status | mcp
 import fs from 'node:fs';
 import path from 'node:path';
-import { openDb, ensureSchema, logIngest, status as dbStatus } from './db.js';
+import { openDb, ensureSchema, logIngest, status as dbStatus, misses } from './db.js';
 import { ensureDirs, DB_PATH, DEFAULT_SCOPE, currentBuild, EMBED_MODEL } from './paths.js';
 import { ingestAll, SOURCES } from './ingest.js';
 import { embedTexts, toBlob } from './embed.js';
@@ -167,6 +167,7 @@ async function cmdSearch() {
     history: has('history'),
     vector: !has('no-vector'),
     kinds: flag('kinds', null) ? String(flag('kinds')).split(',') : null,
+    llmExpand: !has('no-expand'),
   });
   if (showJson) return out(payload);
   const budget = Number(flag('budget', 2200)) || 2200;
@@ -187,22 +188,43 @@ async function cmdAnswer() {
     asOf: flag('as-of', null),
     build: flag('build', null),
     history: has('history'),
+    llmExpand: !has('no-expand'),
   });
   if (showJson) return out(payload);
   console.log(digest(payload, { budget: Number(flag('budget', 900)) || 900 }));
 }
 
 // Compara o custo de cada formato nas perguntas típicas de manutenção.
+// Casos difíceis: pergunta solta em PT → o que TEM que aparecer no topo.
+// Serve de regressão para o glossário e para a quebra de CamelCase.
+const HARD_CASES = [
+  { q: 'como pegar as coordenadas de um ped', expect: /coords|coordinates/i },
+  { q: 'dar dinheiro pro jogador', expect: /money|cash/i },
+  { q: 'spawnar um boneco', expect: /create.*ped|ped.*create/i },
+  { q: 'tirar item do inventario', expect: /inventory|item/i },
+  { q: 'frear o carro', expect: /brake/i },
+  { q: 'notificacao na tela', expect: /notif|text|draw/i },
+  { q: 'getEntityCoords', expect: /get_entity_coords/i },
+  { q: 'placa do veiculo', expect: /plate/i },
+  { q: 'salvar no banco de dados o inventario', expect: /database|mysql/i },
+  { q: 'colocar o ped dentro do carro', expect: /set_ped_into_vehicle|into_vehicle/i },
+  { q: 'bloquear a arma do sujeito', expect: /remove_all_ped_weapons|remove_weapon/i },
+  { q: 'fazer o ped andar ate um ponto', expect: /task_go|go_to_coord/i },
+];
+
 async function cmdBench() {
+  const onlyHard = has('hard');
   const queries = positional().length
     ? [positional().join(' ')]
-    : [
-        'ped invisível no spawn',
-        'sv_lan server.cfg',
-        'ox_inventory export stash',
-        'qbx_core starterItems',
-        'artifact 38055 changelog',
-      ];
+    : onlyHard
+      ? []
+      : [
+          'ped invisível no spawn',
+          'sv_lan server.cfg',
+          'ox_inventory export stash',
+          'qbx_core starterItems',
+          'artifact 38055 changelog',
+        ];
   const rows = [];
   for (const q of queries) {
     const payload = await search(q, { scope, limit: 8 });
@@ -214,11 +236,49 @@ async function cmdBench() {
   }
   const pad = (s, n) => String(s).padEnd(n);
   if (showJson) return out({ scope, rows, charsPerToken: 3.8 });
-  console.log(`${pad('consulta', 30)} ${pad('full', 7)} ${pad('brief', 7)} ${pad('answer', 7)} ${pad('ids', 6)} economia(brief)`);
-  for (const r of rows) {
-    const pct = r.full ? `${(100 * (1 - r.brief / r.full)).toFixed(0)}%` : '-';
-    console.log(`${pad(r.q.slice(0, 29), 30)} ${pad(r.full, 7)} ${pad(r.brief, 7)} ${pad(r.answer, 7)} ${pad(r.ids, 6)} ${pct} · ~${estTokens(r.full - r.brief)} tok`);
+  if (rows.length) {
+    console.log(`${pad('consulta', 30)} ${pad('full', 7)} ${pad('brief', 7)} ${pad('answer', 7)} ${pad('ids', 6)} economia(brief)`);
+    for (const r of rows) {
+      const pct = r.full ? `${(100 * (1 - r.brief / r.full)).toFixed(0)}%` : '-';
+      console.log(`${pad(r.q.slice(0, 29), 30)} ${pad(r.full, 7)} ${pad(r.brief, 7)} ${pad(r.answer, 7)} ${pad(r.ids, 6)} ${pct} · ~${estTokens(r.full - r.brief)} tok`);
+    }
   }
+  if (rows.length && !onlyHard) console.log('');
+  console.log('casos difíceis (PT solto → termo técnico)');
+  let ok = 0;
+  for (const c of HARD_CASES) {
+    const payload = await search(c.q, { scope, limit: 5 });
+    const top = payload.results[0];
+    const title = top ? `${top.title}` : '(nada)';
+    const pass = Boolean(top) && c.expect.test(`${title} ${top.source} ${top.content.slice(0, 200)}`);
+    if (pass) ok++;
+    const how = payload.expandedBy ? ` [${payload.expandedBy}]` : '';
+    console.log(`${pass ? '✓' : '✗'} ${pad(c.q.slice(0, 34), 35)} ${title.slice(0, 46)}${how}`);
+  }
+  console.log(`\n${ok}/${HARD_CASES.length} acertos`);
+  if (ok < HARD_CASES.length) process.exitCode = 1;
+}
+
+// Consultas que não acharam nada: fila de curadoria do glossário.
+function cmdMisses() {
+  const db = openDb({ readonly: true });
+  let rows;
+  let cache = { n: 0 };
+  try {
+    rows = misses(db, { days: Number(flag('days', 7)) || 7, limit: Number(flag('limit', 25)) || 25 });
+    cache = db.prepare('SELECT COUNT(*) AS n FROM term_cache').get() || cache;
+  } finally {
+    db.close();
+  }
+  if (showJson) return out({ misses: rows, termCache: Number(cache.n || 0) });
+  if (!rows.length) {
+    console.log(`nenhuma consulta sem resultado nos últimos ${flag('days', 7)} dias`);
+  } else {
+    console.log(`sem resultado nos últimos ${flag('days', 7)} dias (${rows.length}):`);
+    for (const r of rows) console.log(`  ${String(r.n).padStart(3)}x  ${r.query}   (${String(r.last).slice(0, 16)})`);
+    console.log('\ncuradoria: adicione o conceito em kb/src/terms.js e rode fivemkb bench --hard');
+  }
+  console.log(`termos já aprendidos (term_cache): ${Number(cache.n || 0)}`);
 }
 
 // "Ativação" verificável: sem isso, o agente acha que tem RAG e não tem.
@@ -357,7 +417,8 @@ const HELP = `fivemkb — RAG local escopado do FiveM (FTS5 + Ollama)
   fivemkb answer "pergunta" [flags]     digest curto com citações (economiza token)
   fivemkb search "termo" [flags]        busca híbrida com citações
   fivemkb ask "pergunta" [flags]        trechos inteiros em formato p/ agente
-  fivemkb bench [pergunta...]           compara custo full/brief/answer/ids
+  fivemkb bench [--hard] [pergunta...]  compara custo full/brief/answer/ids
+  fivemkb misses [--days 7]             consultas sem resultado (curadoria do glossário)
   fivemkb get <id>                      documento/chunk completo
   fivemkb sources                       o que está indexado
   fivemkb status                        estado da base (+ economia de token)
@@ -374,6 +435,7 @@ Flags de consulta:
   --history                    inclui versões encerradas
   --kinds doc,code,native      filtra tipos
   --no-vector                  só FTS (sem Ollama)
+  --no-expand                  desliga o fallback de expansão por LLM local
   --json                       saída JSON
 `;
 
@@ -393,6 +455,8 @@ async function main() {
       return cmdAsk();
     case 'bench':
       return cmdBench();
+    case 'misses':
+      return cmdMisses();
     case 'doctor':
       return cmdDoctor();
     case 'get':

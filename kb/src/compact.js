@@ -266,7 +266,17 @@ export function brief(payload, { budget = 2200, limit = 5, snippetLen = 300, max
   const head = headerLine(payload, blocks.length, all.length, used, omitted > 0 ? `+${omitted} omitidos` : '');
   const warnings = (payload.warnings || []).slice(0, 3);
   const out = [head, ...blocks].join('\n');
-  return warnings.length ? `${out}\n${warnings.map((w) => `! ${w}`).join('\n')}` : out;
+  const expanded = noteExpansion(payload);
+  const tail = [...warnings.map((w) => `! ${w}`), ...(expanded ? [expanded] : [])];
+  return tail.length ? `${out}\n${tail.join('\n')}` : out;
+}
+
+// Transparência: o agente precisa saber que a busca traduziu/reescreveu.
+export function noteExpansion(payload) {
+  if (!payload.expandedBy) return '';
+  const list = (payload.expanded || []).slice(0, 4).join(', ');
+  if (!list) return '';
+  return `» consulta expandida (${payload.expandedBy}): ${list}`;
 }
 
 function bodyOf(raw, room) {
@@ -307,7 +317,8 @@ export function digest(payload, { budget = 900, sources = 3, perSource = 2 } = {
   const head = `acervo ${payload.scope}${payload.build ? ` · build ${payload.build}` : ''} · ${bullets.length} achado(s) · ${used} chars ~${estTokens(used)} tok`;
   const tail = results.length > bullets.length ? `+${results.length - bullets.length} trechos fora do orçamento (kb_search mode=brief)` : '';
   const warnings = (payload.warnings || []).slice(0, 2);
-  return [head, ...bullets, tail, ...warnings.map((w) => `! ${w}`)].filter(Boolean).join('\n');
+  const expanded = noteExpansion(payload);
+  return [head, ...bullets, tail, ...warnings.map((w) => `! ${w}`), expanded].filter(Boolean).join('\n');
 }
 
 // Tamanho que a resposta "cheia" custaria — base do relatório de economia.
