@@ -5,10 +5,78 @@
 import { openDb } from './db.js';
 import { embedTexts, fromBlob, cosine } from './embed.js';
 import { snippet } from './text.js';
+import { groupKey, capPerSource } from './compact.js';
 import { DEFAULT_SCOPE } from './paths.js';
 
 // unicode61 não indexa `_` como parte do token, então `sv_lan` vira `sv lan`.
 // Reagrupamos identificadores em frases para recuperar o termo original.
+// Palavras funcionais ficam fora do FTS (elas dominam o OR e trazem ruído);
+// a busca vetorial continua usando a frase inteira.
+//
+// `nomic-embed-text` é centrado em inglês: pergunta em português recupera
+// pouco. Glossário curto e determinístico (sem LLM) melhora o recall do
+// canal vetorial sem tocar no FTS, que continua indexando o texto original.
+const PT_EN = {
+  coordenada: 'coordinates world position',
+  coordenadas: 'coordinates world position',
+  posicao: 'position coords',
+  jogador: 'player',
+  jogadores: 'players',
+  ped: 'ped',
+  veiculo: 'vehicle',
+  veiculos: 'vehicles',
+  arma: 'weapon',
+  armas: 'weapons',
+  dinheiro: 'money cash',
+  banco: 'bank account',
+  inventario: 'inventory items',
+  item: 'item inventory',
+  itens: 'items inventory',
+  distancia: 'distance',
+  notificacao: 'notification',
+  mensagem: 'message',
+  comando: 'command',
+  permissao: 'permission ace',
+  grupo: 'group job',
+  emprego: 'job',
+  servico: 'service job',
+  garagem: 'garage vehicle',
+  casa: 'house property',
+  documento: 'document id card',
+  documentos: 'documents id card',
+  carteira: 'license card',
+  identidade: 'identity id card',
+  telefone: 'phone call',
+  celular: 'phone mobile',
+  abrir: 'open',
+  fechar: 'close',
+  pegar: 'get',
+  obter: 'get',
+  criar: 'create',
+  remover: 'remove delete',
+  adicionar: 'add',
+  definir: 'set',
+  verificar: 'check is',
+  desenhar: 'draw',
+  texto: 'text',
+  tela: 'screen hud',
+  animacao: 'animation',
+  modelo: 'model',
+  placa: 'plate',
+  prefeitura: 'cityhall',
+  policia: 'police',
+  hospital: 'hospital',
+  mecanico: 'mechanic',
+};
+const STOPWORDS = new Set([
+  'a', 'o', 'as', 'os', 'um', 'uma', 'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas',
+  'por', 'para', 'pra', 'com', 'sem', 'que', 'qual', 'quais', 'como', 'onde', 'quando', 'porque',
+  'e', 'ou', 'mas', 'se', 'ja', 'nao', 'sim', 'ser', 'esta', 'estao', 'foi', 'era', 'tem',
+  'ter', 'meu', 'minha', 'seu', 'sua', 'isso', 'este', 'esse', 'aquele', 'mais', 'menos', 'muito',
+  'an', 'of', 'to', 'in', 'on', 'for', 'and', 'or', 'is', 'are', 'was', 'with', 'how',
+  'what', 'when', 'where', 'why', 'do', 'does', 'it', 'this', 'that', 'from', 'by', 'at', 'be',
+]);
+
 function queryGroups(q) {
   const raw = String(q || '')
     .replace(/[^\p{L}\p{N}_\-./:@]+/gu, ' ')
@@ -16,12 +84,21 @@ function queryGroups(q) {
   if (!raw) return [];
   const groups = [];
   for (const token of raw.split(/\s+/)) {
+    if (token.length <= 2 && !/[_\-.\d]/.test(token)) continue;
+    if (STOPWORDS.has(token.toLowerCase())) continue;
     const parts = token.split(/[_\-.]+/).filter((p) => p.length >= 2);
     if (!parts.length) continue;
     if (parts.length === 1) groups.push(`"${parts[0]}"`);
     else groups.push(`"${parts.join(' ')}"`);
   }
-  return [...new Set(groups)];
+  const uniq = [...new Set(groups)];
+  if (uniq.length) return uniq;
+  // consulta inteira em stopwords: volta ao comportamento antigo
+  const all = raw
+    .split(/\s+/)
+    .filter((t) => t.length >= 2)
+    .map((t) => `"${t}"`);
+  return [...new Set(all)];
 }
 
 function matchExpressions(q) {
@@ -30,6 +107,22 @@ function matchExpressions(q) {
   const strict = groups.join(' AND ');
   const loose = groups.join(' OR ');
   return strict === loose ? [strict] : [strict, loose];
+}
+
+function expandForVector(q) {
+  const terms = String(q || '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}_]+/u)
+    .filter((t) => t.length >= 3 && !STOPWORDS.has(t));
+  const extra = new Set(terms);
+  for (const t of terms) {
+    for (const key of [t, t.replace(/s$/, '')]) {
+      const mapped = PT_EN[key];
+      if (mapped) for (const w of mapped.split(/\s+/)) if (!extra.has(w)) extra.add(w);
+    }
+  }
+  if (!terms.length) return q;
+  return extra.size > terms.length ? [...extra].join(' ') : terms.join(' ');
 }
 
 function temporalWhere({ asOf, history, version }) {
@@ -156,7 +249,7 @@ export async function search(query, opts = {}) {
   const vecScores = new Map();
   if (vector) {
     try {
-      const [qvec] = await embedTexts([q]);
+      const [qvec] = await embedTexts([expandForVector(q)]);
       if (qvec && qvec.length) {
         const rows = db
           .prepare(
@@ -202,15 +295,23 @@ export async function search(query, opts = {}) {
     .all(...ids);
   const byId = new Map(docs.map((d) => [Number(d.id), d]));
 
-  const results = ids
+  const scored = ids
     .map((id) => {
       const d = byId.get(id);
       if (!d) return null;
-      const base = merged.get(id) || 0;
-      const overlap = lexicalOverlap(q, d);
+      return { id, d, base: merged.get(id) || 0, overlap: lexicalOverlap(q, d) };
+    })
+    .filter(Boolean);
+  // Se algum resultado cobre bem os termos da consulta, quem não cobre
+  // nenhum deles é ruído de embedding e cai para o fim.
+  const maxOverlap = scored.reduce((m, r) => Math.max(m, r.overlap), 0);
+
+  const results = scored
+    .map(({ id, d, base, overlap }) => {
       const fts = ftsScores.get(id);
       const vec = vecScores.get(id);
-      const score = base * (1 + 0.35 * overlap);
+      let score = base * (1 + 0.6 * overlap);
+      if (maxOverlap >= 0.5 && overlap === 0) score *= 0.55;
       return {
         id,
         score: Number(score.toFixed(5)),
@@ -229,16 +330,68 @@ export async function search(query, opts = {}) {
         content: d.content,
       };
     })
-    .filter(Boolean)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
+
+  // ── Atalho exato: nome de native/hash pedido literalmente ──────────
+  // O JSON da Cfx.re usa UPPER_SNAKE ("GET_ENTITY_COORDS"); o Lua usa
+  // CamelCase ("GetEntityCoords"). Normalizamos para os dois lados.
+  let exact = null;
+  if (/^[\w.:]{4,}$/.test(q) && !/\s/.test(q)) {
+    const norm = q.replace(/[_\s]/g, '');
+    const hit = db
+      .prepare(
+        `SELECT id FROM docs
+          WHERE scope = ? AND valid_to IS NULL AND kind = 'native'
+            AND (title = ? COLLATE NOCASE
+                 OR title LIKE ?
+                 OR REPLACE(title, '_', '') LIKE ?)
+          LIMIT 1`,
+      )
+      .get(scope, q, `${q} %`, `${norm} (%`);
+    if (hit) {
+      exact = Number(hit.id);
+      const at = results.findIndex((r) => r.id === exact);
+      if (at >= 0) {
+        if (at > 0) results.unshift(...results.splice(at, 1));
+      } else {
+        const d = db
+          .prepare(
+            `SELECT id, scope, source, kind, title, version, published_at, valid_from, valid_to, content
+               FROM docs WHERE id = ?`,
+          )
+          .get(exact);
+        if (d) {
+          results.unshift({
+            id: Number(d.id),
+            score: 1,
+            scope: d.scope,
+            source: d.source,
+            kind: d.kind,
+            title: d.title,
+            version: d.version,
+            published_at: d.published_at,
+            valid_from: d.valid_from,
+            valid_to: d.valid_to,
+            closed: d.valid_to != null,
+            bm25: null,
+            cosine: null,
+            snippet: snippet(d.content, q, 480),
+            content: d.content,
+          });
+        } else {
+          exact = null;
+        }
+      }
+    }
+  }
 
   warnings.push(...warningsFor(results, { asOf, version: build }));
   if (!ftsScores.size) warnings.push('Sem correspondência lexical (FTS): resultado veio da busca semântica.');
   if (vector && !vecScores.size) warnings.push('Sem correspondência semântica: resultado veio do FTS.');
 
   db.close();
-  return { query: q, scope, asOf, build, history, results, warnings };
+  return { query: q, scope, asOf, build, history, exact, results, warnings };
 }
 
 export function getDoc(id) {
@@ -267,13 +420,22 @@ export function listSources({ scope = DEFAULT_SCOPE, limit = 200 } = {}) {
     const prefixes = db
       .prepare(
         `SELECT source, COUNT(*) AS chunks FROM docs
-          WHERE scope = ? AND valid_to IS NULL GROUP BY source ORDER BY chunks DESC LIMIT ?`,
+          WHERE scope = ? AND valid_to IS NULL GROUP BY source`,
       )
-      .all(scope, limit);
+      .all(scope);
+    // 6k natives em linhas separadas não informam nada: agrupa por namespace.
+    const grouped = new Map();
+    for (const r of prefixes) {
+      const key = groupKey(r.source);
+      grouped.set(key, (grouped.get(key) || 0) + Number(r.chunks));
+    }
     return {
       scope,
       kinds: rows.map((r) => ({ kind: r.kind, chunks: Number(r.chunks), first: r.first, last: r.last })),
-      sources: prefixes.map((r) => ({ source: r.source, chunks: Number(r.chunks) })),
+      sources: [...grouped.entries()]
+        .map(([source, chunks]) => ({ source, chunks }))
+        .sort((a, b) => b.chunks - a.chunks)
+        .slice(0, limit),
     };
   } finally {
     db.close();

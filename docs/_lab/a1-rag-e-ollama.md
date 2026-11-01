@@ -143,12 +143,14 @@ Regras que saíram disso:
 ## 9. Manutenção
 
 ```bash
+fivemkb doctor                 # ativação verificável: base, escopo, MCP, Ollama, skill
 fivemkb ingest                 # tudo (local + rede, ~10 s)
 fivemkb ingest resources       # depois de mexer em resource
 fivemkb embed                  # só o que falta vetorizar (~5-10 min na GPU)
-fivemkb status                 # chunks, vetores, versões, tamanho
-fivemkb sources                # o que está indexado
+fivemkb status                 # chunks, vetores, versões, tamanho + economia
+fivemkb sources                # o que está indexado (natives agrupados por namespace)
 fivemkb search "..." --build 38055 --as-of 2026-10-30
+fivemkb bench                  # custo full/brief/answer/ids por consulta típica
 localai check                  # modelo, VRAM, orçamento
 localai triage --journal --since "17:22"
 ```
@@ -167,3 +169,77 @@ meio de uma investigação interativa.
 - Sem `as_of` preenchido para as docs oficiais, o filtro temporal só usa
   `valid_from` da coleta — suficiente para "o que eu sabia em tal data", não
   para "o que a Cfx.re dizia em 2024".
+- `nomic-embed-text` é inglês-cêntrico: pergunta conceitual em português
+  ("como pegar as coordenadas de um ped") ainda erra o alvo; o glossário PT→EN
+  da §11.3 ajuda, mas o caminho confiável é citar o termo técnico
+  (`coordenadas coordinates`, `GET_ENTITY_COORDS`) ou o nome do recurso.
+
+## 11. Economia de token (v0.2)
+
+A v0.1 devolvia `JSON.stringify(payload, null, 2)` com 8 trechos de 480 chars:
+~5–6 mil caracteres por consulta (~1,4k tokens), quase metade em chaves
+repetidas (`"id"`, `"source"`, `"snippet"`...) e `null`s. A v0.2 ataca o
+consumo sem mexer no corpus.
+
+### 11.1 O que mudou
+
+| Mudança | Efeito |
+|---|---|
+| `kb_answer` (novo) | digest extrativo de 3–6 bullets com citação; **não** usa LLM (zero alucinação, ~0 s extra) |
+| `mode: brief` default | texto compacto: 1 linha por trecho + recorte de 300 chars |
+| `mode: ids` | só `[id] título` — ponteiro para `kb_get` |
+| `budget` (2200 brief / 900 answer) | teto de chars; corta por prioridade, não no meio da frase |
+| `limit` 8 → 5 + corte por score relativo (45%) | cauda de baixo score não vira contexto |
+| 2 chunks por fonte + dedupe Jaccard 0,72 | vizinhos com overlap de chunking não repetem texto |
+| cache de consulta repetida (15 min, 40 entradas) | repetir a pergunta devolve `repetido: ids ...` (~130 chars) |
+| `kb_get` só sob demanda | o agente abre o chunk inteiro quando o recorte não basta |
+| atalho exato de native (`GetEntityCoords`) | 1 resultado certo em vez de 5 parecidos |
+| telemetria `query_log` | `fivemkb status` mostra a economia real em 7 dias |
+
+`kb_answer` é **extrativo**: escolhe frases/linhas que contêm os termos da
+consulta, na ordem do ranking, e cita o `id`. Nada é reescrito — o modelo local
+continua sendo só para `localai` (resumo/triagem), nunca para responder.
+
+### 11.2 Medição (`fivemkb bench`, 01/11)
+
+```text
+consulta                       full    brief   answer  ids    economia(brief)
+ped invisível no spawn         6170    1591    962     405    74%
+sv_lan server.cfg              4566    1530    981     317    66%
+ox_inventory export stash      6707    1027    864     312    85%
+qbx_core starterItems          5759    1455    876     362    75%
+artifact 38055 changelog       5218    1659    942     400    68%
+```
+
+~66–85% menos caracteres por consulta no default; ~85% com `kb_answer`. Numa
+sessão de 20 consultas isso é ~15–25k tokens que deixam de ser lidos. O `full`
+acima é o payload JSON da v0.1 (8 trechos), medido na mesma base.
+
+### 11.3 Correções de corpus que vieram junto
+
+- **Natives sem nome.** O `natives.json` é chaveado por hash e o ingestor usava
+  a chave como título: 6.416 chunks `APP:0xE8E3...`, nenhum `GetEntityCoords`.
+  Agora o título é `NOME (NS)` e a assinatura usa `results` (antes lia
+  `return_type`, que não existe → toda native aparecia como `void`).
+- **Stopwords no FTS.** `para`, `como`, `que`, `de`... dominavam o OR e traziam
+  README do projeto para pergunta técnica; agora ficam fora do FTS (a busca
+  vetorial continua com a frase inteira).
+- **Penalidade de ruído semântico.** Resultado com zero sobreposição lexical
+  quando algum outro cobre ≥50% dos termos cai 45%.
+- **Vetores para natives** (`fivemkb embed --include-natives`): pergunta em
+  português ("coordenadas do ped") passa a alcançar `GET_ENTITY_COORDS`, que só
+  existe em inglês no catálogo. Versões encerradas ficam fora do embedding.
+- **Glossário PT→EN na consulta vetorial.** ~50 termos de domínio (`coordenadas`
+  → `coordinates world position`, `garagem` → `garage vehicle`) e stopwords fora
+  também do vetor: a frase que vai ao Ollama é só conteúdo + tradução.
+- **Diversidade de fonte.** No máximo 2 chunks do mesmo arquivo e 4 do mesmo
+  namespace (`native:PED`), para 6 natives irmãs não ocuparem a resposta.
+
+### 11.4 Como o agente deve usar
+
+1. `kb_answer "pergunta"` — é o default barato.
+2. `kb_search mode=brief` — quando precisa ver os trechos e decidir.
+3. `kb_get <id>` — só para o texto literal (código, cfg, assinatura).
+4. `fivemkb doctor` quando a resposta vier vazia: quase sempre é escopo/base,
+   não falta de conteúdo.
+
