@@ -146,7 +146,7 @@ loja entrar, é só tirar o `ensure` do `server.cfg`.
 | Imposto/seguro do veículo | `qbx_garages` não cobra aluguel; é config de servidor |
 | `qbx_police` → `impound` | o comando `/impound` da PM manda o carro para `impoundlot`; testar o ciclo completo com o pátio |
 
-## 8. Gate (`srv1_selftest`) — 47/47
+## 8. Gate (`srv1_selftest`) — 50/50
 
 Novos checks:
 

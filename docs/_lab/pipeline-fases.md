@@ -9,7 +9,7 @@ jogador** na fase anterior. Este documento é o roteiro e o registro.
 |---|---|---|---|
 | 1 | **Implementar** | agente | recurso baixado com SHA-256, `ensure` na ordem certa, migration aplicada, patch documentado |
 | 2 | **Boot limpo** | agente | `fivem restart -y` → 0 `SCRIPT ERROR` / `Access denied` |
-| 3 | **Teste automático** | agente | `scripts/fase-check.sh <fase>` → selftest **47/47**, banco OK |
+| 3 | **Teste automático** | agente | `scripts/fase-check.sh <fase>` → selftest **50/50**, banco OK |
 | 4 | **Teste do jogador** | jogador | checklist da fase no jogo (login, item, UI, persistência) |
 | 5 | **OK + commit** | jogador + agente | commit `feat(f4x): ... aceito no teste` e só então a próxima fase |
 
@@ -47,10 +47,10 @@ srv1_selftest
 |---|---|---|---|---|
 | F4 | Qbox + MariaDB + ox_inventory + spawn | ✅ | ✅ | ✅ |
 | F4b | Aparência/roupas (`illenium-appearance`) | ✅ | ✅ | ✅ |
-| F4c | Documentos: ID/CNH (`qbx_idcard` + `qbx_cityhall`) | ✅ 47/47 | ✅ aceito 01/11/2026 | ✅ |
-| F4d | Polícia, ficha, multas (`qbx_police` + `qbx_evidence`) | ✅ 47/47 | 🔨 em andamento | ⏳ |
+| F4c | Documentos: ID/CNH (`qbx_idcard` + `qbx_cityhall`) | ✅ 50/50 | ✅ aceito 01/11/2026 | ✅ |
+| F4d | Polícia, ficha, multas (`qbx_police` + `qbx_evidence`) | ✅ 50/50 | 🔨 em andamento | ⏳ |
 | F4e | Banco (UI/ATM) — sem resource oficial no Qbox | — | — | — |
-| F4f | Veículos: garagem, loja, chave | ✅ 47/47 | 🔨 garagem+loja+chaves instaladas | ⏳ |
+| F4f | Veículos: garagem, loja, chave | ✅ 50/50 | 🔨 garagem+loja+chaves instaladas | ⏳ |
 | F4g | Casas (`qbx_properties` + `qbx_spawn`) | — | — | — |
 | F4h | HUD + radial (`qbx_hud` + `qbx_radialmenu`) | — | — | — |
 

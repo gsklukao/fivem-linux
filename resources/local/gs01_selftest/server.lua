@@ -75,6 +75,7 @@ add('export qbx_idcard:CreateMetaLicense', function() return hasExport('qbx_idca
 add('export srv1_documentos:GetCNH', function() return hasExport('srv1_documentos', 'GetCNH') end)
 add('export srv1_documentos:EnsureCNH', function() return hasExport('srv1_documentos', 'EnsureCNH') end)
 add('export srv1_documentos:HasCategory', function() return hasExport('srv1_documentos', 'HasCategory') end)
+add('export srv1_documentos:RevokeCNH', function() return hasExport('srv1_documentos', 'RevokeCNH') end)
 add('export qbx_garages:GetGarages', function() return hasExport('qbx_garages', 'GetGarages') end)
 add('export qbx_vehicles:CreatePlayerVehicle', function() return hasExport('qbx_vehicles', 'CreatePlayerVehicle') end)
 add('export qbx_vehiclekeys:GiveKeys', function() return hasExport('qbx_vehiclekeys', 'GiveKeys') end)
@@ -117,6 +118,35 @@ add('banco: colunas de garagem em player_vehicles', function()
     end
     if #missing == 0 then return true end
     return false, 'faltando: ' .. table.concat(missing, ', ')
+end)
+
+-- -------------------------------------------------------------- F4c.1 CNH
+-- "RG nasce, CNH so na prefeitura". As duas regressoes possiveis sao mudas:
+-- (1) alguem devolve driver_license ao starterItems e todo personagem novo
+-- nasce habilitado; (2) os dois metadados divergem (licenca sem documento ou
+-- documento sem permissao). O gate tem que pegar as duas.
+add('starterItems sem driver_license (F4c.1)', function()
+    local content = LoadResourceFile('qbx_core', 'config/shared.lua')
+    if not content then return false, 'nao consegui ler config/shared.lua do qbx_core' end
+    if content:find("name = 'driver_license'", 1, true) or content:find('name = "driver_license"', 1, true) then
+        return false, 'starterItems voltou a dar CNH; a CNH so sai na prefeitura'
+    end
+    return true
+end)
+
+add('banco: licences.driver espelha metadata.cnh', function()
+    local ok, count = pcall(function()
+        return MySQL.scalar.await([[
+            SELECT COUNT(*) FROM players
+            WHERE metadata IS NOT NULL
+              AND JSON_EXTRACT(metadata, '$.licences.driver') IS NOT NULL
+              AND (JSON_TYPE(JSON_EXTRACT(metadata, '$.cnh')) = 'OBJECT')
+                  <> (JSON_EXTRACT(metadata, '$.licences.driver') = TRUE)
+        ]])
+    end)
+    if not ok then return false, 'consulta falhou (metadata em formato inesperado?)' end
+    if (count or 0) == 0 then return true end
+    return false, ('%d personagem(ns) com licenca fora de sincronia com a CNH'):format(count)
 end)
 
 -- ------------------------------------------------------------- permissoes
