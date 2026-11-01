@@ -183,8 +183,8 @@ const CONCEPTS = {
   mandado: ['warrant'],
   camera: ['camera'],
   // ── rede / script ──
-  evento: ['event', 'trigger event'],
-  eventos: ['event', 'events'],
+  evento: ['event', 'trigger event', 'triggerevent'],
+  eventos: ['event', 'events', 'triggerevent'],
   export: ['export', 'exports'],
   exportar: ['export', 'exports'],
   servidor: ['server'],
@@ -265,16 +265,18 @@ const ALIASES = {
 // bank/account quando o cara quer "banco de dados"). Casadas ANTES dos
 // tokens, e o texto casado é consumido — senão o token solto dispara de novo.
 const PHRASES = [
+  // mais específicas primeiro: a frase consome o texto, então ordem importa
   { re: /\bbanco de dados\b/, key: 'banco_de_dados', terms: ['database', 'mysql', 'table'] },
   { re: /\b(base de dados|base de dado)\b/, key: 'banco_de_dados', terms: ['database', 'mysql'] },
+  { re: /\b(tirar|soltar|liberar) (o )?(jogador|ped|cara) d[ao] cadeia\b/, key: 'soltar_cadeia', terms: ['unjail', 'jail'] },
   { re: /\bdentro d[oa] (carro|veiculo|viatura)\b/, key: 'entrar_no_veiculo', terms: ['set ped into vehicle', 'into vehicle'] },
-  { re: /\b(d[ao]|na|para a|pra) cadeia\b/, key: 'cadeia', terms: ['jail', 'prison'] },
+  { re: /\b(entrar|pular|colocar) (o (jogador|ped|cara) )?(no|dentro d[oa]) (carro|veiculo)\b/, key: 'entrar_no_veiculo', terms: ['set ped into vehicle', 'into vehicle'] },
   { re: /\b(notificacao|aviso|mensagem) (na|pra|para a|pro) tela\b/, key: 'notificacao_tela', terms: ['thefeed', 'notification'] },
   { re: /\bmostrar (uma )?(notificacao|mensagem|aviso)\b/, key: 'notificacao_tela', terms: ['thefeed', 'notification'] },
   { re: /\bandar (ate|para|pra)\b/, key: 'andar_ate', terms: ['task go to coord', 'task go straight to coord'] },
-  { re: /\b(tirar|soltar|liberar) (o )?(jogador|ped|cara) d[ao] cadeia\b/, key: 'soltar_cadeia', terms: ['jail', 'prison', 'release'] },
+  { re: /\b(quando|se) (o )?(player|jogador|ped|cara) (morre|morreu|morrer|morrendo)\b/, key: 'morte_evento', terms: ['onplayerdied', 'deathevents', 'died'] },
   { re: /\b(bloquear|tirar|remover|desarmar) (a |as )?(arma|armas)\b/, key: 'desarmar', terms: ['remove all ped weapons', 'remove weapon'] },
-  { re: /\b(entrar|pular|colocar) (o (jogador|ped|cara) )?(no|dentro d[oa]) (carro|veiculo)\b/, key: 'entrar_no_veiculo', terms: ['set ped into vehicle', 'into vehicle'] },
+  { re: /\b(d[ao]|na|para a|pra) cadeia\b/, key: 'cadeia', terms: ['jail', 'prison', 'unjail'] },
 ];
 
 // Verbos genéricos ("get", "set", "add") aparecem em toda parte: exigir

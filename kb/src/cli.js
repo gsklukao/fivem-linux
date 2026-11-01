@@ -210,6 +210,8 @@ const HARD_CASES = [
   { q: 'colocar o ped dentro do carro', expect: /set_ped_into_vehicle|into_vehicle/i },
   { q: 'bloquear a arma do sujeito', expect: /remove_all_ped_weapons|remove_weapon/i },
   { q: 'fazer o ped andar ate um ponto', expect: /task_go|go_to_coord/i },
+  { q: 'tirar o jogador da cadeia', expect: /qbx_police|unjail/i },
+  { q: 'quando o player morre chamar evento', expect: /onplayerdied|deathevents/i },
 ];
 
 async function cmdBench() {

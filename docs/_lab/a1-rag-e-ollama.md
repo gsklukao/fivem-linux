@@ -171,9 +171,10 @@ meio de uma investigação interativa.
   para "o que a Cfx.re dizia em 2024".
 - `nomic-embed-text` é inglês-cêntrico: a pergunta conceitual em português erra
   o alvo no canal vetorial. A v0.2.1 (§11.5) compensa com CamelCase, glossário
-  PT→EN e frases — o resíduo hoje é **lacuna de corpus**, não de tradução:
-  "tirar o jogador da cadeia" e "quando o player morre chamar evento" só têm
-  native genérica porque `qbx_police`/`baseevents` não estão indexados.
+  PT→EN e frases. `[qbox]` e `[system]` (baseevents) entraram no índice em
+  01/11 — antes `qbx_police` estava com 0 chunks. O resíduo agora é
+  **lacuna de corpus**: `qbx_prison` (citado pelo `qbx_police`) não está
+  instalado no host e o fórum Cfx.re/issues ainda não foram ingeridos.
 
 ## 11. Economia de token (v0.2)
 
@@ -268,13 +269,26 @@ Regras que fazem o L2 não virar ruído:
 - **Frase consome os tokens**: `banco de dados` casa a frase e apaga o texto
   antes dos tokens soltos, senão `banco` dispara `bank/account` de novo.
 
-Verificação: `fivemkb bench --hard` → **12/12** em PT solto (inclui `salvar no
+Verificação: `fivemkb bench --hard` → **14/14** em PT solto (inclui `salvar no
 banco de dados o inventario` → `database`, `colocar o ped dentro do carro` →
-`SET_PED_INTO_VEHICLE`, `bloquear a arma` → `REMOVE_ALL_PED_WEAPONS`). Falha do
-L3 com consulta inválida (`xyzabc qqq zzz`) é segura: avisa que o acervo não
-cobre, em vez de inventar. `fivemkb misses` lista as consultas que ninguém
-resolveu — é a fila natural do L2.
+`SET_PED_INTO_VEHICLE`, `bloquear a arma` → `REMOVE_ALL_PED_WEAPONS`, `tirar o
+jogador da cadeia` → `/unjail` do `qbx_police`). Falha do L3 com consulta
+inválida (`xyzabc qqq zzz`) é segura: avisa que o acervo não cobre, em vez de
+inventar. `fivemkb misses` lista as consultas que ninguém resolveu — é a fila
+natural do L2.
 
 Custo: nada mudou no `brief`/`answer` (a expansão é de termos, não de saída).
+Duas correções de corpus entraram junto:
+
+- **Recursos fora do índice.** `[qbox]/qbx_police` tinha 0 chunks (o ingest só
+  tinha rodado antes da instalação) e `[system]/baseevents` existia sem os
+  identificadores no vocabulário. `fivemkb ingest resources` trouxe +199 docs;
+  `onPlayerDied`/`deathevents`/`unjail` passaram a ser alcançáveis.
+- **Recorte do digest no termo certo.** O `kb_answer` recortava 240 chars a
+  partir dos termos da **consulta em PT**; como o chunk é em inglês, o trecho
+  caía sempre no começo (mostrava `clearcasings` quando a resposta era
+  `/unjail`). Agora o recorte usa os termos expandidos: mesma faixa de tamanho
+  (ficou até menor: `answer` 1046 → 964 chars no caso de teste) e o bullet
+  mostra a linha que interessa.
 
 
