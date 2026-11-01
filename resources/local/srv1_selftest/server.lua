@@ -86,6 +86,15 @@ for _, name in ipairs({ 'id_card', 'passport', 'driver_license', 'weaponlicense'
     add(('item %s no ox_inventory'):format(name), function() return itemExists(name) end)
 end
 add('item phone no ox_inventory', function() return itemExists('phone') end)
+-- F4d: exigidos pelo qbx_prison (fuga); sem eles o prisonbreak estoura em
+-- Items().gatecrack.name (nil).
+add('item electronickit no ox_inventory', function() return itemExists('electronickit') end)
+add('item gatecrack no ox_inventory', function() return itemExists('gatecrack') end)
+add('recurso qbx_prison', function() return started('qbx_prison') end)
+add('export qbx_prison:JailPlayer', function()
+    local ok, fn = pcall(function() return exports['qbx_prison']['JailPlayer'] end)
+    return ok and fn ~= nil
+end)
 
 -- ------------------------------------------------------------------- banco
 add('banco: conexao', function()

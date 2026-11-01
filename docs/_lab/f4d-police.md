@@ -210,5 +210,43 @@ válido na mão do jogador.
 | Ficha criminal / histórico | ❌ só `metadata.criminalrecord = { hasRecord, date }` |
 | Mandados | ❌ feature não existe no `qbx_police` |
 | Pontos na CNH por infração | ❌ `metadata.cnh.points` existe, ninguém soma |
-| `qbx_evidence` | ❌ não instalado; evidência básica em `qbx_police/client/evidence.lua` |
+| `qbx_evidence` | ❌ não instalado; evidência básica em `qbx_police/client/evidence.lua` (os eventos `evidence:server:*` são tratados dentro do próprio `qbx_police`, então o resource separado é opcional) |
 | Proveniência | ⚠️ `qbx_policejob-main.zip` é snapshot da branch `main` (sem commit fixo); SHA registrado em `/opt/fivem/packages/SHA256SUMS` |
+
+## 9) Prisão (`qbx_prison`) — instalada em 01/11/2026
+
+O `qbx_police` chama `exports.qbx_prison:JailPlayer/ReleasePlayer` quando o
+resource está rodando; sem ele só existia o fallback
+`police:client:SendToJail` (teleporta, sem cela, sem cantina, sem trabalho).
+
+| Item | Valor |
+|---|---|
+| Origem | `Qbox-project/qbx_prison` @ `977634b` (branch `main`) |
+| Pacote | `/opt/fivem/packages/qbx_prison-main.zip` (SHA no `SHA256SUMS`) |
+| Estado do repo | **arquivado**, descrição "Not Maintained" (último código real: 24/06/2024) |
+| Patch | `patches/qbx_prison-f4d.patch` |
+| Itens | `patches/ox_inventory-f4d-prison-itens.patch` (`electronickit`, `gatecrack`) |
+| `ensure` | logo depois de `qbx_police` no `server.cfg` |
+
+Dois bugs reais apareceram no primeiro start, ambos corrigidos no patch:
+
+1. `SCRIPT ERROR @qbx_prison/server/main.lua:123: No such export RegisterShop
+   in resource ox_inventory`. Não é versão errada: o `ox_inventory` registra os
+   exports do módulo de lojas **depois** de "Started resource" (no log,
+   "Inventory has loaded 225 items" vem depois). O `RegisterShop('Canteen')`
+   estava no escopo do arquivo → virou `CreateThread` com retry (100 × 200 ms) e
+   `pcall`. A cantina é opcional; não vale derrubar o resource.
+2. `Warning: could not load 'locales/pt-br.json'` — o upstream tem `pt.json`
+   (pt-PT) e o servidor roda `setr ox:locale "pt-br"`. Sem isso o preso via
+   chave crua (`success.time_cut`). `locales/pt-br.json` novo, mesmas 50 chaves
+   do `en.json`.
+
+Também ficou um guard em `ox_doorlock` (não instalado): o hack do portão
+chamava `exports.ox_doorlock:setDoorState` direto e estourava. Agora a fuga
+funciona degradada — o portão não abre — até o `ox_doorlock` entrar (F4d
+seguinte, ver "Recursos pendentes" no `README.md`).
+
+Verificação: `srv1_selftest` ganhou 4 checks (`recurso qbx_prison`, `export
+qbx_prison:JailPlayer`, itens `electronickit`/`gatecrack`) → **54/54 ok**, 0
+erro de script no boot. O teste com jogador (prender/soltar/cantina/trabalho)
+ainda não foi feito.

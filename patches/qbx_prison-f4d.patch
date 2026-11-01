@@ -1,0 +1,97 @@
+--- a/server/main.lua
++++ b/server/main.lua
+@@ -78,7 +78,12 @@
+     if source == '' then return end
+     if success then
+         setGateHit(currentGate)
+-        exports.ox_doorlock:setDoorState(gateKey, 0)
++        -- f4d: ox_doorlock nao esta instalado neste servidor. Sem o guard o
++        -- handler estoura ao concluir o hack do portao (a fuga continua, mas
++        -- o portao fica fechado). Volta a abrir quando o ox_doorlock entrar.
++        if GetResourceState('ox_doorlock') == 'started' then
++            exports.ox_doorlock:setDoorState(gateKey, 0)
++        end
+     else
+         securityLockdown()
+     end
+@@ -115,10 +120,23 @@
+     return alarmActivated
+ end)
+ 
+-exports.ox_inventory:RegisterShop('Canteen', {
+-    name = 'Prison Canteen',
+-    inventory = config.canteenItems,
+-})
++-- f4d: o ox_inventory registra os exports do modulo de lojas DEPOIS de
++-- "Started resource" (log: "Inventory has loaded 225 items" vem depois), e
++-- chamar RegisterShop no escopo do arquivo estourava "No such export".
++-- Tenta de novo ate o export existir; a cantina e opcional, nao vale crash.
++CreateThread(function()
++    for _ = 1, 100 do
++        local ok = pcall(function()
++            exports.ox_inventory:RegisterShop('Canteen', {
++                name = 'Prison Canteen',
++                inventory = config.canteenItems,
++            })
++        end)
++        if ok then return end
++        Wait(200)
++    end
++    lib.print.error('cantina da prisao nao registrada (ox_inventory sem export RegisterShop)')
++end)
+ 
+ ---@deprecated do not call this event
+ RegisterNetEvent('prison:server:SaveJailItems', function()
+--- /dev/null
++++ b/locales/pt-br.json
+@@ -0,0 +1,50 @@
++{
++  "error": {
++    "cancelled": "Processo cancelado..",
++    "didnt_work": "Nao funcionou..",
++    "do_some_work": "Trabalhe para reduzir a pena, trabalho disponivel: %s",
++    "door_open": "A porta ja esta aberta..",
++    "emty_box": "A caixa esta vazia..",
++    "escaped": "Voce escapou... Some daqui agora!",
++    "injail": "Voce esta preso por %s meses..",
++    "item_missing": "Falta um item com voce..",
++    "missing_something": "Parece que voce esta esquecendo alguma coisa...",
++    "not_enough_police": "Policiais insuficientes..",
++    "security_activated": "Nivel maximo de seguranca ativo, fique nos blocos de celas!"
++  },
++  "info": {
++    "canteen_blip": "Cantina",
++    "cells_blip": "Celas",
++    "connecting_device": "Conectando dispositivo",
++    "freedom_blip": "Guarita da prisao",
++    "job_interaction": "[E] Trabalho de eletrica",
++    "job_interaction_target": "Fazer trabalho de %s",
++    "lost_job": "Voce esta desempregado",
++    "police_alert_description": "Motim na prisao",
++    "police_alert_title": "Nova ocorrencia",
++    "received_property": "Voce recebeu seus pertences de volta..",
++    "seized_property": "Seus pertences foram apreendidos, voce recebe tudo de volta ao cumprir a pena..",
++    "target_canteen_option": "Pegar comida",
++    "target_freedom_option": "Ver tempo de pena",
++    "check_time": "[E] Ver tempo",
++    "open_canteen": "[E] Abrir cantina",
++    "system_lockdown": "BLOQUEIO DO SISTEMA",
++    "system_breach": "SISTEMA INVADIDO",
++    "timeleft": "Ainda faltam... %s meses",
++    "work_blip": "Trabalho da prisao",
++    "working_electricity": "Ligando fios"
++  },
++  "success": {
++    "found_item": "Voce encontrou um %s..",
++    "free_": "Voce esta livre! Aproveite! :)",
++    "time_cut": "Voce reduziu um pouco da sua pena com o trabalho.",
++    "timesup": "Sua pena acabou! Va ate a guarita para ser liberado",
++    "and_here_we_go_again": "E la vamos nos de novo...",
++    "back_to_square_one": "Parece que voltamos a estaca zero :(",
++    "ready_to_have_some_fun": "E ai, pronto para se divertir com o DOC?",
++    "find_a_cozy_bed": "Ache uma cama confortavel, vamos ficar aqui um tempo",
++    "friendly_neighborhood_troublemaker": "So o encrenqueiro do bairro",
++    "back_to_the_ol_ball_and_chain": "De volta a bola e corrente",
++    "insert_sad_face": "Insira carinha triste aqui"
++  }
++}
