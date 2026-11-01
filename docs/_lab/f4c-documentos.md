@@ -1,7 +1,8 @@
 # F4c — Documentos: identidade, CNH e prefeitura
 
-**Status:** implementado, boot limpo e selftest **26/26** (31/10/2026 20:09).
-Falta o **teste do jogador** (portão 4 do `pipeline-fases.md`).
+**Status:** ✅ **aceita no teste do jogador em 01/11/2026**.
+Na época do registro original: boot limpo e selftest **26/26** (31/10/2026 20:09).
+Hoje o selftest é **47/47** (as fases seguintes somaram checks).
 
 ## 1. O que a fase entrega
 
@@ -179,8 +180,31 @@ por comando** — nunca depender de um unico caminho.
 - `qbx_idcard` roda `lib.versionCheck` no boot: sem internet o log mostra aviso
   de versão (não impede nada).
 
-## 11. Próximo passo (F4d)
+## 11. Correção da F4c.1 (01/11/2026)
+
+A regra "RG nasce, CNH só na prefeitura" estava **regredida** por dois pontos:
+
+1. o patch do F4f devolveu `driver_license` ao `starterItems`, e
+2. o `qbx_core` nascia com `metadata.licences.driver = true`.
+
+Resultado: todo personagem novo nascia habilitado, e ainda ficavam **duas
+verdades** (`licences.driver` e `metadata.cnh`) que podiam divergir.
+
+O que mudou:
+
+| Onde | Mudança |
+|---|---|
+| `patches/qbx_core-f4f-starteritems.patch` | `starterItems` = celular + `id_card` + `passport` (sem CNH) |
+| `patches/qbx_core-f4c1-nasce-sem-cnh.patch` | `licences.driver = false` por padrão |
+| `patches/qbx_cityhall-f4c1-cnh.patch` | prefeitura **não exige** licença prévia para emitir a CNH (antes era impossível tirar a primeira) |
+| `srv1_documentos` | `SyncDriverLicence`: `EnsureCNH` liga `licences.driver`; novo export `RevokeCNH` desliga e marca `cnh.suspended` |
+| `scripts/migrations/003-cnh-licenca-sincronia.sql` | corrige os personagens existentes: `driver = (metadata.cnh existe)` |
+
+Efeito colateral esperado: quem nasceu habilitado por causa do bug **perde** a
+licença na migration e precisa passar na prefeitura.
+
+## 12. Próximo passo (F4d)
 
 `qbx_police` + `qbx_evidence`: dar à ficha criminal (`metadata.criminalrecord`)
-quem escreve nela — multas, mandados, apreensão, `grantlicense`. Só depois do
-OK do jogador na F4c.
+quem escreve nela — multas, mandados, apreensão, `grantlicense`. Em andamento;
+ver [`f4d-police.md`](f4d-police.md) §8.

@@ -89,7 +89,16 @@ linha no `docs/_lab/f4x-*.md`.
 | `illenium-appearance` | OK com ressalva | `saveAppearance` usa `source` → `citizenid` (correto). Ressalva: `generateOutfitCode(_, outfitID)` ignora o `source` e aceita `outfitID` do cliente — dá para gerar código de outfit alheio (dado cosmético, sem dinheiro). Anotado para patch quando mexermos em outfits. |
 | `MugShotBase64` | OK | client-only (NUI): converte pedheadshot em base64. Sem evento de rede, sem dinheiro, sem banco. |
 | `qbx_idcard` | OK | metadata montado no servidor a partir do `charinfo`; o cliente só manda a foto, e o servidor valida prefixo base64 + limite de 512 KB. O evento que exibe a carteira é `AddEventHandler` (não é net event) e o alvo é escolhido no servidor (mesmo bucket, ≤ 3 m). |
-| `qbx_cityhall` | OK | callback valida tipo na whitelist, `licences[id] == true`, distância < 20 m do city hall e cobra com `RemoveMoney` no servidor; `SetJob` só com job da whitelist. |
+| `qbx_cityhall` | OK | callback valida tipo na whitelist, `licences[id] == true` (exceto `driver`, que é o documento a conquistar), distância < 20 m do city hall e cobra com `RemoveMoney` no servidor; `SetJob` só com job da whitelist. |
+| `qbx_garages` | OK com ressalva | retirar/guardar chamam callback com `source`; o servidor confere dono/citizenid e estado. Ressalva: `doorsLocked = true` depende do `qbx_vehiclekeys` estar de pé para o carro não sair trancado sem chave. |
+| `qbx_vehiclekeys` | OK | chave entregue server-side (`SetOwner`); cliente só usa. Letreiro do veículo (placa) é `metadata` do item, não do cliente. |
+| `qbx_vehicleshop` | OK com ressalva | compra valida dinheiro no servidor e cria a linha em `player_vehicles`. Ressalva: cria com `garage = NULL`/`state = OUT`; o carro só entra na garagem depois de estacionar (o resto cai no `impoundlot` com `depotPrice = 0`). |
+| `qbx_police` | OK com ressalva | `IssueFine`/`BillPlayer`/`Radar` validam cargo `leo` + `onduty`, distância e faixa de valor no servidor. Ressalva histórica: dependiam de `exports['Renewed-Banking']` e estouravam depois de remover o dinheiro — corrigido em `patches/qbx_police-f4d-multas.patch`. |
+| `qbx_evidence` | não instalado | evidência básica vive em `qbx_police/client/evidence.lua` (client-side). Instalar na F4d antes da WAN. |
+| `srv1_documentos` | OK | CNH é metadata escrita só no servidor (`EnsureCNH`/`RevokeCNH`/`GrantCategory`); cliente só lê via export. |
+| `srv1_ilegal` | OK | `forceOpenInventory` só depois de validar preço/item no servidor; preço final nunca vem do cliente. |
+| `srv1_jobblips` | OK | client-only e sem dado de jogador: desenha lista de coordenadas do config e o job que o servidor já mandou. |
+| `srv1_garagem` | OK | comando admin (`IsOptin` + `group.admin`), valida modelo/garagem/dono e cria pelo export `qbx_vehicles:CreatePlayerVehicle`. Desligado em produção (`Config.AdminCommands = false`). |
 
 ## 8. Por que isso importa neste servidor
 

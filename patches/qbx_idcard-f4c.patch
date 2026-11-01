@@ -1,20 +1,158 @@
-diff -ruN a/config/shared.lua b/config/shared.lua
+diff -ruN '--exclude=.git' a/bridge/framework/qbox.lua b/bridge/framework/qbox.lua
+--- a/bridge/framework/qbox.lua	2026-09-25 22:19:47.000000000 -0300
++++ b/bridge/framework/qbox.lua	2026-10-31 22:55:38.026119654 -0300
+@@ -14,20 +14,31 @@
+ ---@param itemName string
+ ---@return string | table
+ local function GetBadge(src, itemName)
++    if not sharedConfig.licenses[itemName] then return 'none' end
+     if not sharedConfig.licenses[itemName].badge then return 'none' end
+ 
+     local player = exports.qbx_core:GetPlayer(src)
++    if not player or not player.PlayerData.job then return 'none' end
+     return {
+         img = sharedConfig.licenses[itemName].badge,
+-        grade = player.PlayerData.job.grade.name
++        grade = player.PlayerData.job.grade and player.PlayerData.job.grade.name or 'none'
+     }
+ end
+ 
++local function GetCNHData(src)
++    local ok, cnh = pcall(function()
++        return exports.srv1_documentos:GetCNH(src)
++    end)
++    if ok and cnh then return cnh end
++    return nil
++end
++
+ --- Create metadata for license
+ ---@param src number Source number
+ ---@param itemTable string | table Item name or table of item names
+ local function CreateMetaLicense(src, itemTable)
+     local player = exports.qbx_core:GetPlayer(src)
++    if not player then return end
+ 
+     if type(itemTable) == "string" then
+         itemTable = {itemTable}
+@@ -35,6 +46,9 @@
+ 
+     if type(itemTable) == "table" then
+         for _, v in pairs(itemTable) do
++            local existing = exports.ox_inventory:Search(src, 1, v)
++            local _, existingItem = next(existing or {})
++
+             local metadata = {
+                 cardtype = v,
+                 citizenid = player.PlayerData.citizenid,
+@@ -46,7 +60,39 @@
+                 badge = GetBadge(src, v)
+             }
+ 
+-            exports.ox_inventory:AddItem(src, v, 1, metadata)
++            if v == 'driver_license' then
++                local cnh = GetCNHData(src)
++                if not cnh then
++                    local ok2 = pcall(function()
++                        exports.srv1_documentos:EnsureCNH(src, { AB = true })
++                    end)
++                    if ok2 then cnh = GetCNHData(src) end
++                end
++                if cnh then
++                    metadata.cnh = cnh
++                    metadata.categories = cnh.categories
++                    metadata.points = cnh.points or 0
++                    metadata.cnhNumber = cnh.number
++                    metadata.issued = cnh.issued
++                    metadata.expires = cnh.expires
++                    metadata.suspended = cnh.suspended or false
++                end
++            end
++
++            if existingItem then
++                local itemSlot = exports.ox_inventory:GetSlot(src, existingItem.slot)
++                if itemSlot then
++                    local oldMeta = itemSlot.metadata or {}
++                    if oldMeta.mugShot and not metadata.mugShot then
++                        metadata.mugShot = oldMeta.mugShot
++                    end
++                    exports.ox_inventory:SetMetadata(src, existingItem.slot, metadata)
++                else
++                    exports.ox_inventory:AddItem(src, v, 1, metadata)
++                end
++            else
++                exports.ox_inventory:AddItem(src, v, 1, metadata)
++            end
+         end
+     else
+         print("Invalid parameter type")
+@@ -60,6 +106,7 @@
+ ---@param itemTable string | table Item name or table of item names
+ local function GetMetaLicense(src, itemTable)
+     local player = exports.qbx_core:GetPlayer(src)
++    if not player then return end
+ 
+     if type(itemTable) == "string" then
+         itemTable = {itemTable}
+@@ -77,6 +124,25 @@
+                 nationality = player.PlayerData.charinfo.nationality,
+                 badge = GetBadge(src,v)
+             }
++
++            if v == 'driver_license' then
++                local cnh = GetCNHData(src)
++                if not cnh then
++                    local ok2 = pcall(function()
++                        exports.srv1_documentos:EnsureCNH(src, { AB = true })
++                    end)
++                    if ok2 then cnh = GetCNHData(src) end
++                end
++                if cnh then
++                    metadata.cnh = cnh
++                    metadata.categories = cnh.categories
++                    metadata.points = cnh.points or 0
++                    metadata.cnhNumber = cnh.number
++                    metadata.issued = cnh.issued
++                    metadata.expires = cnh.expires
++                    metadata.suspended = cnh.suspended or false
++                end
++            end
+             return metadata
+         end
+     else
+@@ -90,6 +156,6 @@
+ ---@param k string item name
+ function CreateRegisterItem(k)
+     exports.qbx_core:CreateUseableItem(k, function(source, item)
+-        TriggerEvent('um-idcard:server:sendData', source, k, item.info or item.metadata)
++        TriggerEvent('um-idcard:server:showOwn', source, k, item.info or item.metadata)
+     end)
+ end
+\ No newline at end of file
+diff -ruN '--exclude=.git' a/config/shared.lua b/config/shared.lua
 --- a/config/shared.lua	2026-09-25 22:19:47.000000000 -0300
-+++ b/config/shared.lua	2026-10-31 20:07:48.353560388 -0300
-@@ -10,25 +10,25 @@
++++ b/config/shared.lua	2026-11-01 00:09:30.292551436 -0300
+@@ -10,25 +10,31 @@
  
      licenses = {
          ['id_card'] = {
 -            header = 'Identity',
-+            header = 'Identidade',
-             background = '#ebf7fd',
+-            background = '#ebf7fd',
++            header = 'Carteira de Identidade',
++            background = '#dceeff',
              backgroundImage = 'https://i.ibb.co/vxvGzg1/card.png',
              prop = 'prop_franklin_dl'
          },
++        ['passport'] = {
++            header = 'Passaporte',
++            background = '#e6f0ff',
++            backgroundImage = 'https://i.ibb.co/vxvGzg1/card.png',
++            prop = 'prop_franklin_dl',
++        },
          ['driver_license'] = {
 -            header = 'Driver License',
-+            header = 'Habilitacao',
-             background = '#febbbb',
+-            background = '#febbbb',
++            header = 'Carteira Nacional de Habilitacao',
++            background = '#ffe0e0',
              backgroundImage = 'https://i.ibb.co/vxvGzg1/card.png',
              prop = 'prop_franklin_dl',
          },
@@ -31,7 +169,7 @@ diff -ruN a/config/shared.lua b/config/shared.lua
              background = '#f9c491',
              backgroundImage = 'https://i.ibb.co/vxvGzg1/card.png',
              prop = 'prop_cs_r_business_card'
-diff -ruN a/lang/global.js b/lang/global.js
+diff -ruN '--exclude=.git' a/lang/global.js b/lang/global.js
 --- a/lang/global.js	2026-09-25 22:19:47.000000000 -0300
 +++ b/lang/global.js	2026-10-31 20:07:42.805013224 -0300
 @@ -1,9 +1,9 @@
@@ -52,31 +190,44 @@ diff -ruN a/lang/global.js b/lang/global.js
 +    lang_sex: 'Sexo',
 +    lang_nat: 'Nacionalidade',
 +};
-diff -ruN a/main/client.lua b/main/client.lua
+diff -ruN '--exclude=.git' a/main/client.lua b/main/client.lua
 --- a/main/client.lua	2026-09-25 22:19:47.000000000 -0300
-+++ b/main/client.lua	2026-10-31 20:21:54.029188537 -0300
-@@ -12,6 +12,36 @@
-     openID = bool
++++ b/main/client.lua	2026-11-01 00:10:05.988582709 -0300
+@@ -4,14 +4,44 @@
+ 
+ -- Functions
+ 
+--- The state of the nui focus and openID control
+----@param bool boolean
+-local function nuiFocus(bool)
+-    SetNuiFocusKeepInput(bool)
+-    SetNuiFocus(bool,false)
+-    openID = bool
++-- F4f: a carteira aparece como OVERLAY, sem SetNuiFocus. Antes o foco da NUI
++-- deixava o cursor solto e o jogador precisava "sair" da UI. Agora o NUI so
++-- desenha na tela e quem fecha e o cliente, lendo BACK (Backspace) no jogo.
++---@param playerData table
++local function showCard(playerData)
++    openID = true
++    SendNUIMessage({ type = 'playerData', playerData = playerData })
  end
  
-+-- Fecha a carteira pelo lado do cliente. Serve de saida garantida quando o
-+-- NUI nao recebe o teclado (SetNuiFocusKeepInput mantem o input no jogo, entao
-+-- o keydown do CEF pode nao chegar) ou quando o jogador nao acha o botao.
 +local function closeCard()
 +    if not openID then return end
-+    nuiFocus(false)
++    openID = false
 +    SendNUIMessage({ type = 'close' })
 +end
 +
-+-- BACK (Backspace) e ESC fecham a carteira; o controle fica preso no jogo
-+-- enquanto ela esta aberta para o jogador nao sair andando com o documento.
++-- So Backspace fecha (pedido do dono do servidor). ESC tambem fica bloqueado
++-- para o menu de pausa nao abrir por cima da carteira; como nao ha foco de
++-- NUI, o jogador continua no jogo normal.
 +CreateThread(function()
 +    while true do
 +        if openID then
 +            Wait(0)
 +            DisableControlAction(0, 177, true) -- INPUT_CELLPHONE_CANCEL / BACK
 +            DisableControlAction(0, 202, true) -- INPUT_FRONTEND_CANCEL / ESC
-+            if IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 202) then
++            if IsDisabledControlJustPressed(0, 177) then
 +                closeCard()
 +            end
 +        else
@@ -85,6 +236,7 @@ diff -ruN a/main/client.lua b/main/client.lua
 +    end
 +end)
 +
++-- Saida de emergencia (se o Backspace nao chegar por algum motivo).
 +RegisterCommand('fecharcarteira', function()
 +    closeCard()
 +end, false)
@@ -92,7 +244,89 @@ diff -ruN a/main/client.lua b/main/client.lua
  --- Load animation dictionary
  ---@param dict string Animation dictionary
  local function loadAnimDict(dict)
-@@ -85,9 +115,21 @@
+@@ -26,11 +56,31 @@
+     SendNUIMessage({type = 'configData', configData = sharedConfig})
+ end
+ 
++local function requestDocuments(target)
++    local playerId = GetPlayerServerId(target)
++    if not playerId or playerId <= 0 then return end
++    lib.callback.await('um-idcard:server:requestDocuments', false, playerId)
++end
++
++CreateThread(function()
++    while GetResourceState('ox_target') ~= 'started' do Wait(500) end
++    exports.ox_target:addGlobalPlayer({
++        {
++            name = 'um_idcard_request',
++            icon = 'fas fa-id-card',
++            label = 'Pedir documentos',
++            distance = 2.5,
++            onSelect = function(data)
++                requestDocuments(data.entity)
++            end
++        }
++    })
++end)
++
+ -- Events
+ RegisterNetEvent('um-idcard:client:sendData', function(playerData)
+     if not openID and not dataReady then
+-        nuiFocus(true)
+-        SendNUIMessage({type = 'playerData', playerData = playerData})
++        showCard(playerData)
+     end
+ end)
+ 
+@@ -56,19 +106,43 @@
+     lib.notify({title = data.title, description = data.desc, icon = data.icon, iconColor = data.iconColor})
+ end)
+ 
+--- Client Callback Register
+-lib.callback.register('um-idcard:client:callBack:getClosestPlayer', function()
+-    return GetPlayerServerId(lib.getClosestPlayer(GetEntityCoords(cache.ped), 2.0, false))
++RegisterNetEvent('um-idcard:client:showRequest', function(data)
++    SendNUIMessage({type = 'idRequest', requestId = data.requestId, text = data.text})
++    SetNuiFocus(true, true)
+ end)
+ 
++RegisterNetEvent('um-idcard:client:cancelRequest', function()
++    SendNUIMessage({type = 'cancelRequest'})
++    SetNuiFocus(false, false)
++end)
++
++-- Client Callback Register
+ lib.callback.register('um-idcard:client:callBack:getMugShot', function()
+     return exports['MugShotBase64']:GetMugShotBase64(cache.ped, false)
+ end)
+ 
++lib.callback.register('um-idcard:client:requestDocuments', function(target)
++    return lib.callback.await('um-idcard:server:requestDocuments', false, target)
++end)
++
+ --- Nui Callback
+ RegisterNUICallback('closeIdCard', function(_,cb)
+     cb(1)
+-    nuiFocus(false)
++    openID = false
++    SetNuiFocus(false, false)
++    SetNuiFocusKeepInput(false)
++end)
++
++RegisterNUICallback('acceptIdRequest', function(data, cb)
++    cb(1)
++    SetNuiFocus(false, false)
++    TriggerServerEvent('um-idcard:server:acceptRequest', data.requestId)
++end)
++
++RegisterNUICallback('declineIdRequest', function(data, cb)
++    cb(1)
++    SetNuiFocus(false, false)
++    TriggerServerEvent('um-idcard:server:declineRequest', data.requestId)
+ end)
+ 
+ -- Loaded
+@@ -85,9 +159,22 @@
  end)
  
  exports.ox_inventory:displayMetadata({
@@ -118,24 +352,321 @@ diff -ruN a/main/client.lua b/main/client.lua
 +
 +AddEventHandler('onResourceStop', function(resourceName)
 +    if resourceName ~= GetCurrentResourceName() then return end
++    openID = false
 +    SetNuiFocus(false, false)
 +    SetNuiFocusKeepInput(false)
 +end)
-diff -ruN a/main/server.lua b/main/server.lua
+diff -ruN '--exclude=.git' a/main/server.lua b/main/server.lua
 --- a/main/server.lua	2026-09-25 22:19:47.000000000 -0300
-+++ b/main/server.lua	2026-10-31 20:07:48.353935500 -0300
-@@ -77,7 +77,7 @@
-                 firstname = charinfo.firstname,
-                 lastname = charinfo.lastname,
-                 birthdate = charinfo.birthdate,
++++ b/main/server.lua	2026-11-01 00:09:37.740140683 -0300
+@@ -3,6 +3,8 @@
+ local ox_inventory = exports.ox_inventory
+ local MAX_MUGSHOT_LENGTH = 512 * 1024
+ 
++local requests = {}
++
+ ---@param mugShot any
+ ---@return boolean
+ local function isValidMugShot(mugShot)
+@@ -29,12 +31,8 @@
+     ox_inventory:SetMetadata(src, inventoryItem.slot, metadata)
+ end
+ 
+----@param src number
+----@param target number
+----@return boolean
+ local function isNearbyPlayer(src, target)
+     if math.type(target) ~= 'integer' or target <= 0 or target == src or not GetPlayerName(target) then return false end
+-
+     if GetPlayerRoutingBucket(src) ~= GetPlayerRoutingBucket(target) then return false end
+ 
+     local playerPed = GetPlayerPed(src)
+@@ -44,56 +42,241 @@
+     return #(GetEntityCoords(playerPed) - GetEntityCoords(targetPed)) <= 3.0
+ end
+ 
+----@param src number
+----@param item string
+----@param metadata table
+-local function sendData(src, item, metadata)
+-    if type(src) ~= 'number' or not GetPlayerName(src) then return end
+-    if type(item) ~= 'string' or not sharedConfig.licenses[item] then return end
+-    if type(metadata) ~= 'table' then return end
+-
+-    if isValidMugShot(metadata.mugShot) then
+-        local player = exports.qbx_core:GetPlayer(src)
+-        if not player then return end
+-
+-        lib.callback('um-idcard:client:callBack:getClosestPlayer', src, function(target)
+-            if not GetPlayerName(src) then return end
+-
+-            target = tonumber(target)
+-            if target and isNearbyPlayer(src, target) then
+-                TriggerClientEvent('um-idcard:client:notifyOx', src, {
+-                    title = 'You showed your idcard',
+-                    desc = 'You are showing your ID Card to the closest player',
+-                    icon = 'id-card',
+-                    iconColor = 'green'
+-                })
+-            else
+-                target = src
++local function buildPayload(src, item, metadata)
++    local player = exports.qbx_core:GetPlayer(src)
++    if not player then return nil end
++    local charinfo = player.PlayerData.charinfo
++    local job = player.PlayerData.job or {}
++    local grade = job.grade or {}
++    return {
++        citizenid = player.PlayerData.citizenid,
++        firstname = charinfo.firstname,
++        lastname = charinfo.lastname,
++        birthdate = charinfo.birthdate,
++        sex = charinfo.gender == 0 and 'Masculino' or 'Feminino',
++        nationality = charinfo.nationality,
++        -- F4f: profissao e cargo lidos do PlayerData no SERVIDOR (nunca do
++        -- cliente). O NUI so desenha; se o jogador trocar de emprego, a
++        -- proxima abertura da carteira ja mostra o valor novo.
++        job = job.label or job.name or 'Desempregado',
++        jobgrade = grade.name or '',
++        jobgradelevel = grade.level or 0,
++        isboss = job.isboss == true,
++        cardtype = item,
++        mugShot = metadata.mugShot,
++        badge = metadata.badge,
++        cnh = metadata.cnh,
++        categories = metadata.categories,
++        points = metadata.points,
++        cnhNumber = metadata.cnhNumber,
++        issued = metadata.issued,
++        expires = metadata.expires,
++        suspended = metadata.suspended,
++    }
++end
++
++local function isDocumentOwner(src, metadata)
++    local player = exports.qbx_core:GetPlayer(src)
++    if not player or not metadata then return false end
++    if metadata.citizenid and metadata.citizenid ~= player.PlayerData.citizenid then
++        return false
++    end
++    return true
++end
++
++local function sendCardToViewer(src, item, metadata, viewer)
++    if not isDocumentOwner(src, metadata) then
++        TriggerClientEvent('um-idcard:client:notifyOx', src, {
++            title = 'Documentos',
++            desc = 'Este documento nao pertence a voce.',
++            icon = 'id-card',
++            iconColor = 'red'
++        })
++        return
++    end
++    if not isValidMugShot(metadata.mugShot) then
++        newMetaDataLicense(src, item)
++        return
++    end
++    local payload = buildPayload(src, item, metadata)
++    if not payload then return end
++    TriggerClientEvent('um-idcard:client:sendData', viewer, payload)
++    TriggerClientEvent('um-idcard:client:startAnim', src, item)
++    TriggerClientEvent('um-idcard:client:notifyOx', src, {
++        title = 'Documentos mostrados',
++        desc = 'Voce mostrou seus documentos.',
++        icon = 'id-card',
++        iconColor = 'green'
++    })
++end
++
++local function getRequestText(requester)
++    local player = exports.qbx_core:GetPlayer(requester)
++    if not player then return 'Alguem solicita seus documentos.' end
++    if player.PlayerData.job and player.PlayerData.job.type == 'leo' or player.PlayerData.job.name == 'police' or player.PlayerData.job.name == 'sheriff' or player.PlayerData.job.name == 'lspd' then
++        return 'A Policia solicita seus documentos.'
++    end
++    return 'Alguem solicita seus documentos.'
++end
++
++local function createRequest(requester, target)
++    if not isNearbyPlayer(requester, target) then
++        TriggerClientEvent('um-idcard:client:notifyOx', requester, {
++            title = 'Documentos',
++            desc = 'Voce precisa estar proximo para solicitar.',
++            icon = 'id-card',
++            iconColor = 'red'
++        })
++        return
++    end
++
++    local reqId = ('%s:%s:%s'):format(requester, target, os.time())
++    requests[reqId] = {
++        requester = requester,
++        target = target,
++        expires = os.time() + 15
++    }
++
++    TriggerClientEvent('um-idcard:client:notifyOx', requester, {
++        title = 'Documentos',
++        desc = 'Solicitacao enviada. Aguardando resposta.',
++        icon = 'id-card',
++        iconColor = 'yellow'
++    })
++
++    TriggerClientEvent('um-idcard:client:showRequest', target, {
++        requestId = reqId,
++        text = getRequestText(requester)
++    })
++
++    SetTimeout(15000, function()
++        if requests[reqId] then
++            TriggerClientEvent('um-idcard:client:cancelRequest', target)
++            requests[reqId] = nil
++        end
++    end)
++end
++
++lib.callback.register('um-idcard:server:requestDocuments', function(source, target)
++    target = tonumber(target)
++    if not target or target == source then return false end
++    createRequest(source, target)
++    return true
++end)
++
++RegisterNetEvent('um-idcard:server:acceptRequest', function(reqId)
++    local src = source
++    local req = requests[reqId]
++    if not req or req.target ~= src then return end
++    if os.time() > (req.expires or 0) then
++        requests[reqId] = nil
++        return
++    end
++
++    local inventory = ox_inventory:GetInventory(src, false)
++    if not inventory or not inventory.items then
++        requests[reqId] = nil
++        return
++    end
++
++    local itemName, itemData
++    for _, item in pairs(inventory.items) do
++        if item and (item.name == 'id_card' or item.name == 'driver_license') and (item.metadata and item.metadata.mugShot) then
++            itemName = item.name
++            itemData = item
++            break
++        end
++    end
++
++    if not itemName or not itemData then
++        for _, item in pairs(inventory.items) do
++            if item and (item.name == 'id_card' or item.name == 'driver_license') then
++                itemName = item.name
++                itemData = item
++                break
+             end
++        end
++    end
++
++    if not itemName or not itemData then
++        TriggerClientEvent('um-idcard:client:notifyOx', src, {
++            title = 'Documentos',
++            desc = 'Voce nao possui documentos para mostrar.',
++            icon = 'id-card',
++            iconColor = 'red'
++        })
++        requests[reqId] = nil
++        return
++    end
++
++    local metadata = itemData.metadata or {}
++    if not isDocumentOwner(src, metadata) then
++        TriggerClientEvent('um-idcard:client:notifyOx', src, {
++            title = 'Documentos',
++            desc = 'Este documento nao pertence a voce.',
++            icon = 'id-card',
++            iconColor = 'red'
++        })
++        requests[reqId] = nil
++        return
++    end
++    if not isValidMugShot(metadata.mugShot) then
++        newMetaDataLicense(src, itemName)
++        TriggerClientEvent('um-idcard:client:notifyOx', src, {
++            title = 'Documentos',
++            desc = 'Tire sua foto novamente para mostrar os documentos.',
++            icon = 'id-card',
++            iconColor = 'yellow'
++        })
++        requests[reqId] = nil
++        return
++    end
+ 
+-            local charinfo = player.PlayerData.charinfo
+-            TriggerClientEvent('um-idcard:client:sendData', target, {
+-                citizenid = player.PlayerData.citizenid,
+-                firstname = charinfo.firstname,
+-                lastname = charinfo.lastname,
+-                birthdate = charinfo.birthdate,
 -                sex = charinfo.gender == 0 and 'Male' or 'Female',
-+                sex = charinfo.gender == 0 and 'Masculino' or 'Feminino',
-                 nationality = charinfo.nationality,
-                 cardtype = item,
-                 mugShot = metadata.mugShot,
-diff -ruN a/web/css/style.css b/web/css/style.css
+-                nationality = charinfo.nationality,
+-                cardtype = item,
+-                mugShot = metadata.mugShot,
+-                badge = metadata.badge,
+-            })
+-        end)
++    sendCardToViewer(src, itemName, metadata, req.requester)
++    requests[reqId] = nil
++end)
++
++RegisterNetEvent('um-idcard:server:declineRequest', function(reqId)
++    local src = source
++    local req = requests[reqId]
++    if not req or req.target ~= src then return end
++    TriggerClientEvent('um-idcard:client:notifyOx', req.requester, {
++        title = 'Documentos',
++        desc = 'A pessoa recusou mostrar os documentos.',
++        icon = 'id-card',
++        iconColor = 'red'
++    })
++    requests[reqId] = nil
++end)
+ 
+-        TriggerClientEvent('um-idcard:client:startAnim', src, item)
+-    else
++---@param src number
++---@param item string
++---@param metadata table
++local function showOwnCard(src, item, metadata)
++    if not isDocumentOwner(src, metadata) then
++        TriggerClientEvent('um-idcard:client:notifyOx', src, {
++            title = 'Documentos',
++            desc = 'Este documento nao pertence a voce.',
++            icon = 'id-card',
++            iconColor = 'red'
++        })
++        return
++    end
++    if not isValidMugShot(metadata.mugShot) then
+         newMetaDataLicense(src, item)
++        return
+     end
++    local payload = buildPayload(src, item, metadata)
++    if not payload then return end
++    TriggerClientEvent('um-idcard:client:sendData', src, payload)
++    TriggerClientEvent('um-idcard:client:startAnim', src, item)
+ end
+ 
+ -- This event is intentionally server-only. It is called by the usable item
+ -- handler and must not accept arbitrary card data from clients.
+-AddEventHandler('um-idcard:server:sendData', sendData)
++AddEventHandler('um-idcard:server:showOwn', function(src, item, metadata)
++    showOwnCard(src, item, metadata)
++end)
+ 
+ for k,_ in pairs(sharedConfig.licenses) do
+     CreateRegisterItem(k)
+diff -ruN '--exclude=.git' a/web/css/style.css b/web/css/style.css
 --- a/web/css/style.css	2026-09-25 22:19:47.000000000 -0300
-+++ b/web/css/style.css	2026-10-31 20:22:13.938349791 -0300
++++ b/web/css/style.css	2026-11-01 00:10:56.040822201 -0300
 @@ -31,6 +31,7 @@
  }
   #um-idcard {
@@ -144,7 +675,23 @@ diff -ruN a/web/css/style.css b/web/css/style.css
      width: 43vh;
      height: auto;
      border-radius: 1.3vh;
-@@ -135,4 +136,35 @@
+@@ -90,10 +91,13 @@
+      display: flex;
+      justify-content: space-between;
+      list-style-type: none;
+-     font-size: 1.2vh;
++     font-size: 1.1vh;
+      font-weight: 900;
+      border-bottom: 0.1vh solid rgba(0, 0, 0, 0.07);
+-     padding: 0.3vh 0;
++     padding: 0.25vh 0;
++}
++ #um-idcard .text ul li.cnh-row {
++     display: none;
+ }
+  #um-idcard .text ul span.info {
+      font-size: 1vh;
+@@ -135,4 +139,85 @@
  
  #cid_div {
      display: none;
@@ -152,26 +699,9 @@ diff -ruN a/web/css/style.css b/web/css/style.css
 \ No newline at end of file
 +}
 +
-+/* F4c: botao de fechar a carteira (saida garantida quando o teclado do CEF
-+   nao recebe o foco por causa do SetNuiFocusKeepInput). */
-+#close-card {
-+    position: absolute;
-+    top: 8px;
-+    right: 10px;
-+    width: 34px;
-+    height: 34px;
-+    border: none;
-+    border-radius: 50%;
-+    background: rgba(0, 0, 0, 0.55);
-+    color: #fff;
-+    font-size: 20px;
-+    line-height: 1;
-+    cursor: pointer;
-+    z-index: 10;
-+}
-+
-+#close-card:hover {
-+    background: rgba(0, 0, 0, 0.8);
++/* F4f: linhas de profissao/cargo so aparecem na identidade/passaporte. */
++#um-idcard .text ul li.job-row {
++    display: none;
 +}
 +
 +/* F4c: dica de fechamento embaixo da carteira. */
@@ -182,9 +712,76 @@ diff -ruN a/web/css/style.css b/web/css/style.css
 +    text-transform: uppercase;
 +    letter-spacing: 0.05vh;
 +}
-diff -ruN a/web/index.html b/web/index.html
++
++/* Pedido de documentos */
++.id-request {
++    position: fixed;
++    top: 0;
++    left: 0;
++    width: 100vw;
++    height: 100vh;
++    display: none;
++    align-items: center;
++    justify-content: center;
++    z-index: 9999;
++}
++
++.id-request.active {
++    display: flex;
++}
++
++.id-request-box {
++    background: rgba(15, 15, 15, 0.95);
++    color: #fff;
++    border: 1px solid rgba(255, 255, 255, 0.2);
++    border-radius: 8px;
++    padding: 2vh 3vh;
++    text-align: center;
++    font-family: "Poppins", sans-serif;
++    text-transform: uppercase;
++    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
++}
++
++.id-request-title {
++    font-size: 1.6vh;
++    font-weight: 600;
++    margin-bottom: 1vh;
++    letter-spacing: 0.2vh;
++}
++
++.id-request-text {
++    font-size: 1.4vh;
++    margin-bottom: 2vh;
++}
++
++.id-request-actions {
++    display: flex;
++    gap: 1.5vh;
++    justify-content: center;
++}
++
++.id-request-btn {
++    border: none;
++    padding: 1vh 2.5vh;
++    font-size: 1.3vh;
++    font-weight: 600;
++    border-radius: 4px;
++    cursor: pointer;
++    text-transform: uppercase;
++}
++
++.id-request-btn.accept {
++    background: #3fb950;
++    color: #fff;
++}
++
++.id-request-btn.decline {
++    background: #d73a49;
++    color: #fff;
++}
+diff -ruN '--exclude=.git' a/web/index.html b/web/index.html
 --- a/web/index.html	2026-09-25 22:19:47.000000000 -0300
-+++ b/web/index.html	2026-10-31 20:22:13.938134881 -0300
++++ b/web/index.html	2026-11-01 00:10:18.969866758 -0300
 @@ -1,5 +1,5 @@
  <!DOCTYPE html>
 -<html lang="en">
@@ -192,26 +789,62 @@ diff -ruN a/web/index.html b/web/index.html
  <head>
      <meta charset="UTF-8">
      <meta http-equiv="X-UA-Compatible" content="IE=edge">
-@@ -9,6 +9,7 @@
- </head>
- <body>
-     <div id="um-idcard" class="anim">
-+        <button id="close-card" type="button" title="Fechar (Backspace)">&times;</button>
-         <div id="badge">
-             <img id="badgeimg" src="">
-             <span id="badgegrade"></span>
-@@ -59,6 +60,7 @@
+@@ -47,6 +47,30 @@
+                         <span id="lang_nat"></span>
+                         <span id="nationality" class="info"></span>
+                     </li>
++                    <li class="job-row">
++                        <span>Profissão:</span>
++                        <span id="job" class="info"></span>
++                    </li>
++                    <li class="job-row">
++                        <span>Cargo:</span>
++                        <span id="jobgrade" class="info"></span>
++                    </li>
++                    <li class="cnh-row">
++                        <span>Categorias:</span>
++                        <span id="cnh-categories" class="info"></span>
++                    </li>
++                    <li class="cnh-row">
++                        <span>Pontos:</span>
++                        <span id="cnh-points" class="info"></span>
++                    </li>
++                    <li class="cnh-row">
++                        <span>Suspenso:</span>
++                        <span id="cnh-suspended" class="info"></span>
++                    </li>
++                    <li class="cnh-row">
++                        <span>Validade:</span>
++                        <span id="cnh-expires" class="info"></span>
++                    </li>
+                 </ul>
+             </div>
+         </div>
+@@ -59,7 +83,20 @@
              <img src="flags/32.png">
           </div>
          </div>
-+        <div class="closehint">Backspace ou X para fechar</div>
++        <div class="closehint">Backspace para fechar</div>
++    </div>
++
++    <div id="id-request" class="id-request">
++        <div class="id-request-box">
++            <div class="id-request-title">Solicitacao de Documentos</div>
++            <div class="id-request-text" id="id-request-text">Alguem solicita seus documentos.</div>
++            <div class="id-request-actions">
++                <button id="id-request-accept" class="id-request-btn accept">[Y] Aceitar</button>
++                <button id="id-request-decline" class="id-request-btn decline">[N] Recusar</button>
++            </div>
++        </div>
      </div>
++
      <script type="module" defer src="js/main.js"></script>
  </body>
-diff -ruN a/web/js/main.js b/web/js/main.js
+ </html>
+diff -ruN '--exclude=.git' a/web/js/main.js b/web/js/main.js
 --- a/web/js/main.js	2026-09-25 22:19:47.000000000 -0300
-+++ b/web/js/main.js	2026-10-31 20:21:54.029412782 -0300
-@@ -29,10 +29,17 @@
++++ b/web/js/main.js	2026-11-01 00:10:47.172311321 -0300
+@@ -29,10 +29,18 @@
    badgeElement.style.display = 'flex';
  };
  
@@ -224,34 +857,149 @@ diff -ruN a/web/js/main.js b/web/js/main.js
    setBadgeVisibility('none');
 +};
 +
-+// Fechamento pela propria NUI (botao X ou tecla).
++// Fechamento pela propria NUI (rede de seguranca; o Backspace normal e
++// tratado no client.lua, sem foco de mouse).
 +const closeFunction = () => {
 +  hideCard();
    fetchNui('closeIdCard');
  };
  
-@@ -78,6 +85,8 @@
+@@ -54,7 +62,8 @@
+   };
+ 
+   Object.entries(elements).forEach(([key, value]) => {
+-    getElementById(key).textContent = value;
++    const el = getElementById(key);
++    if (el) el.textContent = value;
+   });
+ 
+   getElementById('mugshot').src = playerData.mugShot;
+@@ -63,6 +72,53 @@
+   getElementById('um-idcard').style.backgroundColor = license.background;
+   getElementById('um-idcard').classList.add('animate__animated', 'animate__fadeInLeft', 'animate__faster');
+   setBadgeVisibility(playerData.badge);
++
++  // F4f: profissao e cargo so na identidade/passaporte. Valores vem do
++  // servidor (PlayerData.job), nunca do cliente.
++  const jobRows = document.querySelectorAll('.job-row');
++  if (playerData.cardtype === 'id_card' || playerData.cardtype === 'passport') {
++    jobRows.forEach(r => { r.style.display = 'flex'; });
++    const jobEl = getElementById('job');
++    if (jobEl) jobEl.textContent = playerData.job || 'Desempregado';
++    const gradeEl = getElementById('jobgrade');
++    if (gradeEl) {
++      let grade = playerData.jobgrade || '—';
++      if (playerData.jobgradelevel > 0) grade += ` (${playerData.jobgradelevel})`;
++      if (playerData.isboss) grade += ' • Chefe';
++      gradeEl.textContent = grade;
++    }
++  } else {
++    jobRows.forEach(r => { r.style.display = 'none'; });
++  }
++
++  const cnhRows = document.querySelectorAll('.cnh-row');
++  if (playerData.cardtype === 'driver_license') {
++    cnhRows.forEach(r => { r.style.display = 'flex'; });
++    const cnh = playerData.cnh || {};
++    const categories = playerData.categories || (cnh.categories || {});
++    const cats = Object.keys(categories).filter(k => categories[k]).join(', ') || 'AB';
++    const points = (playerData.points !== undefined) ? playerData.points : (cnh.points !== undefined ? cnh.points : 0);
++    const suspended = (playerData.suspended !== undefined) ? playerData.suspended : (cnh.suspended || false);
++    const expires = playerData.expires || cnh.expires;
++
++    const cnhEl = getElementById('cnh-categories');
++    if (cnhEl) cnhEl.textContent = cats;
++
++    const ptsEl = getElementById('cnh-points');
++    if (ptsEl) ptsEl.textContent = points;
++
++    const susEl = getElementById('cnh-suspended');
++    if (susEl) susEl.textContent = suspended ? 'SIM' : 'NAO';
++
++    const expEl = getElementById('cnh-expires');
++    if (expEl && expires) {
++      const d = new Date(expires * 1000);
++      expEl.textContent = d.toLocaleDateString('pt-BR');
++    }
++  } else {
++    cnhRows.forEach(r => { r.style.display = 'none'; });
++  }
++
+   setVisibility('visible');
+   autoClose();
+ };
+@@ -72,12 +128,61 @@
+   setTimeout(closeFunction, config.idCardSettings.autoClose.time);
+ };
+ 
++const requestEl = document.getElementById('id-request');
++const requestText = document.getElementById('id-request-text');
++const requestAccept = document.getElementById('id-request-accept');
++const requestDecline = document.getElementById('id-request-decline');
++let requestId = null;
++
++const showRequest = (id, text) => {
++  requestId = id;
++  if (requestText) requestText.textContent = text || 'Alguem solicita seus documentos.';
++  if (requestEl) requestEl.classList.add('active');
++};
++
++const hideRequest = () => {
++  requestId = null;
++  if (requestEl) requestEl.classList.remove('active');
++};
++
++if (requestAccept) {
++  requestAccept.addEventListener('click', () => {
++    if (requestId) fetchNui('acceptIdRequest', { requestId });
++    hideRequest();
++  });
++}
++
++if (requestDecline) {
++  requestDecline.addEventListener('click', () => {
++    if (requestId) fetchNui('declineIdRequest', { requestId });
++    hideRequest();
++  });
++}
++
++window.addEventListener('keydown', (e) => {
++  if (!requestEl || !requestEl.classList.contains('active')) return;
++  if (e.key.toLowerCase() === 'y') {
++    if (requestId) fetchNui('acceptIdRequest', { requestId });
++    hideRequest();
++  } else if (e.key.toLowerCase() === 'n') {
++    if (requestId) fetchNui('declineIdRequest', { requestId });
++    hideRequest();
++  }
++});
++
+ window.addEventListener('message', (event) => {
+-  const { type, playerData, configData } = event.data;
++  const { type, playerData, configData, requestId: reqId, text } = event.data;
+   if (type === 'playerData') {
++    hideRequest();
      openIdCard(playerData);
    } else if (type === 'configData') {
      Object.assign(config, configData);
 +  } else if (type === 'close') {
 +    hideCard();
++  } else if (type === 'idRequest') {
++    showRequest(reqId, text);
++  } else if (type === 'cancelRequest') {
++    hideRequest();
    }
  });
  
-@@ -88,6 +97,13 @@
+@@ -88,6 +193,10 @@
  });
  
  document.addEventListener('keydown', (e) => {
 -  if (e.key !== config.idCardSettings.closeKey) return;
--  closeFunction();
-+  if (e.key === 'Escape' || e.key === 'Backspace' || e.key === config.idCardSettings.closeKey) {
-+    closeFunction();
-+  }
-+});
-+
-+// Botao X: saida garantida mesmo quando o CEF nao recebe o teclado.
-+document.addEventListener('DOMContentLoaded', () => {
-+  const btn = document.getElementById('close-card');
-+  if (btn) btn.addEventListener('click', closeFunction);
++  // F4f: sem foco de NUI o CEF nao recebe teclado; o Backspace e tratado no
++  // client.lua. Este handler fica como rede de seguranca para quando a NUI
++  // estiver com foco (ex.: dialogo de solicitacao de documentos).
++  if (e.key !== 'Backspace') return;
++  if (getElementById('um-idcard').style.visibility !== 'visible') return;
+   closeFunction();
  });

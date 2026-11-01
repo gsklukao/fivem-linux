@@ -59,6 +59,13 @@ add('recurso illenium-appearance', function() return started('illenium-appearanc
 add('recurso MugShotBase64', function() return started('MugShotBase64') end)
 add('recurso qbx_idcard', function() return started('qbx_idcard') end)
 add('recurso qbx_cityhall', function() return started('qbx_cityhall') end)
+add('recurso qbx_police', function() return started('qbx_police') end)
+add('recurso qbx_vehiclekeys', function() return started('qbx_vehiclekeys') end)
+add('recurso qbx_vehicleshop', function() return started('qbx_vehicleshop') end)
+add('recurso qbx_garages', function() return started('qbx_garages') end)
+add('recurso srv1_garagem', function() return started('srv1_garagem') end)
+add('recurso srv1_jobblips', function() return started('srv1_jobblips') end)
+add('recurso srv1_ilegal', function() return started('srv1_ilegal') end)
 
 -- ----------------------------------------------------------------- exports
 add('export qbx_core:GetPlayer', function() return hasExport('qbx_core', 'GetPlayer') end)
@@ -68,9 +75,13 @@ add('export qbx_idcard:CreateMetaLicense', function() return hasExport('qbx_idca
 add('export srv1_documentos:GetCNH', function() return hasExport('srv1_documentos', 'GetCNH') end)
 add('export srv1_documentos:EnsureCNH', function() return hasExport('srv1_documentos', 'EnsureCNH') end)
 add('export srv1_documentos:HasCategory', function() return hasExport('srv1_documentos', 'HasCategory') end)
+add('export qbx_garages:GetGarages', function() return hasExport('qbx_garages', 'GetGarages') end)
+add('export qbx_vehicles:CreatePlayerVehicle', function() return hasExport('qbx_vehicles', 'CreatePlayerVehicle') end)
+add('export qbx_vehiclekeys:GiveKeys', function() return hasExport('qbx_vehiclekeys', 'GiveKeys') end)
+add('export qbx_vehiclekeys:HasKeys', function() return hasExport('qbx_vehiclekeys', 'HasKeys') end)
 
 -- ------------------------------------------------------------------- itens
-for _, name in ipairs({ 'id_card', 'driver_license', 'weaponlicense', 'lawyerpass' }) do
+for _, name in ipairs({ 'id_card', 'passport', 'driver_license', 'weaponlicense', 'lawyerpass' }) do
     add(('item %s no ox_inventory'):format(name), function() return itemExists(name) end)
 end
 add('item phone no ox_inventory', function() return itemExists('phone') end)
@@ -81,13 +92,55 @@ add('banco: conexao', function()
     return ok and result == 1
 end)
 
-for _, name in ipairs({ 'players', 'playerskins', 'player_vehicles', 'player_outfits', 'management_outfits' }) do
+for _, name in ipairs({ 'players', 'playerskins', 'player_vehicles', 'player_outfits', 'management_outfits', 'vehicle_financing' }) do
     add(('banco: tabela %s'):format(name), function() return tableExists(name) end)
 end
 
 add('banco: pelo menos 1 personagem', function()
     local ok, count = pcall(function() return MySQL.scalar.await('SELECT COUNT(*) FROM players') end)
     return ok and (count or 0) >= 1
+end)
+
+-- A garagem depende destas colunas em player_vehicles (qbx_garages usa
+-- garage/state e grava depotPrice no store/impound). Sem elas o menu abre
+-- vazio ou o spawn estoura.
+add('banco: colunas de garagem em player_vehicles', function()
+    local missing = {}
+    for _, column in ipairs({ 'garage', 'state', 'depotprice' }) do
+        local ok, count = pcall(function()
+            return MySQL.scalar.await(
+                'SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?',
+                { 'player_vehicles', column }
+            )
+        end)
+        if not ok or count ~= 1 then missing[#missing + 1] = column end
+    end
+    if #missing == 0 then return true end
+    return false, 'faltando: ' .. table.concat(missing, ', ')
+end)
+
+-- ------------------------------------------------------------- permissoes
+-- O group.admin precisa de DOIS ACEs diferentes: `command` (o engine libera
+-- o comando marcado como restricted) e `admin` (o qbx_core exige em IsOptin
+-- antes de executar qualquer comando de admin). Sem `admin` o /optin nao faz
+-- nada e o /setjob responde "You are not opted in for admin duty".
+-- Ver docs/_lab/f4d-police.md §7.
+add('ACE group.admin command', function()
+    if IsPrincipalAceAllowed('group.admin', 'command') then return true end
+    return false, 'falta "add_ace group.admin command allow" no server.cfg'
+end)
+
+add('ACE group.admin admin', function()
+    if IsPrincipalAceAllowed('group.admin', 'admin') then return true end
+    return false, 'falta "add_ace group.admin admin allow" (/optin nunca libera)'
+end)
+
+-- Prova que o add_principal pegou: o txAdmin v8 NAO cria o principal do dono
+-- em runtime (so no recipe). Se trocar de PC/licenca, atualizar aqui e no cfg.
+local OWNER_LICENSE = 'license2:0123456789abcdef0123456789abcdef01234567'
+add('ACE dono em group.admin', function()
+    if IsPrincipalAceAllowed('identifier.' .. OWNER_LICENSE, 'command') then return true end
+    return false, ('falta "add_principal identifier.%s group.admin"'):format(OWNER_LICENSE)
 end)
 
 -- ------------------------------------------------------------------ execucao

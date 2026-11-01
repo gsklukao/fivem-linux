@@ -1,24 +1,26 @@
 fx_version 'cerulean'
 game 'gta5'
 
-name 'srv1_documentos'
+-- Esqueleto de resource local do servidor.
+-- Copie a pasta, renomeie e troque os campos abaixo antes de instalar.
+name '<nome_do_resource>'
 author 'servidor / XxKingxX'
-description 'Documentos (RG/CNH) - RG ao nascer, CNH na prefeitura com categoria AB unificada. Nao bloqueia dirigir.'
-version '1.0.0'
+description '<o que o resource faz, em uma linha>'
+version '0.1.0'
 license 'MIT'
 
 shared_scripts {
+    '@ox_lib/init.lua',
     'shared/config.lua',
-    '@ox_lib/init.lua'
-}
-
-server_scripts {
-    'server/main.lua'
 }
 
 client_scripts {
-    'client/main.lua'
+    'client/main.lua',
+}
+
+server_scripts {
+    'server/main.lua',
 }
 
 lua54 'yes'
-provide 'srv1_documentos'
+provide '<nome_do_resource>'

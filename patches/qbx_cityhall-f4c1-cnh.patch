@@ -1,0 +1,35 @@
+--- a/server/main.lua
++++ b/server/main.lua
+@@ -44,7 +44,11 @@
+ 
+     local itemType = sharedConfig.cityhalls[hall].licenses[item]
+     local licences = player.PlayerData.metadata.licences
+-    if not itemType or not licences or licences[item] ~= true then
++    -- F4c.1: a habilitacao e o UNICO documento que o jogador conquista aqui
++    -- (por isso nasce com licences.driver = false). Id e porte de arma
++    -- continuam exigindo a licenca previa.
++    local requiresPreviousLicence = item ~= 'driver'
++    if not itemType or not licences or (requiresPreviousLicence and licences[item] ~= true) then
+         exports.qbx_core:Notify(source, locale('error.invalid_type'), 'error')
+         return false
+     end
+@@ -60,6 +64,19 @@
+     end
+ 
+     exports.qbx_idcard:CreateMetaLicense(source, itemType.item)
++
++    -- CreateMetaLicense ja chama srv1_documentos:EnsureCNH, que cria o
++    -- metadata.cnh e liga licences.driver. Reforca aqui para o caso de o
++    -- documento ja existir como item e o metadata estar dessincronizado.
++    if itemType.item == 'driver_license' then
++        local meta = player.PlayerData.metadata
++        meta.licences = meta.licences or {}
++        if meta.licences.driver ~= true then
++            meta.licences.driver = true
++            player.Functions.SetMetaData('licences', meta.licences)
++        end
++    end
++
+     exports.qbx_core:Notify(source, locale('success.item_recieved') .. itemType.label, 'success')
+     return true
+ end)

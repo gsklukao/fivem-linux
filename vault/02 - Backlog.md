@@ -63,4 +63,4 @@ Status: `💡 ideia` · `📋 planejado` · `🔨 em andamento` · `✅ feito` �
 | IDEA-050 | Vault Obsidian para organizar ideias | ✅ feito | este vault |
 | IDEA-051 | Publicar nossos resources para a comunidade | 💡 ideia | pasta `resources/local` com crédito |
 | IDEA-052 | Remote privado no GitHub para backup | 💡 ideia | aguardando OK |
-| IDEA-053 | Investigar SIGSEGV no stop do FXServer | 📋 planejado | perda de save com gente online |
+| IDEA-053 | SIGSEGV no stop do FXServer | ✅ documentado (não é perda de save) | `Quitting: host shutting down` aparece antes; bug de shutdown do artefato, ver `f2-txadmin.md` §4.2 |

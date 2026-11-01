@@ -1,6 +1,9 @@
--- Client-side: sem escrita direta no banco. Apenas UI/visual se necessario no futuro.
--- Segue ADR-001: servidor e fonte da verdade.
+-- Cliente do <nome_do_resource>.
+--
+-- ADR-001 / docs/_lab/regra-cliente-servidor.md: o cliente SO DESENHA e PEDE.
+-- Nada de decidir permissao, dinheiro ou item aqui — quem decide e o servidor.
+
 AddEventHandler('onResourceStart', function(resourceName)
-    if GetCurrentResourceName() ~= resourceName then return end
-    if Config and Config.Debug then print('^2[srv1_documentos]^7 Client iniciado') end
+    if resourceName ~= GetCurrentResourceName() then return end
+    if Config.Debug then print('^2[<nome_do_resource>]^7 cliente iniciado') end
 end)

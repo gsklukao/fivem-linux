@@ -1,0 +1,20 @@
+--- a/data/shops.lua
++++ b/data/shops.lua
+@@ -137,7 +137,7 @@
+ 		}, locations = {
+ 			vec3(306.3687, -601.5139, 43.28406)
+ 		}, targets = {
+-
++			{ loc = vec3(306.3687, -601.5139, 43.28406), length = 0.6, width = 0.6, heading = 0.0, minZ = 43.28, maxZ = 43.68, distance = 1.5 }
+ 		}
+ 	},
+ 
+@@ -151,8 +151,6 @@
+ 			{ name = 'ammo-rifle2', price = 1000, currency = 'black_money' }
+ 		}, locations = {
+ 			vec3(309.09, -913.75, 56.46)
+-		}, targets = {
+-
+ 		}
+ 	},
+ 

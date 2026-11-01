@@ -9,7 +9,7 @@ jogador** na fase anterior. Este documento é o roteiro e o registro.
 |---|---|---|---|
 | 1 | **Implementar** | agente | recurso baixado com SHA-256, `ensure` na ordem certa, migration aplicada, patch documentado |
 | 2 | **Boot limpo** | agente | `fivem restart -y` → 0 `SCRIPT ERROR` / `Access denied` |
-| 3 | **Teste automático** | agente | `scripts/fase-check.sh <fase>` → selftest 26/26, banco OK |
+| 3 | **Teste automático** | agente | `scripts/fase-check.sh <fase>` → selftest **47/47**, banco OK |
 | 4 | **Teste do jogador** | jogador | checklist da fase no jogo (login, item, UI, persistência) |
 | 5 | **OK + commit** | jogador + agente | commit `feat(f4x): ... aceito no teste` e só então a próxima fase |
 
@@ -47,16 +47,16 @@ srv1_selftest
 |---|---|---|---|---|
 | F4 | Qbox + MariaDB + ox_inventory + spawn | ✅ | ✅ | ✅ |
 | F4b | Aparência/roupas (`illenium-appearance`) | ✅ | ✅ | ✅ |
-| F4c | Documentos: ID/CNH (`qbx_idcard` + `qbx_cityhall`) | ✅ 26/26 | **pendente** | ⏳ |
-| F4d | Polícia, ficha, multas (`qbx_police` + `qbx_evidence`) | — | — | — |
+| F4c | Documentos: ID/CNH (`qbx_idcard` + `qbx_cityhall`) | ✅ 47/47 | ✅ aceito 01/11/2026 | ✅ |
+| F4d | Polícia, ficha, multas (`qbx_police` + `qbx_evidence`) | ✅ 47/47 | 🔨 em andamento | ⏳ |
 | F4e | Banco (UI/ATM) — sem resource oficial no Qbox | — | — | — |
-| F4f | Veículos: garagem, loja, chave | — | — | — |
+| F4f | Veículos: garagem, loja, chave | ✅ 47/47 | 🔨 garagem+loja+chaves instaladas | ⏳ |
 | F4g | Casas (`qbx_properties` + `qbx_spawn`) | — | — | — |
 | F4h | HUD + radial (`qbx_hud` + `qbx_radialmenu`) | — | — | — |
 
 ## 4. Checklist do portão 4 por fase
 
-### F4c — documentos (atual)
+### F4c — documentos (✅ aceita em 01/11/2026)
 
 1. logar com o personagem que já existe;
 2. `TAB` → conferir se `Carteira de Identidade` e `Carteira Nacional de
@@ -67,20 +67,26 @@ srv1_selftest
 5. **cortar o cabelo**, usar o item de novo → a foto tem que refletir o corte;
 6. mostrar para outro jogador (perto, < 3 m) → ele vê a mesma carteira;
 7. relogar → os documentos continuam no inventário;
-8. criar um personagem **novo** → já nasce com celular + ID + CNH.
+8. criar um personagem **novo** → nasce com celular + RG + passaporte e **sem** CNH (a CNH sai na prefeitura).
 
-### F4d — polícia/ficha/multas (prévia)
+### F4d — polícia/ficha/multas (atual)
 
 1. `/setjob <id> police 4` (admin) e ir à delegacia;
 2. dar voz de prisão, aplicar multa em outro personagem;
 3. conferir `metadata.criminalrecord` no banco e o registro na ficha;
 4. `/grantlicense <id> weapon` → depois pedir o porte na prefeitura.
 
-### F4f — veículos (prévia)
+### F4f — veículos
 
-1. comprar um carro na loja → `player_vehicles` ganha linha com placa única;
-2. guardar/retirar na garagem; placa visível no veículo;
-3. chave: trancar/destrancar e dar a chave para outro jogador.
+**Parte 1 (garagem) — feito:** `qbx_garages` 1.1.4 instalado. **Parte 2 (loja e
+chaves) — instalada:** `qbx_vehicleshop` + `qbx_vehiclekeys`, `doorsLocked=true`.
+`/darcarro` fica desligado em produção (`Config.AdminCommands = false`). Ver
+[`f4f-garagens.md`](f4f-garagens.md).
+
+1. ~~guardar/retirar na garagem~~ ✅ (Sultan `TST0001` na `pillboxgarage`);
+2. comprar um carro na loja (`qbx_vehicleshop`) → `player_vehicles` ganha linha
+   com placa única;
+3. chave (`qbx_vehiclekeys`): trancar/destrancar e dar a chave para outro jogador.
 
 ## 5. Por que o gate existe
 

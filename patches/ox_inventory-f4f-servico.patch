@@ -1,0 +1,33 @@
+--- a/modules/shops/client.lua	2026-11-01 01:08:54.615056356 -0300
++++ b/modules/shops/client.lua	2026-11-01 01:08:54.618933633 -0300
+@@ -172,7 +172,7 @@
+                                     distance = target.distance
+                                 }
+                             }),
+-							blip = blip and createBlip(blip, target.coords)
++							blip = blip and createBlip(blip, target.coords or target.loc)
+ 						}
+ 					end
+ 
+--- a/modules/shops/server.lua	2026-11-01 01:08:54.616986510 -0300
++++ b/modules/shops/server.lua	2026-11-01 01:08:54.621117119 -0300
+@@ -139,6 +139,19 @@
+ 		if shop.groups then
+ 			local group = server.hasGroup(playerInv, shop.groups)
+ 			if not group then return end
++
++			-- F4f (patch local): balcao de job exige estar EM SERVICO. A regra
++			-- vale para qualquer shop com `groups` (arsenal da policia, medicina
++			-- do hospital, mecanica...). Sem isso o shop abria mesmo de folga.
++			local qbxPlayer = exports.qbx_core:GetPlayer(source)
++			local job = qbxPlayer and qbxPlayer.PlayerData and qbxPlayer.PlayerData.job
++			if job and job.onduty == false then
++				TriggerClientEvent('ox_lib:notify', source, {
++					type = 'error',
++					description = 'Voce precisa estar em servico para usar este balcao.',
++				})
++				return
++			end
+ 		end
+ 
+ 		if type(shop.coords) == 'vector3' and #(GetEntityCoords(GetPlayerPed(source)) - shop.coords) > 10 then

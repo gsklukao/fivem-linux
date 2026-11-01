@@ -1,0 +1,13 @@
+--- a/server/player.lua
++++ b/server/player.lua
+@@ -688,7 +688,9 @@
+     }
+     playerData.metadata.licences = playerData.metadata.licences or {
+         id = true,
+-        driver = true,
++        -- F4c.1: personagem nasce com RG, NAO com habilitacao. A CNH sai na
++        -- prefeitura (qbx_cityhall) e cria metadata.cnh; ate la driver=false.
++        driver = false,
+         weapon = false,
+     }
+     playerData.metadata.inside = playerData.metadata.inside or {
