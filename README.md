@@ -76,7 +76,7 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F4 | MariaDB + Qbox + recursos base (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`) | **concluída** (falta join de validação) |
 | F4b | `illenium-appearance` (aparência/roupas, gênero, `playerskins`) | **concluída** |
 | F4c | `qbx_idcard` + `qbx_cityhall` + `MugShotBase64` (identidade/CNH) | **concluída** (aceita no teste 01/11/2026) |
-| F4d | `qbx_police` + `qbx_evidence` (ficha, multas, mandados) | **em andamento** (multas/licença corrigidas; falta ficha/mandados/evidência) |
+| F4d | `qbx_police` + `qbx_evidence` (ficha, multas, mandados) | **concluída** (multas/licença/prisão; evidência básica dentro do `qbx_police`, sem resource separado) |
 | F4e | banco/ATM (sem resource oficial no Qbox) | pendente |
 | F4f | `qbx_garages` 1.1.4 + `qbx_vehicleshop` + `qbx_vehiclekeys` (garagem, loja, chave, placa) | **garagem, loja e chaves instaladas** (falta teste do jogador e CRLV) |
 | F4g | `qbx_properties` + `qbx_spawn` (casas) | pendente |
@@ -84,6 +84,31 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F5 | Hardening, backup, monitoramento, auditoria | pendente |
 | F6 | Documentação e publicação | pendente |
 | A1 | RAG local (`fivemkb`) + Ollama (`localai`) para desenvolvimento | **concluído** (corpus fase 1) |
+
+## Recursos pendentes (nada disso está instalado)
+
+Levantado em 01/11/2026 varrendo `GetResourceState()` dos resources
+instalados. Os nomes de *bridge* (`qb-inventory`, `qb-target`, `qb-core`,
+`es_extended`, `ox_core`, `xt-prison`) aparecem no código como fallback de
+compatibilidade — **não** são lacuna. `hardcap` é parado de propósito pelo
+`qbx_core`.
+
+| Resource | Para quê | Fase | Repo | Versão | Sem ele |
+|---|---|---|---|---|---|
+| `ox_doorlock` | portão da prisão (fuga) | F4d | `overextended/ox_doorlock` | v1.23.0 | hack do portão não abre nada (patch deixa degradado, sem crash) |
+| `Renewed-Banking` | banco/ATM, multa indo pra corporação | F4e | `Renewed-Scripts/Renewed-Banking` | v2.1.4 | multa desconta do jogador e ninguém recebe a parte da corporação |
+| `qbx_properties` | casas | F4g | `Qbox-project/qbx_properties` | `main` (sem release) | sem casa/moradia |
+| `qbx_spawn` | seletor de spawn / multichar | F4g | `Qbox-project/qbx_spawn` | v0.1.1 | `qbx_core` cai no `defaultSpawn` |
+| `qbx_hud` | HUD | F4h | `Qbox-project/qbx_hud` | v0.1.0 | sem HUD |
+| `qbx_radialmenu` | menu radial | F4h | `Qbox-project/qbx_radialmenu` | v0.1.0 | sem menu radial |
+| `qbx_medical` | saúde/morte/laststand | opcional | `Qbox-project/qbx_medical` | `main` (sem release) | `qbx_core` restaura vida sozinho (`enableHealthInitialization`) |
+| `qbx_apartments` | apartamentos | opcional | `Qbox-project/qbx_apartments` | **arquivado** ("Unmaintained") | personagem nasce no spawn padrão |
+| `npwd` | celular | opcional | `project-error/npwd` | 3.16.0 | só o `qbx_vehicleshop` sente (notificação cai no fallback) |
+
+`qbx_prison` saiu da lista em 01/11: instalado em `[qbox]/qbx_prison`
+(upstream **arquivado**, "Not Maintained"), com patch local
+`patches/qbx_prison-f4d.patch` e itens `electronickit`/`gatecrack` em
+`patches/ox_inventory-f4d-prison-itens.patch`.
 
 ## Baseline em números (F0)
 

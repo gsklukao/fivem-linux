@@ -1,0 +1,24 @@
+--- a/data/items.lua
++++ b/data/items.lua
+@@ -270,4 +270,21 @@
+ 		description = 'Credencial de advogado.',
+ 	},
+ 
++	-- F4d: itens exigidos pelo qbx_prison (fuga da prisao). Sem eles o
++	-- prisonbreak estoura em `Items().gatecrack.name` (nil).
++	['electronickit'] = {
++		label = 'Kit Eletronico',
++		weight = 500,
++		stack = false,
++		consume = 0,
++		description = 'Ferramenta de arrombamento eletronico.',
++	},
++
++	['gatecrack'] = {
++		label = 'Quebra-Portao',
++		weight = 800,
++		stack = false,
++		consume = 0,
++		description = 'Abre portoes eletronicos (fuga da prisao).',
++	},
+ }
