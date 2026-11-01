@@ -4,7 +4,7 @@
 
 Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
 
-> **Status:** **F0, F1, F2, F2b, F4 e F4b concluídas; F4c implementada aguardando o teste do jogador** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0** (aparência/roupas) e **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH). 17 resources, boot limpo, selftest **26/26**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
+> **Status:** **F0, F1, F2, F2b, F4, F4b e F4c concluídas (F4c aceita no teste do jogador em 01/11/2026); F4d (polícia) em andamento e F4f (veículos) com garagem + loja + chaves instaladas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0** (aparência/roupas), **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`** (polícia), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos). **25 resources**, boot limpo, selftest **47/47**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
 >
 > **Host de referência:** máquina de teste — Ubuntu LTS, 4 vCPU, RAM suficiente, disco suficiente.
 >
@@ -27,8 +27,11 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 │   │   ├── f4-qbox-mariadb.md
 │   │   ├── f4b-aparencia.md
 │   │   ├── f4c-documentos.md
+│   │   ├── f4d-police.md
+│   │   ├── f4f-garagens.md
 │   │   ├── regra-cliente-servidor.md
 │   │   ├── pipeline-fases.md
+│   │   ├── pontos-interacao-3d.md
 │   │   └── a1-rag-e-ollama.md
 │   ├── _fontes/              # material bruto de pesquisa
 │   │   └── informacoes.md
@@ -45,6 +48,7 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 │   ├── fivem                 # CLI de operação (/usr/local/bin/fivem)
 │   ├── fivem.service
 │   ├── fivem-preflight
+│   ├── resources-local/      # esqueleto para resource próprio (srv1_*)
 │   └── nftables.conf
 ├── scripts/                  # baseline, testes de entrada, CLI
 │   ├── f0-baseline.sh
@@ -52,6 +56,9 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 │   ├── fivem
 │   ├── fivem-console
 │   ├── fivem-send
+│   ├── fase-check.sh         # checagem do portão (boot + selftest)
+│   ├── install-local.sh      # copia resources/local/* para o server-data
+│   ├── gen-pontos.lua        # gera os pontos de interação do srv1_jobblips
 │   └── migrations/           # SQL aplicado à mão (playerskins)
 ├── backups/                  # cópias de configuração antes de mudanças
 └── README.md
@@ -68,10 +75,10 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F3 | Publicação WAN (regras `30120` em `wan0`) + metadados no portal | pendente (exige aprovação) |
 | F4 | MariaDB + Qbox + recursos base (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`) | **concluída** (falta join de validação) |
 | F4b | `illenium-appearance` (aparência/roupas, gênero, `playerskins`) | **concluída** |
-| F4c | `qbx_idcard` + `qbx_cityhall` + `MugShotBase64` (identidade/CNH) | **implementada** (falta teste do jogador) |
-| F4d | `qbx_police` + `qbx_evidence` (ficha, multas, mandados) | pendente |
+| F4c | `qbx_idcard` + `qbx_cityhall` + `MugShotBase64` (identidade/CNH) | **concluída** (aceita no teste 01/11/2026) |
+| F4d | `qbx_police` + `qbx_evidence` (ficha, multas, mandados) | **em andamento** (multas/licença corrigidas; falta ficha/mandados/evidência) |
 | F4e | banco/ATM (sem resource oficial no Qbox) | pendente |
-| F4f | `qbx_garages` + `qbx_vehicleshop` + `qbx_vehiclekeys` | pendente |
+| F4f | `qbx_garages` 1.1.4 + `qbx_vehicleshop` + `qbx_vehiclekeys` (garagem, loja, chave, placa) | **garagem, loja e chaves instaladas** (falta teste do jogador e CRLV) |
 | F4g | `qbx_properties` + `qbx_spawn` (casas) | pendente |
 | F4h | `qbx_hud` + `qbx_radialmenu` | pendente |
 | F5 | Hardening, backup, monitoramento, auditoria | pendente |
@@ -128,14 +135,15 @@ Detalhes e erros/correções: [`docs/_lab/f0-baseline.md`](docs/_lab/f0-baseline
 | Bibliotecas | `ox_lib` **3.41.0**, `oxmysql` **2.14.3**, `ox_inventory` **2.48.1**, `ox_target` **1.18.1**, `cfxlua-require` |
 | Inventário | 50 slots / 30 kg por jogador (`inventory:slots` / `inventory:weight`) |
 | Spawn | `-540.58, -212.02, 37.65` (208.88) — `startingApartment = false` |
-| Starter | celular + `id_card` + `driver_license` (F4c) |
+| Starter | celular + `id_card` + `passport` (F4c.1: **sem** `driver_license` — CNH só na prefeitura) |
 | Documentos | `qbx_idcard` (item com foto base64) + `qbx_cityhall` (prefeitura) |
 | Gate | `srv1_selftest` no boot + `scripts/fase-check.sh` |
 | Layout | `resources/[ox]` (bibliotecas), `resources/[qbox]` (framework) e `resources/[illenium]` (aparência) |
 | Aparência | **illenium-appearance 5.7.0** — `playerskins`, criador no 1º personagem, lojas/barbearia (locale `pt-BR`) |
 | Proveniência | zips em `/opt/fivem/packages` + `SHA256SUMS` conferido antes de extrair |
 | Backup do banco | `fivem db backup` → `/opt/fivem/backups/db/*.sql.gz` (`600`, mantém 14) |
-| ACEs | `group.admin command allow` + `deny` em `quit`/`add_ace`/`add_principal`/`remove_*` |
+| Backup automático | `fivem-backup.timer` (diário, 04:30) → `txData` + dump do banco, 7 diários + 4 semanais em `/opt/fivem/backups` |
+| ACEs | `group.admin`: `admin allow` + `command allow` + `add_principal` do dono no cfg (o txAdmin v8 não cria principal em runtime) + `deny` em `quit`/`add_ace`/`add_principal`/`remove_*` |
 
 > **Boot limpo:** 0 `Warning`, 0 `SCRIPT ERROR`, 0 `Access denied`, e
 > `Database server connection established!`. Restam só duas linhas cosméticas de
@@ -250,13 +258,19 @@ O script é **somente leitura**: não instala, não altera firewall e não abre 
 
 - **F4 fechada**: spawn visível, inventário (`TAB`) e celular confirmados
   (celular em `players.inventory` dos 2 personagens).
-- **Testar a F4c no cliente** (portão 4): pegar ID/CNH na prefeitura, abrir a
-  carteira, cortar o cabelo e conferir a foto, mostrar para outro jogador,
-  relogar e criar um personagem novo (nasce com os documentos).
+- **F4c fechada** (01/11/2026): ID/CNH na prefeitura, foto que acompanha o
+  corte de cabelo, pedido com aceite/recusa e persistência conferidos.
+- **F4c.1 corrigida**: personagem novo nasce com RG/passaporte e **sem** CNH
+  (`licences.driver = false`); a CNH sai na prefeitura e liga os dois
+  metadados. Migration `003-cnh-licenca-sincronia.sql` aplicada.
+- **F4d em andamento**: multas/radar deixaram de depender do `Renewed-Banking`
+  (que não está instalado); falta ficha/mandados, pontos na CNH e
+  `qbx_evidence`.
+- **F4f**: garagem, loja e chaves testadas em bancada; falta o teste do
+  jogador do ciclo comprar → retirar → guardar.
 - Rotacionar a license key do portal Cfx.re: ela apareceu em uma saída de
   terminal durante o diagnóstico da F4. Trocar no `portal.cfx.re` e atualizar
   `secrets.cfg` (`fivem restart -y`). Não há motivo para manter a key atual.
-- Backup do `txData` na rotina (F5) — hoje só o banco tem dump automático.
 - **Nunca** cole a license key no chat, em issue ou em commit — só no `secrets.cfg`.
 - **Nunca** rode o FXServer como root.
 - **Nunca** use `flush ruleset` no `nftables` deste host (apaga as tabelas do Tailscale).

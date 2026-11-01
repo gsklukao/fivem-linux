@@ -385,6 +385,8 @@ ensure qbx_vehicles
 ### 7.3 ACEs: por que essa parte existe
 
 ```cfg
+add_principal identifier.license2:<license do dono> group.admin
+add_ace group.admin admin allow
 add_ace group.admin command allow
 add_ace group.admin command.quit deny
 add_ace group.admin command.add_ace deny
@@ -413,9 +415,17 @@ Declarando o ACE no `cfg`, o `IsPrincipalAceAllowed` já responde `true`, o
 admin todos os comandos; os quatro `deny` impedem que um admin **no jogo** se dê
 permissões novas (quem edita ACE é o `cfg`, revisado e versionado).
 
-O `group.admin` neste servidor é o dono: o txAdmin gera
-`add_principal identifier.<id> group.admin` para o login Cfx.re que criou o
-painel.
+O `group.admin` neste servidor é o dono. **O `add_principal` é obrigatório no
+`cfg`**: o txAdmin v8.1.2 só escreve essa linha durante o *recipe* (instalação) —
+ele **não** cria o principal a cada boot (conferido no bundle do monitor:
+`grep -c add_principal core/index.js` → 1, dentro do `handleRecipe`). Sem a
+linha, o `group.admin` fica vazio e todo comando restrito é negado.
+
+O `admin allow` é um ACE **separado** de `command allow`: o `qbx_core` exige
+`IsPlayerAceAllowed(source, 'admin')` dentro de `IsOptin()` antes de rodar
+qualquer comando de admin (`requireOptIn = true`). Sem ele o `/optin` não faz
+nada e o `/setjob` responde *"You are not opted in for admin duty"*.
+Ver `docs/_lab/f4d-police.md` §7.
 
 ---
 

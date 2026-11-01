@@ -1,0 +1,86 @@
+--- a/server/main.lua
++++ b/server/main.lua
+@@ -7,6 +7,25 @@
+ Plates = {}
+ IsUsingXTPrison = GetResourceState('xt-prison'):find('start')
+ 
++--- Deposita o valor da multa na conta da corporacao.
++---
++--- F4d: o qbx_police assume Renewed-Banking, que NAO esta instalado neste
++--- servidor. Sem essa checagem, o Radar e o BillPlayer removiam o dinheiro
++--- do jogador e estouravam logo depois (sem estorno). Aqui o banco e
++--- opcional: se nao estiver rodando, a multa continua valendo e ninguem
++--- recebe a parte da corporacao (volta quando o banco da F4e entrar).
++---@param amount number
++---@return boolean depositado
++local function depositToPoliceAccount(amount)
++    if GetResourceState('Renewed-Banking') ~= 'started' then
++        return false
++    end
++    local ok, deposited = pcall(function()
++        return exports['Renewed-Banking']:addAccountMoney('police', amount)
++    end)
++    return ok and deposited ~= false
++end
++
+ ---@param player Player
+ ---@param minGrade? integer
+ ---@return boolean?
+@@ -171,11 +190,15 @@
+ 
+ -- Events
+ RegisterNetEvent('police:server:Radar', function(fine)
+-    local src    = source
+-    local price  = sharedConfig.radars.speedFines[fine].fine
++    local src = source
++    local radarFine = sharedConfig.radars.speedFines[fine]
++    if not radarFine then return end
++    local price  = math.floor(radarFine.fine)
+     local player = exports.qbx_core:GetPlayer(src)
+-    if not player.Functions.RemoveMoney('bank', math.floor(price), 'Radar Fine') then return end
+-    exports['Renewed-Banking']:addAccountMoney('police', price)
++    if not player or price < 1 then return end
++    if not player.Functions.RemoveMoney('bank', price, 'Radar Fine') then return end
++    -- banco da corporacao e opcional (ver depositToPoliceAccount)
++    depositToPoliceAccount(price)
+     exports.qbx_core:Notify(src, locale('info.fine_received', price), 'inform')
+ end)
+ 
+@@ -300,6 +323,7 @@
+ 
+ RegisterNetEvent('police:server:BillPlayer', function(targetSrc, price)
+     local src = source
++    if type(price) ~= 'number' or price < 1 or price > (sharedConfig.maxFine or 100000) then return end
+     if isTargetTooFar(src, targetSrc) then return end
+ 
+     local player = exports.qbx_core:GetPlayer(src)
+@@ -307,8 +331,8 @@
+     local targetPlayer = exports.qbx_core:GetPlayer(targetSrc)
+     if not targetPlayer then return end
+ 
+-    if not targetPlayer.Functions.RemoveMoney('bank', price, 'paid-bills') then return end
+-    exports['Renewed-Banking']:addAccountMoney('police', price)
++    if not targetPlayer.Functions.RemoveMoney('bank', math.floor(price), 'paid-bills') then return end
++    depositToPoliceAccount(math.floor(price))
+     exports.qbx_core:Notify(targetPlayer.PlayerData.source, locale('info.fine_received', price), 'inform')
+ end)
+ 
+@@ -637,12 +661,12 @@
+         return exports.qbx_core:Notify(src, locale('error.insufficient_funds'), 'error')
+     end
+ 
+-    local success, deposited = pcall(function()
+-        return exports['Renewed-Banking']:addAccountMoney('police', fineAmount)
+-    end)
+-    if not success or not deposited then
+-        targetPlayer.Functions.AddMoney('bank', fineAmount, 'police-fine-refund')
+-        return exports.qbx_core:Notify(src, locale('error.fine_payment_failed'), 'error')
++    -- F4d: sem Renewed-Banking a multa continua valida; so nao ha repasse
++    -- para a conta da corporacao. Nao estorna mais o jogador por causa disso
++    -- (antes o estorno desfazia a multa inteira).
++    local deposited = depositToPoliceAccount(fineAmount)
++    if not deposited and GetResourceState('Renewed-Banking') == 'started' then
++        lib.print.warn(('qbx_police: deposito da multa (%.0f) falhou para a conta "police"'):format(fineAmount))
+     end
+ 
+     exports.qbx_core:Notify(targetPlayer.PlayerData.source,

@@ -1,0 +1,14 @@
+--- a/client/heli.lua
++++ b/client/heli.lua
+@@ -276,6 +276,11 @@
+             Wait(0)
+         end
+         heliCam = false
++        -- F4f (patch local): se o helicam estava aberto e o veiculo sumiu
++        -- (guardado/apreendido/destruido), o loop sai por cima e a NUI
++        -- ficava na tela com o retangulo branco do scan. Fecha sempre.
++        SendNUIMessage({ type = 'disablescan' })
++        SendNUIMessage({ type = 'heliclose' })
+         ClearTimecycleModifier()
+         fov = (FOV_MAX + FOV_MIN) * 0.5 -- reset to starting zoom level
+         RenderScriptCams(false, false, 0, true, false) -- Return to gameplay camera

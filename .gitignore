@@ -2,6 +2,20 @@
 kb/data/
 kb/sources/
 
+# Pacotes de terceiro (binário de origem). A versão usada fica registrada em
+# /opt/fivem/packages/SHA256SUMS; o zip em si não precisa ir para o git.
+packages/*.zip
+packages/*.tar.gz
+
+# Segredos: nunca versionar (license key, senha do banco, tokens)
+secrets.cfg
+.env
+.env.*
+
+# Backups locais (banco, txData)
+backups/
+*.dump
+
 # Backups que carregam credencial/hash (txData/admins.json)
 backups/*.tar.gz
 backups/*.tgz

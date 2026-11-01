@@ -1,0 +1,34 @@
+--- a/server/commands.lua
++++ b/server/commands.lua
+@@ -55,6 +55,15 @@
+     end
+     licenseTable[args.license] = true
+     searchedPlayer.Functions.SetMetaData('licences', licenseTable)
++
++    -- F4d: 'driver' tem duas representacoes (licences.driver e metadata.cnh).
++    -- A policia concede a permissao; cria a CNH para as duas ficarem juntas.
++    if args.license == 'driver' then
++        pcall(function()
++            exports.srv1_documentos:EnsureCNH(searchedPlayer.PlayerData.source)
++        end)
++    end
++
+     exports.qbx_core:Notify(searchedPlayer.PlayerData.source, locale('success.granted_license'), 'success')
+     exports.qbx_core:Notify(source, locale('success.grant_license'), 'success')
+ end)
+@@ -89,6 +98,15 @@
+     end
+     licenseTable[args.license] = false
+     searchedPlayer.Functions.SetMetaData('licences', licenseTable)
++
++    -- F4d: revogar 'driver' precisa marcar a CNH como suspensa tambem,
++    -- senao o jogador continua com o documento valido na mao.
++    if args.license == 'driver' then
++        pcall(function()
++            exports.srv1_documentos:RevokeCNH(searchedPlayer.PlayerData.source, 'revogada pela policia')
++        end)
++    end
++
+     exports.qbx_core:Notify(searchedPlayer.PlayerData.source, locale('error.revoked_license'), 'error')
+     exports.qbx_core:Notify(source, locale('success.revoke_license'), 'success')
+ end)

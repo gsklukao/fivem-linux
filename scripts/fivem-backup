@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# =============================================================================
+# fivem-backup — snapshot do txData (painel, admins, bans) + dump do banco
+#
+# O txData guarda admins.json (hash de senha) e a configuracao do txAdmin; o
+# banco guarda personagens, veiculos e dinheiro. Nenhum dos dois tinha backup
+# automatico: um `fivem edit` errado ou um DROP acidental custava tudo.
+#
+# Roda como root (le /opt/fivem e o banco local). Instalado por timer systemd:
+#   fivem-backup.timer -> fivem-backup.service (diario)
+#
+# Retencao: 7 diarios + 4 semanais. Tudo em /opt/fivem/backups (fora do git).
+# =============================================================================
+set -euo pipefail
+
+DEST=/opt/fivem/backups
+STAMP=$(date +%Y%m%d-%H%M%S)
+DATA=/opt/fivem/server-data
+KEEP_DAILY=7
+KEEP_WEEKLY=4
+
+log() { printf '[fivem-backup] %s\n' "$*"; }
+
+mkdir -p "$DEST/txdata" "$DEST/db"
+umask 077
+
+# --- txData -----------------------------------------------------------------
+# tar sem o diretorio de cache/logs do painel: so o que nao se reconstroi.
+if [ -d "$DATA/txData" ]; then
+    tar czf "$DEST/txdata/txdata-$STAMP.tar.gz" \
+        -C "$DATA" \
+        --exclude='txData/*/logs' \
+        --exclude='txData/*/cache' \
+        txData
+    chmod 600 "$DEST/txdata/txdata-$STAMP.tar.gz"
+    log "txData: $DEST/txdata/txdata-$STAMP.tar.gz"
+else
+    log "AVISO: $DATA/txData nao existe, pulando"
+fi
+
+# --- banco ------------------------------------------------------------------
+if command -v mariadb-dump >/dev/null 2>&1; then
+    mariadb-dump --single-transaction --quick --routines qbox \
+        | gzip > "$DEST/db/qbox-$STAMP.sql.gz"
+    chmod 600 "$DEST/db/qbox-$STAMP.sql.gz"
+    log "banco: $DEST/db/qbox-$STAMP.sql.gz"
+else
+    log "AVISO: mariadb-dump nao encontrado, pulando banco"
+fi
+
+# --- retencao ---------------------------------------------------------------
+# Diarios: mantem os N mais novos de cada pasta.
+for dir in "$DEST/txdata" "$DEST/db"; do
+    mapfile -t antigos < <(find "$dir" -maxdepth 1 -type f \( -name '*.tar.gz' -o -name '*.sql.gz' \) -printf '%T@ %p\n' \
+        | sort -rn | tail -n +$((KEEP_DAILY + 1)) | cut -d' ' -f2-)
+    if [ "${#antigos[@]}" -gt 0 ]; then
+        rm -f -- "${antigos[@]}"
+        log "retencao: ${#antigos[@]} arquivo(s) antigo(s) removido(s) de $dir"
+    fi
+done
+
+# Semanais (domingo): copia o snapshot do dia para weekly/ e mantem 4 pares.
+if [ "$(date +%u)" -eq 7 ]; then
+    mkdir -p "$DEST/weekly"
+    if [ -f "$DEST/txdata/txdata-$STAMP.tar.gz" ]; then cp -p "$DEST/txdata/txdata-$STAMP.tar.gz" "$DEST/weekly/"; fi
+    if [ -f "$DEST/db/qbox-$STAMP.sql.gz" ]; then cp -p "$DEST/db/qbox-$STAMP.sql.gz" "$DEST/weekly/"; fi
+    mapfile -t velhos < <(find "$DEST/weekly" -maxdepth 1 -type f -printf '%T@ %p\n' \
+        | sort -rn | tail -n +$((KEEP_WEEKLY * 2 + 1)) | cut -d' ' -f2-)
+    if [ "${#velhos[@]}" -gt 0 ]; then
+        rm -f -- "${velhos[@]}"
+        log "retencao: ${#velhos[@]} semanal(is) removido(s)"
+    fi
+fi
+
+log "ok"

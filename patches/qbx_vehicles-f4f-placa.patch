@@ -1,0 +1,24 @@
+diff -ruN '--exclude=.git' a/server/main.lua b/server/main.lua
+--- a/server/main.lua	2024-12-19 15:37:27.000000000 -0300
++++ b/server/main.lua	2026-11-01 00:11:25.285209298 -0300
+@@ -14,6 +14,11 @@
+ 
+ local triggerEventHooks = require '@qbx_core.modules.hooks'
+ 
++-- F4f: padrao de placa do servidor. O upstream gera 8 caracteres aleatorios;
++-- aqui a convar `sv_platePattern` permite um padrao proprio (ex.: GSLAAAA =
++-- "GSL" + 4 letras). Sem a convar, o comportamento continua o do upstream.
++local platePattern = GetConvar('sv_platePattern', '........')
++
+ ---Returns true if the given plate exists
+ ---@param plate string
+ ---@return boolean
+@@ -138,7 +143,7 @@
+     local props = request.props or {}
+     if not props.plate then
+         repeat
+-            props.plate = qbx.generateRandomPlate()
++            props.plate = qbx.generateRandomPlate(platePattern)
+         until doesEntityPlateExist(props.plate) == false
+     end
+     props.engineHealth = props.engineHealth or 1000

@@ -1,0 +1,54 @@
+--- a/data/items.lua
++++ b/data/items.lua
+@@ -222,4 +222,51 @@
+ 		label = 'Scrap Metal',
+ 		weight = 80,
+ 	},
++
++	-- ============================================================
++	-- servidor-de-teste (F4c): documentos usados pelo qbx_idcard / qbx_cityhall.
++	-- Bloco local: reaplicar depois de atualizar o ox_inventory.
++	-- `close = true` fecha o inventario ao usar (a UI do documento abre
++	-- em seguida). O metadata (nome, nascimento, foto) e criado no
++	-- servidor pelo qbx_idcard, nunca pelo cliente.
++	-- ============================================================
++	['id_card'] = {
++		label = 'Carteira de Identidade',
++		weight = 10,
++		stack = false,
++		close = true,
++		description = 'Documento de identidade com foto.',
++	},
++
++	['passport'] = {
++		label = 'Passaporte',
++		weight = 10,
++		stack = false,
++		close = true,
++		description = 'Passaporte com o ID do jogo (CID).',
++	},
++
++	['driver_license'] = {
++		label = 'Carteira Nacional de Habilitacao',
++		weight = 10,
++		stack = false,
++		close = true,
++		description = 'Permissao para dirigir veiculos.',
++	},
++
++	['weaponlicense'] = {
++		label = 'Porte de Arma',
++		weight = 10,
++		stack = false,
++		close = true,
++		description = 'Autorizacao de porte de arma.',
++	},
++
++	['lawyerpass'] = {
++		label = 'Carteira da OAB',
++		weight = 10,
++		stack = false,
++		close = true,
++		description = 'Credencial de advogado.',
++	},
+ }

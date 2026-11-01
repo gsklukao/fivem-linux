@@ -1,0 +1,106 @@
+--- a/locales/pt-br.json
++++ b/locales/pt-br.json
+@@ -27,7 +27,12 @@
+         "have_evidence_bag": "Você deve ter uma bolsa de evidências vazia com você",
+         "no_driver_license": "Nenhuma licença de motorista",
+         "not_cuffed_dead": "O civil não está algemado ou morto",
+-        "no_rob": "Esta pessoa não está algemada, morta ou com as mãos para cima"
++        "no_rob": "Esta pessoa não está algemada, morta ou com as mãos para cima",
++        "target_too_far": "O alvo esta longe demais",
++        "player_not_found": "Jogador nao encontrado",
++        "insufficient_funds": "O jogador nao tem dinheiro suficiente no banco",
++        "invalid_fine": "Multa invalida",
++        "fine_payment_failed": "Falha ao processar o pagamento da multa"
+     },
+     "success": {
+         "uncuffed": "Você foi desvinculado das algemas",
+@@ -44,7 +49,9 @@
+         "vehicle_flagged": "Veículo %s foi sinalizado por %s",
+         "impound_vehicle_removed": "Veículo retirado do depósito!",
+         "impounded": "Veículo apreendido",
+-        "escapedcuff": "Você escapuliu das algemas!"
++        "escapedcuff": "Você escapuliu das algemas!",
++        "fine_issued": "Voce recebeu uma multa de $%d por: %s, do oficial %s (%s)",
++        "fine_sent": "Voce multou %s em $%d"
+     },
+     "info": {
+         "mr": "Sr.",
+@@ -120,7 +127,14 @@
+         "officer_down": "Oficial %s | %s Abaixo",
+         "plate_triggered": "Um veículo com a placa %s foi sinalizado em %s pelo radar #%s",
+         "plate_triggered_blip": "Veículo sinalizado pelo radar #%s",
+-        "camera_id":  " - ID da Câmera: "
++        "camera_id": " - ID da Câmera: ",
++        "fine_title": "Aplicar Multa",
++        "law_violated": "Lei violada",
++        "law_placeholder": "Ex.: Direcao perigosa",
++        "fine_amount": "Valor da multa",
++        "officer_notes": "Observacoes do oficial",
++        "notes_placeholder": "Detalhes do ocorrido (opcional)",
++        "select_citizen": "Selecione o cidadao"
+     },
+     "evidence": {
+         "red_hands": "Mãos Vermelhas",
+@@ -163,6 +177,61 @@
+         "empty": "Vazio",
+         "analyze": "Analisar",
+         "analyze_blood": "Analisar Sangue",
+-        "item": "Item"
++        "item": "Item",
++        "pol_armory": "Arsenal Policial"
++    },
++    "email": {
++        "sender": "Central de Cobranca Judicial",
++        "subject": "Cobranca de divida",
++        "message": "Prezado(a) %s. %s, <br /><br />A Central de Cobranca Judicial (CCJ) cobrou as multas que voce recebeu da policia.<br />Foram retirados <strong>$%s</strong> da sua conta.<br /><br />Atenciosamente,<br />Sr. I.K. Graai"
++    },
++    "commands": {
++        "place_spike": "Colocar Tira de Espinhos (Somente Policia)",
++        "license_grant": "Conceder uma licenca a alguem",
++        "license_revoke": "Revogar uma licenca de alguem",
++        "place_object": "Colocar/Remover um Objeto (Somente Policia)",
++        "cuff_player": "Algemar Jogador (Somente Policia)",
++        "escort": "Escoltar Jogador",
++        "callsign": "Definir seu Indicativo",
++        "clear_casign": "Limpar Area de Cartuchos (Somente Policia)",
++        "jail_player": "Prender Jogador (Somente Policia)",
++        "deploy_spikes": "Colocar Tira de Espinhos (Somente Policia)",
++        "clear_casings": "Limpar Cartuchos (Somente Policia)",
++        "clear_blood": "Limpar Sangue (Somente Policia)",
++        "takedown": "Derrubar Jogador (Somente Policia)",
++        "impound": "Apreender Veiculo (Somente Policia)",
++        "cuff": "Algemar Jogador (Somente Policia)",
++        "unbill": "Cancelar Cobranca",
++        "grant_license": "Conceder Licenca",
++        "revoke_license": "Revogar Licenca",
++        "unjail_player": "Soltar Jogador (Somente Policia)",
++        "clearblood": "Limpar Sangue (Somente Policia)",
++        "seizecash": "Apreender Dinheiro (Somente Policia)",
++        "softcuff": "Algemar Sem Animacao (Somente Policia)",
++        "camera": "Camera de Seguranca",
++        "flagplate": "Marcar Placa",
++        "unflagplate": "Desmarcar Placa",
++        "plateinfo": "Consultar Placa",
++        "depot": "Apreender Veiculo (Somente Policia)",
++        "paytow": "Pagar Guincho",
++        "paylawyer": "Pagar Advogado",
++        "anklet": "Colocar Tornozeleira (Somente Policia)",
++        "ankletlocation": "Localizar Tornozeleira",
++        "removeanklet": "Remover Tornozeleira (Somente Policia)",
++        "drivinglicense": "Consultar CNH",
++        "takedna": "Coletar DNA",
++        "police_report": "Enviar Relatorio Policial",
++        "message_sent": "Mensagem enviada",
++        "civilian_call": "Chamado de Civil",
++        "emergency_call": "Chamado de Emergencia",
++        "fine": "Aplicar Multa"
++    },
++    "progressbar": {
++        "blood_clear": "Limpando sangue...",
++        "bullet_casing": "Removendo cartuchos..",
++        "robbing": "Roubando pessoa...",
++        "place_object": "Colocando objeto..",
++        "remove_object": "Removendo objeto..",
++        "impound": "Apreendendo veiculo.."
+     }
+ }

@@ -1,0 +1,43 @@
+--- a/locales/pt-br.json
++++ b/locales/pt-br.json
+@@ -20,14 +20,18 @@
+         "connecting_error": "Ocorreu um erro ao conectar-se ao servidor. (Verifique o console do seu servidor)",
+         "no_match_character_registration": "Somente letras são permitidas, espaços extras no final não são permitidos e as palavras devem começar com letra maiúscula nos campos de entrada. No entanto, você pode adicionar palavras com espaços entre elas.",
+         "already_in_queue": "Você já está na fila.",
+-        "no_subqueue": "Você não foi colocado em nenhuma subfila."
++        "no_subqueue": "Você não foi colocado em nenhuma subfila.",
++        "location_not_exist": "O local não existe",
++        "character_delete_failed": "Falha ao deletar o personagem. Tente novamente.",
++        "not_optin": "Você não está de plantão como admin. (/optin para alternar)"
+     },
+     "success": {
+         "server_opened": "O servidor foi aberto",
+         "server_closed": "O servidor foi fechado",
+         "teleported_waypoint": "Teleportado para o ponto de referência.",
+         "character_deleted": "Personagem deletado!",
+-        "character_deleted_citizenid": "Você deletou com sucesso o personagem com ID do Cidadão %s."
++        "character_deleted_citizenid": "Você deletou com sucesso o personagem com ID do Cidadão %s.",
++        "optin_set": "Plantão de admin alterado: %s (in = em serviço, out = fora de serviço)."
+     },
+     "info": {
+         "received_paycheck": "Você recebeu seu salário de %s€",
+@@ -60,7 +64,9 @@
+         "birth_date": "Data de Nascimento",
+         "select_gender": "Selecione seu sexo...",
+         "confirm_delete": "Tem certeza de que deseja excluir este personagem?",
+-        "in_queue": "🐌 Você está %s/%s na fila. (%s) %s"
++        "in_queue": "🐌 Você está %s/%s na fila. (%s) %s",
++        "fetching_user": "Buscando usuário...",
++        "creating_user": "Criando usuário..."
+     },
+     "command": {
+         "tp": {
+@@ -169,6 +175,7 @@
+             "params": {
+                 "message": { "name": "message", "help": "Mensagem para enviar" }
+             }
+-        }
++        },
++        "optin": { "help": "Alternar o plantão de admin (somente admin)" }
+     }
+ }
