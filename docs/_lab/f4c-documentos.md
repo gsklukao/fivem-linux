@@ -2,7 +2,7 @@
 
 **Status:** ✅ **aceita no teste do jogador em 01/11/2026**.
 Na época do registro original: boot limpo e selftest **26/26** (31/10/2026 20:09).
-Hoje o selftest é **47/47** (as fases seguintes somaram checks).
+Hoje o selftest é **50/50** (as fases seguintes somaram checks).
 
 ## 1. O que a fase entrega
 

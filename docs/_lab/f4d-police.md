@@ -11,7 +11,7 @@
 |---|---|---|
 | `qbx_police` instalado em `[qbox]/qbx_police` | ✅ | Subiu limpo no boot (19 resources) |
 | Adicionado ao `server.cfg` + `templates/server.cfg` | ✅ | Após `qbx_idcard` |
-| `srv1_selftest` | ✅ 47/47 | 33 eram desta fase; +14 das fases seguintes (garagem, documentos, ACE) |
+| `srv1_selftest` | ✅ 50/50 | 33 eram desta fase; +17 das fases seguintes (garagem, documentos, CNH, ACE) |
 | Integração com `qbx_idcard` (pedido de documentos) | ✅ | Feito em F4c.1 |
 | **Setjob / permissões de admin** | ✅ | Corrigido em 31/10 (§7) — `add_principal` + `add_ace group.admin admin allow` |
 | Mensagens de admin em pt-BR | ✅ | Patch `qbx_core-f4d-locale.patch` (7 chaves faltando) |
@@ -136,7 +136,7 @@ jogador: `IsOptin(0)` é `false` (por isso o "not opted in" no console) e o
 `patches/qbx_core-f4d-locale.patch` (reaplicar depois de atualizar o
 `qbx_core`).
 
-**Prevenção.** `srv1_selftest` ganhou 3 checks (hoje 47/47) que falham o gate
+**Prevenção.** `srv1_selftest` ganhou 3 checks (hoje 50/50) que falham o gate
 se o ACE `command`, o ACE `admin` ou o principal do dono desaparecerem:
 
 ```text

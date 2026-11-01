@@ -131,7 +131,7 @@ patch -p1 < $HOME/FIVEM/patches/ox_inventory-f4g-shops.patch
 
 ## 8. Limitacoes / TODO
 
-- **Nao ha teste automatico do visual** (so o selftest de recurso: 47/47).
+- **Nao ha teste automatico do visual** (so o selftest de recurso: 50/50).
 - O cone aparece **atraves de parede** se o ponto estiver a menos de 40 m e o
   jogador do outro lado da parede. Nao ha raycast por ponto (custo/beneficio).
 - O `/ilegal` e por sessao: caiu/reconectou, precisa digitar de novo.

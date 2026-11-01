@@ -16,7 +16,7 @@ Todo avanço segue: **implementar → boot limpo → teste automático → teste
 |---|---|---|---|
 | 1 | Implementar | Agente | Recurso com SHA-256, `ensure` correto, migração, patch documentado |
 | 2 | Boot limpo | Agente | `fivem restart -y` sem `SCRIPT ERROR`/`Access denied` crítico |
-| 3 | Teste automático | Agente | `./scripts/fase-check.sh <fase>` → `srv1_selftest` 47/47, banco OK |
+| 3 | Teste automático | Agente | `./scripts/fase-check.sh <fase>` → `srv1_selftest` 50/50, banco OK |
 | 4 | Teste do jogador | Jogador | Checklist da fase no jogo |
 | 5 | OK + commit | Jogador + Agente | `git commit -m "feat(f4x): ... aceito no teste"` e só então próxima fase |
 
