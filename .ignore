@@ -1,0 +1,14 @@
+# Contexto que nunca importa (agente/ripgrep respeitam este arquivo)
+node_modules/
+kb/data/
+kb/sources/
+packages/
+backups/
+**/web/build/
+**/web/dist/
+**/[cache]/
+**/stream/
+**/locales/
+**/*.dump
+**/*.sql.gz
+docs/_lab/*.txt

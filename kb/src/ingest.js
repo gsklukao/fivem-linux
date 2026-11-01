@@ -246,17 +246,30 @@ export async function ingestNatives(db, { scope = 'fivem', force = false } = {})
   db.exec('BEGIN');
   try {
     for (const [ns, natives] of Object.entries(json)) {
-      for (const [name, info] of Object.entries(natives)) {
+      for (const [hashKey, info] of Object.entries(natives)) {
+        // O JSON é chaveado por hash; o nome legível está em info.name.
+        // A `source` continua no hash (chave estável) — o título é o nome,
+        // senão "GetEntityCoords" não encontra nada.
+        const name = info.name || hashKey;
         const params = (info.params || [])
-          .map((p) => `${p.type ?? 'any'} ${p.name ?? ''}`.trim())
+          .map((p) => {
+            const t = p.type ?? 'any';
+            const n = p.name ?? '';
+            return `${t} ${n}`.trim();
+          })
           .join(', ');
-        const ret = info.return_type || 'void';
+        const ret = info.results || info.return_type || 'void';
         const desc = info.description || '';
+        const paramDocs = (info.params || [])
+          .filter((p) => p.description)
+          .map((p) => `- ${p.name}: ${p.description}`)
+          .join('\n');
         const content = [
           `Native: ${ns}:${name}`,
           `Assinatura: ${ret} ${name}(${params})`,
           info.hash ? `Hash: ${info.hash}` : null,
           desc ? `\n${desc}` : null,
+          paramDocs ? `\nParâmetros:\n${paramDocs}` : null,
         ]
           .filter(Boolean)
           .join('\n');
@@ -264,13 +277,13 @@ export async function ingestNatives(db, { scope = 'fivem', force = false } = {})
 
         const r = upsertDoc(db, {
           scope,
-          source: `native:${ns}:${name}`,
+          source: `native:${ns}:${hashKey}`,
           kind: 'native',
-          title: `${ns}:${name}`,
+          title: `${name} (${ns})`,
           content,
           valid_from: null,
           published_at: null,
-          meta: { namespace: ns, hash: info.hash ?? null, snapshot },
+          meta: { namespace: ns, name, hash: info.hash ?? hashKey, snapshot },
         });
         counters[r.status] = (counters[r.status] || 0) + 1;
         total++;

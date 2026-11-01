@@ -63,6 +63,18 @@ CREATE TABLE IF NOT EXISTS ingests (
   key TEXT PRIMARY KEY,
   ts  TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS query_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts         TEXT NOT NULL,
+  tool       TEXT NOT NULL,
+  scope      TEXT NOT NULL,
+  query      TEXT NOT NULL,
+  mode       TEXT,
+  results    INTEGER NOT NULL DEFAULT 0,
+  chars      INTEGER NOT NULL DEFAULT 0,
+  full_chars INTEGER NOT NULL DEFAULT 0,
+  ms         INTEGER
+);
 `);
 }
 
@@ -135,6 +147,63 @@ export function ingestAge(db, key) {
   return row ? row.ts : null;
 }
 
+// Telemetria de consumo: quanto a resposta custou e quanto custaria "cheia".
+// Best-effort: se a base estiver em leitura ou travada, a busca não falha.
+export function logQuery(entry) {
+  if (process.env.KB_LOG === '0') return;
+  try {
+    const db = openDb();
+    try {
+      db.prepare(
+        `INSERT INTO query_log (ts, tool, scope, query, mode, results, chars, full_chars, ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        new Date().toISOString(),
+        String(entry.tool || 'search'),
+        String(entry.scope || 'fivem'),
+        String(entry.query || '').slice(0, 500),
+        entry.mode || null,
+        Number(entry.results || 0),
+        Number(entry.chars || 0),
+        Number(entry.fullChars || 0),
+        entry.ms == null ? null : Number(entry.ms),
+      );
+    } finally {
+      db.close();
+    }
+  } catch {
+    /* telemetria nunca quebra busca */
+  }
+}
+
+export function queryStats(db, { days = 7 } = {}) {
+  try {
+    const row = db
+      .prepare(
+        `SELECT COUNT(*) AS calls,
+                COALESCE(SUM(chars), 0) AS chars,
+                COALESCE(SUM(full_chars), 0) AS full_chars,
+                COALESCE(AVG(ms), 0) AS avg_ms
+           FROM query_log
+          WHERE ts >= datetime('now', ?)`,
+      )
+      .get(`-${Number(days)} days`);
+    const calls = Number(row.calls || 0);
+    const chars = Number(row.chars || 0);
+    const fullChars = Number(row.full_chars || 0);
+    return {
+      days,
+      calls,
+      chars,
+      fullChars,
+      savedPct: fullChars > 0 ? Number((100 * (1 - chars / fullChars)).toFixed(1)) : 0,
+      avgMs: Math.round(Number(row.avg_ms || 0)),
+    };
+  } catch {
+    return null; // base antiga, sem query_log
+  }
+}
+
 export function status(db) {
   const q = (sql, ...args) => db.prepare(sql).get(...args);
   const total = q('SELECT COUNT(*) AS c FROM docs').c;
@@ -154,6 +223,7 @@ export function status(db) {
     byKind: byKind.map((r) => ({ kind: r.kind, count: Number(r.c) })),
     versions: versions.map((r) => ({ version: r.version, count: Number(r.c) })),
     sizeMB: fs.existsSync(DB_PATH) ? Number((fs.statSync(DB_PATH).size / 1048576).toFixed(2)) : 0,
+    queryStats: queryStats(db),
   };
 }
 
