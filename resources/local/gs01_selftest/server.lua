@@ -94,13 +94,38 @@ add('recurso qbx_prison', function() return started('qbx_prison') end)
 add('recurso ox_doorlock', function() return started('ox_doorlock') end)
 add('recurso qbx_spawn', function() return started('qbx_spawn') end)
 add('recurso qbx_properties', function() return started('qbx_properties') end)
-add('recurso qbx_hud', function() return started('qbx_hud') end)
+add('recurso srv1_hud', function() return started('srv1_hud') end)
 add('recurso qbx_radialmenu', function() return started('qbx_radialmenu') end)
 add('recurso qbx_medical', function() return started('qbx_medical') end)
 add('recurso screenshot-basic', function() return started('screenshot-basic') end)
 add('recurso pma-voice', function() return started('pma-voice') end)
 add('recurso npwd', function() return started('npwd') end)
+add('recurso mri_Qadmin', function() return started('mri_Qadmin') end)
+add('recurso qbx_ambulancejob', function() return started('qbx_ambulancejob') end)
+add('recurso srv1_hospital_ipl (interior do Pillbox)', function() return started('srv1_hospital_ipl') end)
+add('ox_inventory: itens medicos (firstaid/ifaks/painkillers)', function()
+    local ok, items = pcall(function() return exports.ox_inventory:Items() end)
+    if not ok or type(items) ~= 'table' then return false, 'export Items falhou' end
+    local missing = {}
+    for _, name in ipairs({ 'bandage', 'firstaid', 'ifaks', 'painkillers' }) do
+        if not items[name] then missing[#missing + 1] = name end
+    end
+    if #missing == 0 then return true end
+    return false, ('faltam: %s'):format(table.concat(missing, ', '))
+end)
+add('banco: tabela mri_qadmin_groups', function() return tableExists('mri_qadmin_groups') end)
+add('mri_Qadmin: export HasPerms registrado', function()
+    -- perms = nil retorna false sem tocar em jogador: so prova que o export existe
+    local ok, ret = pcall(function() return exports.mri_Qadmin:HasPerms(-1, nil) end)
+    if not ok then print(('[SELFTEST] HasPerms: %s'):format(tostring(ret))) end
+    return ok and ret == false
+end)
 add('banco: tabela npwd_messages', function() return tableExists('npwd_messages') end)
+add('banco: tabela srv1_ig_posts (instagram)', function() return tableExists('srv1_ig_posts') end)
+add('banco: tabela srv1_ig_likes (instagram)', function() return tableExists('srv1_ig_likes') end)
+add('banco: tabela srv1_ig_comments (instagram)', function() return tableExists('srv1_ig_comments') end)
+add('banco: tabela srv1_wa_chats (whatsapp)', function() return tableExists('srv1_wa_chats') end)
+add('banco: tabela srv1_wa_messages (whatsapp)', function() return tableExists('srv1_wa_messages') end)
 add('banco: players.phone_number (npwd)', function()
     local ok, count = pcall(function()
         return MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.columns

@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'srv1_selftest'
 description 'Checagem de saude do servidor a cada boot (gate das fases)'
-version '1.0.3'
+version '1.0.5'
 author 'servidor-de-teste'
 
 server_scripts {

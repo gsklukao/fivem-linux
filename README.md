@@ -4,7 +4,7 @@
 
 Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
 
-> **Status:** **F4 inteira concluída em bancada (01/11/2026) — F0…F2b, F4, F4b…F4j; só falta o teste do jogador nas fases marcadas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0**, **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`/`qbx_prison`/`ox_doorlock`** (polícia/cadeia), **`Renewed-Banking`** (banco), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos), **`qbx_spawn`/`qbx_properties`** (spawn/casas), **`qbx_hud`/`qbx_radialmenu`** (HUD/radial), **`qbx_medical`** (saúde/morte), **`npwd`/`screenshot-basic`/`pma-voice`** (celular/voz). **35 resources**, boot limpo, selftest **68/68**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
+> **Status:** **F4 inteira concluída em bancada (07/11/2026) — F0…F2b, F4, F4b…F4m; só falta o teste do jogador nas fases marcadas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0**, **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`/`qbx_prison`/`ox_doorlock`** (polícia/cadeia), **`Renewed-Banking`** (banco), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos), **`qbx_spawn`/`qbx_properties`** (spawn/casas), **`srv1_hud`/`qbx_radialmenu`** (HUD/radial), **`qbx_medical`/`qbx_ambulancejob`** (saúde/morte/respawn + interior do Pillbox), **`mri_Qadmin`** (painel admin), **`npwd`/`screenshot-basic`/`pma-voice`** (celular/voz), **`srv1_drops`** (bolsa de drop como prop + alvo **E**). Interações só até **3 m** (`ox_target:maxDistance`). **41 resources**, boot limpo, selftest **74/74**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
 >
 > **Host de referência:** máquina de teste — Ubuntu LTS, 4 vCPU, RAM suficiente, disco suficiente.
 >
@@ -80,9 +80,18 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F4e | banco/ATM (`Renewed-Banking`) | **concluída** (tabelas + conta `police` p/ repasse de multa) |
 | F4f | `qbx_garages` 1.1.4 + `qbx_vehicleshop` + `qbx_vehiclekeys` (garagem, loja, chave, placa) | **garagem, loja e chaves instaladas** (falta teste do jogador e CRLV) |
 | F4g | `qbx_properties` + `qbx_spawn` (casas e seletor de spawn) | **concluída em bancada** (falta testar comprar/entrar/decorar casa) |
-| F4h | `qbx_hud` + `qbx_radialmenu` | **concluída em bancada** (falta teste visual no jogo) |
+| F4h | `srv1_hud` + `qbx_radialmenu` | **concluída em bancada** (falta teste visual no jogo) |
 | F4i | `qbx_medical` (saúde/morte/laststand) | **concluída em bancada** (falta testar morte/última chance) |
 | F4j | `npwd` 3.16.0 + `screenshot-basic` + `pma-voice` (celular/voz) | **concluída em bancada** (ponte QBX e schema ok; foto/voz precisam de token externo) |
+| F4j2 | Correção do upload de foto (`screenshot-basic` vazio travava a câmera 15 s) + dono dos diretórios | **aplicada** (patch `f4j2`, selftest ok) |
+| F4j3 | Celular enxuto: **Browser removido**, **Instagram local** (`srv1_instagram`), ícones de marca e escala 70% | **concluída em bancada** (patches `f4j1`/`f4j3`; falta testar em jogo) |
+| F4j4 | **WhatsApp local** (`srv1_whatsapp`): conversas, texto/foto, leitura e **chamada de voz** pelo `pma-voice` | **concluída em bancada** (patch `f4j4`, selftest 79/79; falta teste com 2 personagens) |
+| F4k | Alcance único de **3 m** para toda interação (`ox_target`, convar `ox_target:maxDistance`) | **aplicado** (patch `f4k`, restart ok — falta teste visual do jogador) |
+| F4l | Painel de admin `mri_Qadmin` 1.42.1 (jogadores, veículos, itens, grupos/ACE, logs) | **instalado em bancada** (tabelas criadas; falta abrir `/adm` no jogo) |
+| F4m | `qbx_ambulancejob` 1.0.0 + interior do Pillbox (`srv1_hospital_ipl`) + `/god` no painel | **instalado em bancada** (revive/respawn e `/god`; falta testar morte → desmaiado → respawn) |
+| F4n | Morte em dois estágios: parada de **360 s** (desistir com E), revive de médico **ferido**, transição "IML transportando" e respawn no **cemitério** com os itens numa **bolsa** (5 min) | **aplicado** (patches `f4n`; falta teste em jogo) |
+| F4o | Tela de morte NUI (`srv1_deathscreen`): trava controles, telefone, voz e interação; **E** = desistir (parada) / adiantar o IML | **aplicado** (patch `f4o`; falta teste em jogo) |
+| F4p | HUD compacto no canto inferior direito (ponteiro + cinto), dinheiro nativo oculto, tela de morte em tela cheia com ECG e animação do IML (`srv1_seatbelt`) | **no ar** (restart 07/11/2026, selftest 74/74; falta teste visual do jogador) |
 | F5 | Hardening, backup, monitoramento, auditoria | pendente |
 | F6 | Documentação e publicação | pendente |
 | A1 | RAG local (`fivemkb`) + Ollama (`localai`) para desenvolvimento | **concluído** (corpus fase 1) |
@@ -104,8 +113,10 @@ compatibilidade — **não** são lacuna. `hardcap` é parado de propósito pelo
 `patches/qbx_prison-f4d.patch` e itens `electronickit`/`gatecrack` em
 `patches/ox_inventory-f4d-prison-itens.patch`.
 
-`qbx_spawn`, `qbx_properties`, `qbx_hud` e `qbx_radialmenu` saíram em 01/11
-(F4g/F4h). Aviso: o **release `v0.1.0` do `qbx_radialmenu` não funciona** com
+`qbx_spawn`, `qbx_properties` e `qbx_radialmenu` saíram em 01/11
+(F4g/F4h). O `qbx_hud` foi **substituído pelo `srv1_hud` em 07/11** (HUD
+própria, sem CDN; o `qbx_hud` fica na pasta, desativado). Aviso: o **release
+`v0.1.0` do `qbx_radialmenu` não funciona** com
 o `qbx_core` 1.24.1 (`@qbx_core/modules/utils.lua:10: nil` — o manifest antigo
 carrega `shared/locale.lua` e o módulo deprecado exige `modules/lib.lua`).
 Instalado o `main` (pós-refactor para `ox_lib` locale).
@@ -113,6 +124,14 @@ Instalado o `main` (pós-refactor para `ox_lib` locale).
 `qbx_medical` e `npwd` saíram em 01/11 (F4i/F4j). O `npwd` trouxe junto
 `screenshot-basic` 1.0.1 e `pma-voice` 7.0.1 — sem eles o fxmanifest do celular
 não deixa o resource iniciar.
+
+Em 07/11 (F4j2–F4j4) o celular passou a ser **do servidor**: o app **Browser**
+saiu (abria qualquer site), entraram o **Instagram** (`srv1_instagram`) e o
+**WhatsApp** (`srv1_whatsapp`, com chamada de voz pelo canal do `pma-voice`).
+As duas telas vivem dentro do `npwd` e conversam com resources server-only; a
+única saída de rede é o upload de foto no Fivemanage (`SCREENSHOT_BASIC_TOKEN`
+em `secrets.cfg`). Ver `docs/_lab/f4j3-auditoria-celular.md` e
+`docs/_lab/f4j4-whatsapp.md`.
 
 ## Baseline em números (F0)
 
@@ -299,8 +318,9 @@ O script é **somente leitura**: não instala, não altera firewall e não abre 
   `police` (repasse de multa). Falta abrir caixa/ATM em jogo.
 - **F4g**: `qbx_spawn` + `qbx_properties` instalados, tabelas criadas; falta
   o teste do jogador (spawn, comprar casa, baú).
-- **F4h**: `qbx_hud` + `qbx_radialmenu` (main — o release v0.1.0 não roda no
-  core 1.24.1); falta olhar a HUD e o radial (tecla `Z`) em jogo.
+- **F4h**: `srv1_hud` (substituiu o `qbx_hud`) + `qbx_radialmenu` (main — o
+  release v0.1.0 não roda no core 1.24.1); falta olhar a HUD e o radial
+  (tecla `Z`) em jogo.
 - **F4f**: garagem, loja e chaves testadas em bancada; falta o teste do
   jogador do ciclo comprar → retirar → guardar.
 - **F4i**: `qbx_medical` no ar (sem SQL nem item). Falta testar dano,
@@ -308,6 +328,15 @@ O script é **somente leitura**: não instala, não altera firewall e não abre 
 - **F4j**: `npwd` 3.16.0 + `screenshot-basic` + `pma-voice` no ar, ponte QBX
   inicializada e schema `npwd_*` importado. Falta abrir o celular (`F1`) em
   jogo e decidir se entra token de upload (câmera/mensagem de voz).
+- **F4m**: `qbx_ambulancejob` + `srv1_hospital_ipl` (interior do Pillbox) no ar;
+  revive do painel passou a usar `exports.qbx_medical:Revive` e existe `/god`.
+  Falta o teste em jogo: desmaiado + revive (mantém inventário) → morto +
+  respawn em cama (perde inventário). Ver `docs/_lab/f4m-ambulancejob.md`.
+- **F4n**: morte em dois estágios — parada de 360 s (desistir segurando E),
+  revive de médico levanta **ferido** e o respawn final é no **cemitério**
+  (`-1722, -228, 55`), com a transição "IML transportando" e os itens numa
+  **bolsa no chão** que some em 5 min; check-in do hospital cura 100%.
+  Falta o teste em jogo. Ver `docs/_lab/f4n-morte-cemiterio.md`.
 - Rotacionar a license key do portal Cfx.re: ela apareceu em uma saída de
   terminal durante o diagnóstico da F4. Trocar no `portal.cfx.re` e atualizar
   `secrets.cfg` (`fivem restart -y`). Não há motivo para manter a key atual.

@@ -4,9 +4,11 @@ Ordem: o código manda; este índice só aponta. Divergiu → corrige o índice.
 
 ## Estado e fases
 - `README.md` — stack, o que está no ar, portas, fases.
+- `docs/GUIA-RECURSOS.md` — lista dos resources no ar + como testar cada um no jogo.
 - `docs/_lab/pipeline-fases.md` — F0…F4, gates e definição de pronto.
+- `docs/SEGREDOS.md` — política de segredo/convar e checklist antes do push (repo público).
 - `docs/_lab/f0-baseline.md` · `f1-install.md` · `f2-txadmin.md` · `f2b-artifact-38055.md`
-- `docs/_lab/f4-qbox-mariadb.md` · `f4b-aparencia.md` · `f4c-documentos.md` · `f4d-police.md` · `f4e-banco.md` · `f4f-garagens.md` · `f4g-casas-e-spawn.md` · `f4h-hud-radial.md` · `f4i-medical.md` · `f4j-celular.md`
+- `docs/_lab/f4-qbox-mariadb.md` · `f4b-aparencia.md` · `f4c-documentos.md` · `f4d-police.md` · `f4e-banco.md` · `f4f-garagens.md` · `f4g-casas-e-spawn.md` · `f4h-hud-radial.md` · `f4i-medical.md` · `f4j-celular.md` · `f4j2-instagram.md` · `f4j3-auditoria-celular.md` · `f4j4-whatsapp.md` · `f4l-qadmin.md` · `f4m-ambulancejob.md` · `f4n-morte-cemiterio.md` · `f4o-tela-de-morte.md` · `f4p-hud-cinto-tela-cheia.md`
 
 ## Regras de arquitetura
 - `docs/_lab/regra-cliente-servidor.md` — o que roda no cliente e o que o servidor decide.
