@@ -1,0 +1,23 @@
+--- a/client/prisonbreak.lua
++++ b/client/prisonbreak.lua
+@@ -26,7 +26,6 @@
+ --- @param success boolean
+ local function onHackDone(success)
+     TriggerServerEvent('qbx_prison:server:onGateHackDone', success, currentGate, gates[currentGate].gatekey)
+-    TriggerEvent('mhacking:hide')
+ end
+ 
+ -- Events
+@@ -57,8 +56,10 @@
+             combat = true
+         }
+     }) then
+-        TriggerEvent("mhacking:show")
+-        TriggerEvent("mhacking:start", math.random(5, 9), math.random(10, 18), onHackDone)
++        -- F4d.1: o mhacking nao tem upstream mantido (so reupload), entao o
++        -- minigame do portao virou um skillcheck do ox_lib. Mesmo contrato:
++        -- onHackDone(sucesso). Tres rodadas (facil/media/dificil) com WASD.
++        onHackDone(lib.skillCheck({ 'easy', 'medium', 'hard' }, { 'w', 'a', 's', 'd' }))
+     else
+         exports.qbx_core:Notify(locale("error.cancelled"), "error")
+     end

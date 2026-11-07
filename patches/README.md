@@ -41,6 +41,8 @@ fivem restart -y
 | `Renewed-Banking-f4e-locale.patch` | `Renewed-Scripts/Renewed-Banking` @ `v2.1.4` | `locales/pt-br.json` novo (o upstream só tem `pt.json`, pt-PT, e o servidor roda `ox:locale "pt-br"`): 92 chaves traduzidas, mesmas do `en.json` |
 | `qbx_spawn-f4g-locale.patch` | `Qbox-project/qbx_spawn` @ `v0.1.1` | `locales/pt-br.json` novo (o upstream só tem `pt.json`, pt-PT) |
 | `qbx_radialmenu-f4h-locale.patch` | `Qbox-project/qbx_radialmenu` @ `main` (pós-`v0.1.0`) | `locales/pt-br.json` novo. Além das chaves do `en.json`, inclui `error.not_in_vehicle` (usada no `client/main.lua` mas **ausente** do `en.json`) |
+| `qbx_prison-f4d1-skillcheck.patch` | `Qbox-project/qbx_prison` @ `977634b` (aplicar **depois** do `-f4d`) | troca o minigame `mhacking` (sem upstream mantido, só reupload) por `lib.skillCheck` do `ox_lib` no hack do portão; mesmo contrato `onHackDone(sucesso)` |
+| `npwd-f4j-config.patch` | `project-error/npwd` @ `3.16.0` | `config.json`: `defaultLanguage` → `ptbr` (o bundle traz `locale/ptbr.json`) e `debug.sentryEnabled` → `false` (servidor LAN-only, sem telemetria saindo) |
 
 ## Regra
 
