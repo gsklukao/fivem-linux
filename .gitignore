@@ -1,3 +1,43 @@
+# ============================================================================
+# Segredos — NUNCA versionar
+# Este repositório é público. Qualquer valor aqui vira histórico do git e não
+# sai mais com `git rm`. Se um segredo já entrou num commit, ele foi queimado:
+# troque no provedor (portal.cfx.re, banco, Fivemanage, webhook).
+# Política: docs/SEGREDOS.md
+# ============================================================================
+
+# server.cfg de produção (license key, senha do banco) e afins
+secrets.cfg
+secrets*.cfg
+.env
+.env.*
+!.env.example
+*.secret
+*.secrets
+
+# chaves e certificados
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+known_hosts
+
+# txAdmin: admins.json tem hash de senha; txData tem log e backup
+txData/
+info.json
+admins.json
+
+# ============================================================================
+# Dados e backups locais
+# ============================================================================
+
+backups/
+*.dump
+*.sql.gz
+*.tgz
+
 # RAG local: banco e cache de fontes (reproduzíveis com `fivemkb ingest`)
 kb/data/
 kb/sources/
@@ -7,24 +47,29 @@ kb/sources/
 packages/*.zip
 packages/*.tar.gz
 
-# Segredos: nunca versionar (license key, senha do banco, tokens)
-secrets.cfg
-.env
-.env.*
+# ============================================================================
+# Ruído de ferramentas e temporários
+# ============================================================================
 
-# Backups locais (banco, txData)
-backups/
-*.dump
-
-# Backups que carregam credencial/hash (txData/admins.json)
-backups/*.tar.gz
-backups/*.tgz
-
-# Dumps de banco
-*.sql.gz
-
-# Ruído de ferramentas
 *.log
+logs/
+cache/
+cachet/
 __pycache__/
+*.pyc
 node_modules/
+vendor/
 .DS_Store
+Thumbs.db
+
+# editores e agentes
+.opencode/
+.vscode/
+.idea/
+*.swp
+*~
+
+# saídas locais de teste/harness
+tmp/
+.tmp/
+*.tmp
