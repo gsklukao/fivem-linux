@@ -1,0 +1,40 @@
+--- a/fxmanifest.lua
++++ b/fxmanifest.lua
+@@ -49,6 +49,7 @@
+     "server/updates.lua",
+     "server/data_sync.lua",
+     "server/plugins.lua",
++    "server/srv1_exports.lua",  -- servidor-de-teste f4l: registra os exports do bloco `exports{}` (nao funciona no 38055)
+ }
+ 
+ client_scripts {
+@@ -76,6 +77,7 @@
+     "client/logs.lua",
+     "client/webrtc.lua",
+     "client/plugins.lua",
++    "client/srv1_exports.lua",  -- servidor-de-teste f4l: idem, lado cliente
+ }
+ 
+ dependencies {
+--- a/server/srv1_exports.lua
++++ b/server/srv1_exports.lua
+@@ -0,0 +1,10 @@
++-- servidor-de-teste (F4l): o bloco `exports { }` do fxmanifest NAO registra neste artefato
++-- (build 38055). Sem isto, `exports['mri_Qadmin']:HasPerms(...)` (e CheckPerms,
++-- IsPlayerInPrincipal, GeneratePlate) responde "No such export" para qualquer
++-- outro resource — o painel em si continua funcionando, porque internamente ele
++-- chama as funcoes globais.
++-- Alvo do patch: patches/mri_Qadmin-f4l-exports.patch
++if HasPerms then exports('HasPerms', HasPerms) end
++if CheckPerms then exports('CheckPerms', CheckPerms) end
++if IsPlayerInPrincipal then exports('IsPlayerInPrincipal', IsPlayerInPrincipal) end
++if GeneratePlate then exports('GeneratePlate', GeneratePlate) end
+--- a/client/srv1_exports.lua
++++ b/client/srv1_exports.lua
+@@ -0,0 +1,6 @@
++-- servidor-de-teste (F4l): mesmo motivo do server/srv1_exports.lua — o bloco `exports { }`
++-- do fxmanifest nao registra neste artefato. Estes tres controlam a NUI de
++-- outro resource (ex.: abrir o painel por comando de um plugin).
++if ToggleUI then exports('ToggleUI', ToggleUI) end
++if OpenUI then exports('OpenUI', OpenUI) end
++if IsMenuVisible then exports('IsMenuVisible', IsMenuVisible) end
