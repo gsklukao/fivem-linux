@@ -1,0 +1,10 @@
+--- a/shared/config.lua	2026-11-06 23:52:16.821613335 -0300
++++ b/shared/config.lua	2026-11-06 23:52:16.823688292 -0300
+@@ -1,6 +1,6 @@
+ Config = Config or {}
+ 
+-Config.Fuel = "cdn-fuel"        -- "ps-fuel", "LegacyFuel", "ox_fuel"
++Config.Fuel = "ox_fuel"        -- servidor-de-teste f4l: sem resource de combustivel; ox_fuel usa statebag (nao chama export)
+ Config.Dealership = "mri"     -- "mri" (for qbx_vehicleshop with stock system) or "none" to disable
+ Config.OpenPanelPerms = { 'qadmin.open' }
+ Config.RenewedPhone = false    -- if you use qb-phone from renewed. (multijob)
