@@ -138,3 +138,40 @@ patch -p1 < $HOME/FIVEM/patches/ox_inventory-f4g-shops.patch
 - O `srv1_ilegal` **nao** cria log de compra (entra na fase de logs, F4g).
 - `Medicine` ganhou a caixa do balcao, mas o **job ambulance** ainda nao tem
   resource proprio (a F4d/F4f nao instalou `qbx_ambulancejob`).
+
+## 9. Alcance unico de 3 m (`ox_target`, F4k)
+
+Pedido: "toda interacao que existir fica visivel ao chegar a 3 metros". Antes
+disto o raio era coisa de cada resource: `ox_target` default **2 m** por opcao
+(`client/defaults.lua`) e **7 m** quando a opcao nao declara nada
+(`shouldHide`), e zona com `zone.distance` propria. Resultado: interacao
+aparecendo a 7 m num ponto e a 2 m no vizinho.
+
+Patch `patches/ox_target-f4k-distancia-3m.patch` (ox_target 1.18.1):
+
+| Onde | Antes | Depois |
+|---|---|---|
+| `client/main.lua` `shouldHide` | `distance > (option.distance or 7)` | `distance > maxInteractDistance` |
+| `client/utils.lua` sprite/olho da zona | `(zone.distance or 7) < 7` | `zoneDistance <= maxSpriteDistance` |
+
+O teto vem de convar, lida no boot do resource:
+
+```cfg
+setr ox_target:maxDistance "3.0"   # server.cfg, bloco F4
+```
+
+- Vale para **toda** opcao (entity, model, zone) e tambem para o "pressionavel":
+  o loop que monta a lista so envia a NUI o que passou no `shouldHide`.
+- O `distance` declarado pelo resource e **ignorado** — e isso que uniformiza em
+  3 m. Opcao pensada para 7 m (zona de loja/garagem) cai para 3 m; opcao pensada
+  para 1,2 m sobe para 3 m.
+- Para afrouxar sem reaplicar patch: mudar a convar (ex.: `"4.0"`) e reiniciar
+  `ox_target`. Restart **completo** e o recomendado, porque quem registra zona
+  no boot (garagem, lojas, prefeitura) so recria a zona no start do resource.
+- Nao afeta os markers/texto 3D do `srv1_jobblips` nem o `/ilegal`: esses usam
+  `DrawMarker` + texto proprio, com raio de leitura a 30/60 m (secoes 2 e 5).
+
+**Status:** aplicado no servidor em 06/11/2026 (restart completo, 0 falha no
+selftest); falta o teste visual do jogador (aproximar de um ponto e conferir
+que a opcao so aparece a 3 m).
+
