@@ -91,6 +91,13 @@ add('item phone no ox_inventory', function() return itemExists('phone') end)
 add('item electronickit no ox_inventory', function() return itemExists('electronickit') end)
 add('item gatecrack no ox_inventory', function() return itemExists('gatecrack') end)
 add('recurso qbx_prison', function() return started('qbx_prison') end)
+add('recurso ox_doorlock', function() return started('ox_doorlock') end)
+add('portas 13/14/15 da prisao no ox_doorlock', function()
+    local ok, count = pcall(function()
+        return MySQL.scalar.await('SELECT COUNT(*) FROM ox_doorlock WHERE id IN (13,14,15)')
+    end)
+    return ok and (count or 0) == 3
+end)
 add('export qbx_prison:JailPlayer', function()
     local ok, fn = pcall(function() return exports['qbx_prison']['JailPlayer'] end)
     return ok and fn ~= nil

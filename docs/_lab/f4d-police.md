@@ -250,3 +250,31 @@ Verificação: `srv1_selftest` ganhou 4 checks (`recurso qbx_prison`, `export
 qbx_prison:JailPlayer`, itens `electronickit`/`gatecrack`) → **54/54 ok**, 0
 erro de script no boot. O teste com jogador (prender/soltar/cantina/trabalho)
 ainda não foi feito.
+
+## 10) Portão da prisão (`ox_doorlock`) — 01/11/2026
+
+| Item | Valor |
+|---|---|
+| Origem | `overextended/ox_doorlock` **v1.23.0** (release `ox_doorlock.zip`) |
+| Pacote | `/opt/fivem/packages/ox_doorlock.zip` (SHA no `SHA256SUMS`) |
+| Tabela | `ox_doorlock` (`sql/ox_doorlock.sql`) |
+| `ensure` | **depois** do `qbx_core` |
+
+**Ordem importa.** O `ox_doorlock` detecta o framework no load (`es_extended`,
+`ND_Core`, `ox_core`, `qbx_core`). Com ele antes do `qbx_core` o log sai
+`no compatible framework was loaded, most features will not work` — sem erro
+visível, só permissões/`groups` mortos. Ficou logo depois do `ensure qbx_core`.
+
+Três portas criadas na tabela (IDs que o `qbx_prison` usa em
+`client/prisonbreak.lua`: `gatekey` 13, 14, 15):
+
+| ID | Nome | Coords | Modelo |
+|---|---|---|---|
+| 13 | prison gate 1 | 1845.99, 2604.7, 45.58 | `741314661` (`prop_gate_prison_01`) |
+| 14 | prison gate 2 | 1819.47, 2604.67, 45.56 | idem |
+| 15 | prison gate 3 | 1804.74, 2616.311, 45.61 | idem |
+
+`state:1` (trancada), `groups: { police: 0 }`. O hash do modelo veio de config
+de qb-doorlock da mesma região — **validar em jogo**: `/doorlock` perto do
+portão mostra/edita a porta mais próxima; se o modelo estiver errado, a porta
+não some do lugar e é só corrigir o `id` no banco.
