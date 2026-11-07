@@ -1,0 +1,61 @@
+--- /dev/null
++++ b/locales/pt-br.json
+@@ -0,0 +1,58 @@
++{
++  "error": {
++    "no_people_nearby": "Não há jogadores por perto.",
++    "no_vehicle_nearby": "Nenhum veículo por perto para desvirar.",
++    "no_vehicle_found": "Veículo não encontrado.",
++    "extra_deactivated": "Extra %s foi desativado.",
++    "extra_not_present": "Extra %s não existe neste veículo.",
++    "not_driver": "Você não é o motorista do veículo.",
++    "not_in_vehicle": "Você não está em um veículo.",
++    "vehicle_driving_fast": "Este veículo está rápido demais.",
++    "seat_occupied": "Este assento está ocupado.",
++    "race_harness_on": "Você está com cinto de corrida. Não pode trocar.",
++    "obj_not_found": "Não foi possível criar o objeto pedido.",
++    "not_near_ambulance": "Você não está perto de uma ambulância.",
++    "far_away": "Você está longe demais.",
++    "not_kidnapped": "Você não sequestrou esta pessoa.",
++    "trunk_closed": "O porta-malas está fechado.",
++    "cant_enter_trunk": "Você não pode entrar neste porta-malas.",
++    "already_in_trunk": "Você já está no porta-malas.",
++    "someone_in_trunk": "Já tem alguém no porta-malas.",
++    "cancel_task": "Cancelado"
++  },
++  "progress": {
++    "flipping_car": "Desvirando o veículo..."
++  },
++  "success": {
++    "extra_activated": "Extra %s foi ativado.",
++    "entered_trunk": "Você entrou no porta-malas.",
++    "flipped_car": "Veículo desvirado com sucesso!"
++  },
++  "info": {
++    "no_variants": "Não parece haver nenhuma variante para isto.",
++    "wrong_ped": "Este modelo de ped não permite esta opção.",
++    "nothing_to_remove": "Você não tem nada para remover.",
++    "already_wearing": "Você já está usando isso.",
++    "switched_seats": "Você agora está no %s."
++  },
++  "general": {
++    "command_description": "Abrir o menu radial",
++    "get_out_trunk_button": "[E] Sair do porta-malas",
++    "close_trunk_button": "[G] Fechar porta-malas",
++    "open_trunk_button": "[G] Abrir porta-malas",
++    "getintrunk_command_desc": "Entrar no porta-malas",
++    "putintrunk_command_desc": "Colocar jogador no porta-malas",
++    "gang_radial": "Gangue",
++    "job_radial": "Emprego"
++  },
++  "options": {
++    "flip": "Desvirar o veículo",
++    "vehicle": "Veículo",
++    "emergency_button": "Botão de emergência",
++    "driver_seat": "Banco do motorista",
++    "passenger_seat": "Banco do passageiro",
++    "other_seats": "Outro banco",
++    "rear_left_seat": "Banco traseiro esquerdo",
++    "rear_right_seat": "Banco traseiro direito"
++  }
++}

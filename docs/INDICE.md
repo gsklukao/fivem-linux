@@ -6,7 +6,7 @@ Ordem: o código manda; este índice só aponta. Divergiu → corrige o índice.
 - `README.md` — stack, o que está no ar, portas, fases.
 - `docs/_lab/pipeline-fases.md` — F0…F4, gates e definição de pronto.
 - `docs/_lab/f0-baseline.md` · `f1-install.md` · `f2-txadmin.md` · `f2b-artifact-38055.md`
-- `docs/_lab/f4-qbox-mariadb.md` · `f4b-aparencia.md` · `f4c-documentos.md` · `f4d-police.md` · `f4f-garagens.md`
+- `docs/_lab/f4-qbox-mariadb.md` · `f4b-aparencia.md` · `f4c-documentos.md` · `f4d-police.md` · `f4e-banco.md` · `f4f-garagens.md` · `f4g-casas-e-spawn.md` · `f4h-hud-radial.md`
 
 ## Regras de arquitetura
 - `docs/_lab/regra-cliente-servidor.md` — o que roda no cliente e o que o servidor decide.

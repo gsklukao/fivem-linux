@@ -4,7 +4,7 @@
 
 Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
 
-> **Status:** **F0, F1, F2, F2b, F4, F4b e F4c concluídas (F4c aceita no teste do jogador em 01/11/2026); F4d (polícia) em andamento e F4f (veículos) com garagem + loja + chaves instaladas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0** (aparência/roupas), **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`** (polícia), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos). **25 resources**, boot limpo, selftest **50/50**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
+> **Status:** **F0, F1, F2, F2b, F4, F4b, F4c, F4d, F4e, F4g e F4h concluídas em bancada (01/11/2026); F4f (veículos) com garagem + loja + chaves instaladas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0**, **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`/`qbx_prison`/`ox_doorlock`** (polícia/cadeia), **`Renewed-Banking`** (banco), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos), **`qbx_spawn`/`qbx_properties`** (spawn/casas), **`qbx_hud`/`qbx_radialmenu`** (HUD/radial). **31 resources**, boot limpo, selftest **61/61**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
 >
 > **Host de referência:** máquina de teste — Ubuntu LTS, 4 vCPU, RAM suficiente, disco suficiente.
 >
@@ -79,8 +79,8 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F4d | `qbx_police` + `qbx_prison` + `ox_doorlock` (ficha, multas, mandados, cadeia) | **concluída** (multas/licença/prisão/portão; evidência básica dentro do `qbx_police`) |
 | F4e | banco/ATM (`Renewed-Banking`) | **concluída** (tabelas + conta `police` p/ repasse de multa) |
 | F4f | `qbx_garages` 1.1.4 + `qbx_vehicleshop` + `qbx_vehiclekeys` (garagem, loja, chave, placa) | **garagem, loja e chaves instaladas** (falta teste do jogador e CRLV) |
-| F4g | `qbx_properties` + `qbx_spawn` (casas) | pendente |
-| F4h | `qbx_hud` + `qbx_radialmenu` | pendente |
+| F4g | `qbx_properties` + `qbx_spawn` (casas e seletor de spawn) | **concluída em bancada** (falta testar comprar/entrar/decorar casa) |
+| F4h | `qbx_hud` + `qbx_radialmenu` | **concluída em bancada** (falta teste visual no jogo) |
 | F5 | Hardening, backup, monitoramento, auditoria | pendente |
 | F6 | Documentação e publicação | pendente |
 | A1 | RAG local (`fivemkb`) + Ollama (`localai`) para desenvolvimento | **concluído** (corpus fase 1) |
@@ -95,10 +95,6 @@ compatibilidade — **não** são lacuna. `hardcap` é parado de propósito pelo
 
 | Resource | Para quê | Fase | Repo | Versão | Sem ele |
 |---|---|---|---|---|---|
-| `qbx_properties` | casas | F4g | `Qbox-project/qbx_properties` | `main` (sem release) | sem casa/moradia |
-| `qbx_spawn` | seletor de spawn / multichar | F4g | `Qbox-project/qbx_spawn` | v0.1.1 | `qbx_core` cai no `defaultSpawn` |
-| `qbx_hud` | HUD | F4h | `Qbox-project/qbx_hud` | v0.1.0 | sem HUD |
-| `qbx_radialmenu` | menu radial | F4h | `Qbox-project/qbx_radialmenu` | v0.1.0 | sem menu radial |
 | `qbx_medical` | saúde/morte/laststand | opcional | `Qbox-project/qbx_medical` | `main` (sem release) | `qbx_core` restaura vida sozinho (`enableHealthInitialization`) |
 | `qbx_apartments` | apartamentos | opcional | `Qbox-project/qbx_apartments` | **arquivado** ("Unmaintained") | personagem nasce no spawn padrão |
 | `npwd` | celular | opcional | `project-error/npwd` | 3.16.0 | só o `qbx_vehicleshop` sente (notificação cai no fallback) |
@@ -107,6 +103,12 @@ compatibilidade — **não** são lacuna. `hardcap` é parado de propósito pelo
 (upstream **arquivado**, "Not Maintained"), com patch local
 `patches/qbx_prison-f4d.patch` e itens `electronickit`/`gatecrack` em
 `patches/ox_inventory-f4d-prison-itens.patch`.
+
+`qbx_spawn`, `qbx_properties`, `qbx_hud` e `qbx_radialmenu` saíram em 01/11
+(F4g/F4h). Aviso: o **release `v0.1.0` do `qbx_radialmenu` não funciona** com
+o `qbx_core` 1.24.1 (`@qbx_core/modules/utils.lua:10: nil` — o manifest antigo
+carrega `shared/locale.lua` e o módulo deprecado exige `modules/lib.lua`).
+Instalado o `main` (pós-refactor para `ox_lib` locale).
 
 ## Baseline em números (F0)
 
@@ -286,9 +288,15 @@ O script é **somente leitura**: não instala, não altera firewall e não abre 
 - **F4c.1 corrigida**: personagem novo nasce com RG/passaporte e **sem** CNH
   (`licences.driver = false`); a CNH sai na prefeitura e liga os dois
   metadados. Migration `003-cnh-licenca-sincronia.sql` aplicada.
-- **F4d em andamento**: multas/radar deixaram de depender do `Renewed-Banking`
-  (que não está instalado); falta ficha/mandados, pontos na CNH e
-  `qbx_evidence`.
+- **F4d fechada em bancada** (01/11/2026): política com ficha, multas,
+  mandados, prisão e portão (`ox_doorlock` + `qbx_prison`). Falta teste do
+  jogador e `qbx_evidence` (a evidência básica está dentro do `qbx_police`).
+- **F4e**: `Renewed-Banking` v2.1.4 instalado com as tabelas e a conta
+  `police` (repasse de multa). Falta abrir caixa/ATM em jogo.
+- **F4g**: `qbx_spawn` + `qbx_properties` instalados, tabelas criadas; falta
+  o teste do jogador (spawn, comprar casa, baú).
+- **F4h**: `qbx_hud` + `qbx_radialmenu` (main — o release v0.1.0 não roda no
+  core 1.24.1); falta olhar a HUD e o radial (tecla `Z`) em jogo.
 - **F4f**: garagem, loja e chaves testadas em bancada; falta o teste do
   jogador do ciclo comprar → retirar → guardar.
 - Rotacionar a license key do portal Cfx.re: ela apareceu em uma saída de
