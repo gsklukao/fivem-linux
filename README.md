@@ -76,8 +76,8 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F4 | MariaDB + Qbox + recursos base (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`) | **concluída** (falta join de validação) |
 | F4b | `illenium-appearance` (aparência/roupas, gênero, `playerskins`) | **concluída** |
 | F4c | `qbx_idcard` + `qbx_cityhall` + `MugShotBase64` (identidade/CNH) | **concluída** (aceita no teste 01/11/2026) |
-| F4d | `qbx_police` + `qbx_evidence` (ficha, multas, mandados) | **concluída** (multas/licença/prisão; evidência básica dentro do `qbx_police`, sem resource separado) |
-| F4e | banco/ATM (sem resource oficial no Qbox) | pendente |
+| F4d | `qbx_police` + `qbx_prison` + `ox_doorlock` (ficha, multas, mandados, cadeia) | **concluída** (multas/licença/prisão/portão; evidência básica dentro do `qbx_police`) |
+| F4e | banco/ATM (`Renewed-Banking`) | **concluída** (tabelas + conta `police` p/ repasse de multa) |
 | F4f | `qbx_garages` 1.1.4 + `qbx_vehicleshop` + `qbx_vehiclekeys` (garagem, loja, chave, placa) | **garagem, loja e chaves instaladas** (falta teste do jogador e CRLV) |
 | F4g | `qbx_properties` + `qbx_spawn` (casas) | pendente |
 | F4h | `qbx_hud` + `qbx_radialmenu` | pendente |
@@ -95,8 +95,6 @@ compatibilidade — **não** são lacuna. `hardcap` é parado de propósito pelo
 
 | Resource | Para quê | Fase | Repo | Versão | Sem ele |
 |---|---|---|---|---|---|
-| `ox_doorlock` | portão da prisão (fuga) | F4d | `overextended/ox_doorlock` | v1.23.0 | hack do portão não abre nada (patch deixa degradado, sem crash) |
-| `Renewed-Banking` | banco/ATM, multa indo pra corporação | F4e | `Renewed-Scripts/Renewed-Banking` | v2.1.4 | multa desconta do jogador e ninguém recebe a parte da corporação |
 | `qbx_properties` | casas | F4g | `Qbox-project/qbx_properties` | `main` (sem release) | sem casa/moradia |
 | `qbx_spawn` | seletor de spawn / multichar | F4g | `Qbox-project/qbx_spawn` | v0.1.1 | `qbx_core` cai no `defaultSpawn` |
 | `qbx_hud` | HUD | F4h | `Qbox-project/qbx_hud` | v0.1.0 | sem HUD |
