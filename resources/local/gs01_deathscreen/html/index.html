@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>srv1_deathscreen</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="death" id="death" aria-hidden="true">
+        <div class="veil"></div>
+        <div class="scan"></div>
+
+        <div class="scene">
+            <header class="top">
+                <span class="badge" id="badge">PARADA CARDÍACA</span>
+                <span class="victim" id="victim" hidden></span>
+            </header>
+
+            <main class="center">
+                <div class="heart" aria-hidden="true">
+                    <div class="heart__glow"></div>
+                    <svg class="heart__ecg" viewBox="0 0 600 170" preserveAspectRatio="none">
+                        <path class="heart__track" d="M0 95 H110 L128 95 L141 42 L158 148 L176 66 L190 95 H300 L318 95 L331 36 L348 154 L366 60 L380 95 H600"></path>
+                        <path class="heart__line" d="M0 95 H110 L128 95 L141 42 L158 148 L176 66 L190 95 H300 L318 95 L331 36 L348 154 L366 60 L380 95 H600"></path>
+                    </svg>
+                </div>
+
+                <h1 class="title" id="title">VOCÊ CAIU</h1>
+                <p class="subtitle" id="subtitle">Um médico pode te reanimar. Segure E para desistir.</p>
+
+                <div class="clock" id="clock-box">
+                    <span class="clock__value" id="clock">06:00</span>
+                    <span class="clock__label" id="clock-label">TEMPO ATÉ A MORTE DEFINITIVA</span>
+                </div>
+            </main>
+
+            <!-- IML: animacao propria no estado DEAD -->
+            <section class="transport" id="transport" hidden aria-hidden="true">
+                <div class="transport__lane">
+                    <div class="transport__unit">
+                        <svg class="transport__siren" viewBox="0 0 24 8" aria-hidden="true">
+                            <rect x="6" y="0" width="5" height="6" rx="1.4"></rect>
+                            <rect x="13" y="0" width="5" height="6" rx="1.4"></rect>
+                        </svg>
+                        <svg class="transport__van" viewBox="0 0 72 36" aria-hidden="true">
+                            <path d="M3 25V14a3 3 0 0 1 3-3h27v10h16l11 8v5h-5.4a5.6 5.6 0 0 0-11.2 0H20.6a5.6 5.6 0 0 0-11.2 0H3v-4Z"></path>
+                            <path class="transport__cross" d="M13 13h4.2v3.2H20v4.2h-2.8V24H13v-3.6H10v-4.2h3V13Z"></path>
+                            <circle cx="15" cy="29" r="3.4"></circle>
+                            <circle cx="54" cy="29" r="3.4"></circle>
+                        </svg>
+                    </div>
+                    <div class="transport__road"></div>
+                </div>
+                <span class="transport__label">TRANSPORTANDO PARA O IML</span>
+            </section>
+
+            <footer class="bottom">
+                <div class="actions">
+                    <button class="hold" id="hold" type="button">
+                        <span class="hold__key">
+                            <svg class="hold__ring" viewBox="0 0 100 100" aria-hidden="true">
+                                <circle class="hold__track" cx="50" cy="50" r="44"></circle>
+                                <circle class="hold__fill" id="hold-fill" cx="50" cy="50" r="44"></circle>
+                            </svg>
+                            <span class="hold__letter">E</span>
+                        </span>
+                        <span class="hold__body">
+                            <span class="hold__title" id="hold-title">SEGURE PARA DESISTIR</span>
+                            <span class="hold__hint" id="hold-hint">5 segundos · ou clique e segure</span>
+                        </span>
+                        <span class="hold__time" id="hold-time"></span>
+                    </button>
+
+                    <button class="ghost" id="ems" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"></path>
+                        </svg>
+                        <span id="ems-label">PEDIR SOCORRO</span>
+                    </button>
+                </div>
+
+                <ul class="locked" id="locked">
+                    <li>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2h-3a3 3 0 0 0-3 3v3.2l2 2V7h2v3.2l2 2V7h1V5a3 3 0 0 0-3-3ZM4.3 3.3 3 4.6l6.1 6.1V17a3 3 0 0 0 3 3h3c.5 0 1-.12 1.42-.33l2.3 2.3 1.3-1.3L4.3 3.3Z"></path></svg>
+                        Telefone
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5.4 14.2 4l-1.7 1.2.8 1.4L15 5.4ZM9 8.6V6a3 3 0 0 1 6 0v4a2.9 2.9 0 0 1-.5 1.62l1.5 1.5A5.4 5.4 0 0 0 17 10V6a5 5 0 0 0-10 0v2.6l2 2ZM5 10a.9.9 0 0 1 1.8 0v1.4l5.2 6.6H5a1 1 0 0 1-1-1v-7Zm4.2 8.4L4.3 13l-4-.2 8.9 9.8Zm2.6-6.6 2 2.5V19a1 1 0 0 1-1 1h-2.3l1.3-8.2Z"></path></svg>
+                        Voz
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2h2v13h-3v-2H7v2H4V7h2Zm2 0h8V5H8v2Zm0 3v2h2v-2H8Zm6 0v2h2v-2h-2Z"></path></svg>
+                        Inventário
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6 8.8 8.8 0 0 0 0-17.6Zm0 2a6.8 6.8 0 1 1 0 13.6 6.8 6.8 0 0 1 0-13.6Zm0 2.4a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Z"></path></svg>
+                        Interação
+                    </li>
+                </ul>
+            </footer>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+--- a/config/shared.lua
++++ b/config/shared.lua
+@@ -3,6 +3,9 @@
+     minForCheckIn = 2, -- Minimum number of people with the ambulance job to prevent the check-in system from being used
+ 
+     locations = { -- Various interaction points
++        -- servidor-de-teste f4n: respawn apos a morte definitiva (parada de 360 s vencida ou
++        -- desistencia). Cemiterio de Los Santos, sem cama e sem cobranca.
++        cemetery = vec4(-1722.0, -228.5, 55.1, 150.0),
+         duty = {
+             vec3(311.18, -599.25, 43.29),
+             vec3(-254.88, 6324.5, 32.58),
+--- a/server/hospital.lua
++++ b/server/hospital.lua
+@@ -159,6 +159,21 @@
+ 	exports.qbx_core:Notify(src, locale('error.possessions_taken'), 'error')
+ end
+ 
++-- servidor-de-teste f4n: morte definitiva deixa os itens numa bolsa no chao (drop do
++-- ox_inventory). Qualquer jogador pode pegar; a bolsa some em 5 min.
++local BAG_LIFETIME = 5 * 60 * 1000
++
++local function dropInventoryBag(src)
++	local dropId = exports.ox_inventory:CreateDropFromPlayer(src)
++	if not dropId then return end
++
++	exports.qbx_core:Notify(src, locale('info.items_dropped'), 'inform')
++
++	SetTimeout(BAG_LIFETIME, function()
++		exports.ox_inventory:RemoveInventory(dropId)
++	end)
++end
++
+ local function getAuthorizedVehicleSpawn(player, vehicleName)
+ 	local grade = player.PlayerData.job.grade.level
+ 	local ped = GetPlayerPed(player.PlayerData.source)
+@@ -279,7 +294,7 @@
+ 
+ exports('CheckIn', checkIn)
+ 
+-local function respawn(src)
++local function respawnInHospital(src)
+ 	local player = exports.qbx_core:GetPlayer(src)
+ 	if not player then return end
+ 	local closestHospital
+@@ -315,6 +330,53 @@
+ 	end
+ end
+ 
++-- servidor-de-teste f4n: morte definitiva (parada de 360 s vencida ou desistencia) leva ao
++-- cemiterio, sem cama e sem cobranca. Preso continua indo para a cama da prisao.
++local cemeteryRespawning = {}
++
++local function respawn(src)
++	local player = exports.qbx_core:GetPlayer(src)
++	if not player then return end
++
++	if player.PlayerData.metadata.injail > 0 then
++		return respawnInHospital(src)
++	end
++
++	clearPlayerBed(src)
++	if config.wipeInvOnRespawn then
++		dropInventoryBag(src)
++	end
++
++	cemeteryRespawning[src] = true
++	TriggerClientEvent('qbx_ambulancejob:client:cemeteryRespawn', src, sharedConfig.locations.cemetery)
++
++	-- Fallback: se o client nao avisar em 3 s, revive do mesmo jeito.
++	SetTimeout(3000, function()
++		if not cemeteryRespawning[src] then return end
++		cemeteryRespawning[src] = nil
++		local revivedPlayer = exports.qbx_core:GetPlayer(src)
++		if revivedPlayer and revivedPlayer.PlayerData.metadata.isdead then
++			exports.qbx_medical:Revive(src)
++		end
++	end)
++end
++
++-- O client avisa depois de teleportar. So revive quem o servidor mandou para o
++-- cemiterio e que esteja de fato perto dele (evita revive fora do fluxo).
++RegisterNetEvent('qbx_ambulancejob:server:cemeteryRevive', function()
++	if GetInvokingResource() then return end
++	local src = source
++	if not cemeteryRespawning[src] then return end
++
++	local ped = GetPlayerPed(src)
++	if ped == 0 or #(GetEntityCoords(ped) - sharedConfig.locations.cemetery.xyz) > 20.0 then return end
++
++	cemeteryRespawning[src] = nil
++	local player = exports.qbx_core:GetPlayer(src)
++	if not player or not player.PlayerData.metadata.isdead then return end
++	exports.qbx_medical:Revive(src)
++end)
++
+ AddEventHandler('qbx_medical:server:playerRespawned', respawn)
+ 
+ AddEventHandler('playerDropped', function()
+--- a/client/hospital.lua
++++ b/client/hospital.lua
+@@ -310,3 +310,23 @@
+     if cache.resource ~= resourceName then return end
+     onPlayerUnloaded()
+ end)
++
++---servidor-de-teste f4n: respawn no cemiterio apos a morte definitiva (sem cama).
++RegisterNetEvent('qbx_ambulancejob:client:cemeteryRespawn', function(coords)
++    if not coords or not coords.x then return end
++
++    DoScreenFadeOut(800)
++    while not IsScreenFadedOut() do Wait(50) end
++
++    local ped = cache.ped
++    local z = coords.z + 0.5
++    NetworkResurrectLocalPlayer(coords.x, coords.y, z, coords.w or 0.0, true, false)
++    SetEntityCoords(ped, coords.x, coords.y, z, false, false, false, false)
++    SetEntityHeading(ped, coords.w or 0.0)
++    FreezeEntityPosition(ped, false)
++
++    Wait(1200)
++    TriggerServerEvent('qbx_ambulancejob:server:cemeteryRevive')
++    Wait(400)
++    DoScreenFadeIn(1000)
++end)
+--- a/server/main.lua
++++ b/server/main.lua
+@@ -96,8 +96,16 @@
+         return
+     end
+ 
++    -- servidor-de-teste f4n: passou dos 360 s (DEAD) nao tem mais reanimacao: vai para o
++    -- cemiterio. So vale durante a parada (LAST_STAND).
++    if patient.PlayerData.metadata.isdead then
++        exports.qbx_core:Notify(player.PlayerData.source, locale('error.cant_help'), 'error')
++        return
++    end
++
+ 	if exports.ox_inventory:RemoveItem(player.PlayerData.source, 'firstaid', 1) then
+-        exports.qbx_medical:Revive(patient.PlayerData.source)
++        -- servidor-de-teste f4n: procedimento de medico levanta o paciente ferido (nao cura).
++        exports.qbx_medical:Revive(patient.PlayerData.source, { wounded = true })
+     else
+         exports.qbx_core:Notify(player.PlayerData.source, locale('error.no_firstaid'), 'error')
+     end
+--- a/locales/pt-br.json
++++ b/locales/pt-br.json
+@@ -22,9 +22,10 @@
+         "civ_call": "Chamado de Civil",
+         "ems_down": "Doutor %s Abatido",
+         "respawn_txt": "RESSURGIR EM: ~r~%s~s~ SEGUNDOS",
+-        "respawn_revive": "SEGURE [~r~E~s~] POR %s SEGUNDOS PARA RESSURGIR POR $~r~%s~s~",
++        "respawn_revive": "SEGURE [~r~E~s~] POR %s SEGUNDOS PARA VOLTAR AO CEMITÉRIO",
+         "bleed_out": "VOCÊ VAI SANGRAR ATÉ A MORTE EM: ~r~%s~s~ SEGUNDOS",
+         "bleed_out_help": "VOCÊ VAI SANGRAR ATÉ A MORTE EM: ~r~%s~s~ SEGUNDOS, VOCÊ PODE SER AJUDADO",
++        "items_dropped": "Seus itens ficaram numa bolsa no chão e vão sumir em 5 minutos.",
+         "request_help": "PRESSIONE [~r~G~s~] PARA PEDIR AJUDA",
+         "help_requested": "O PESSOAL DO EMS FOI NOTIFICADO",
+         "amb_plate": "AMBU",
+--- a/locales/en.json
++++ b/locales/en.json
+@@ -22,9 +22,10 @@
+         "civ_call": "Civilian Call",
+         "ems_down": "Doctor %s Down",
+         "respawn_txt": "RESPAWN IN: ~r~%s~s~ SECONDS",
+-        "respawn_revive": "HOLD [~r~E~s~] FOR %s SECONDS TO RESPAWN FOR $~r~%s~s~",
++        "respawn_revive": "HOLD [~r~E~s~] FOR %s SECONDS TO RESPAWN AT THE CEMETERY",
+         "bleed_out": "YOU WILL BLEED OUT IN: ~r~%s~s~ SECONDS",
+         "bleed_out_help": "YOU WILL BLEED OUT IN: ~r~%s~s~ SECONDS, YOU CAN BE HELPED",
++        "items_dropped": "Your items were left in a bag on the ground and will disappear in 5 minutes.",
+         "request_help": "PRESS [~r~G~s~] TO REQUEST HELP",
+         "help_requested": "EMS PERSONNEL HAVE BEEN NOTIFIED",
+         "amb_plate": "AMBU",

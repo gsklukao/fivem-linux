@@ -1,0 +1,24 @@
+--- a/server/main.lua
++++ b/server/main.lua
+@@ -215,6 +215,19 @@
+ AddEventHandler('onResourceStart', function(resource)
+     if resource ~= GetCurrentResourceName() then return end
+ 
+-    registerArmory()
+-    registerStashes()
++    -- servidor-de-teste f4m: o ox_inventory so registra o export RegisterShop/RegisterStash
++    -- depois do proprio "Started resource". No boot o ensure deste resource roda
++    -- antes e estourava "No such export RegisterShop" (armory e stash do hospital
++    -- ficavam mortos). Mesmo retry usado no patches/qbx_prison-f4d.patch.
++    CreateThread(function()
++        for _ = 1, 100 do
++            local ok = pcall(function()
++                registerArmory()
++                registerStashes()
++            end)
++            if ok then return end
++            Wait(200)
++        end
++        lib.print.error('armory/stash do hospital nao registrados (ox_inventory sem export RegisterShop)')
++    end)
+ end)

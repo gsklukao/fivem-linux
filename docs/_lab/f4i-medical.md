@@ -65,3 +65,20 @@ Started resource qbx_medical
 
 O check do export usa uma chamada com `source=0` dentro de `pcall` e só falha
 se o erro for `No such export` (não há jogador no selftest).
+
+## Respawn (F4m)
+
+O `qbx_medical` **não respawna sozinho**: ele só dispara
+`qbx_medical:server:playerRespawned` (`server/main.lua:233`). Quem escuta e
+executa o respawn é o **`qbx_ambulancejob`** — instalado na F4m junto com o
+interior do Pillbox (`srv1_hospital_ipl`). Sem ele, morrer era permanente e o
+`metadata.isdead` ficava travado em `true` no banco.
+
+Regra do servidor: **desmaiado** (`LAST_STAND`) + revive → mantém inventário;
+**morto** (`DEAD`) → respawn e os itens caem numa **bolsa no chão** (5 min)
+(`CreateDropFromPlayer`, com `wipeInvOnRespawn = true`).
+
+**F4n** mudou os dois lados: o revive de médico levanta **ferido** (vida 150,
+lesões mantidas) e o respawn final vai para o **cemitério**, sem cama e sem
+cobrança. O check-in do hospital é quem cura 100%. Ver
+`f4n-morte-cemiterio.md`.
