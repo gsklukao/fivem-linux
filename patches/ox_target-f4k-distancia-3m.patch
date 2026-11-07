@@ -1,0 +1,45 @@
+--- a/client/main.lua	2026-11-06 23:44:55.350676584 -0300
++++ b/client/main.lua	2026-11-06 23:44:55.318615094 -0300
+@@ -34,6 +34,11 @@
+ local debug = GetConvarInt('ox_target:debug', 0) == 1
+ local vec0 = vec3(0, 0, 0)
+ 
++-- servidor-de-teste: alcance unico de exibicao/usabilidade das interacoes (metros).
++-- Todas as opcoes registradas (entity, model, zone) passam a aparecer so a 3 m.
++-- Ajuste sem recompilar resource: setr ox_target:maxDistance "3.0"
++local maxInteractDistance = tonumber(GetConvar('ox_target:maxDistance', '3.0')) or 3.0
++
+ ---@param option OxTargetOption
+ ---@param distance number
+ ---@param endCoords vector3
+@@ -45,7 +50,7 @@
+         return true
+     end
+ 
+-    if distance > (option.distance or 7) then
++    if distance > maxInteractDistance then
+         return true
+     end
+ 
+--- a/client/utils.lua	2026-11-06 23:44:55.350822481 -0300
++++ b/client/utils.lua	2026-11-06 23:44:55.318710965 -0300
+@@ -34,6 +34,8 @@
+ 
+ -- SetDrawOrigin is limited to 32 calls per frame. Set as 0 to disable.
+ local drawZoneSprites = GetConvarInt('ox_target:drawSprite', 24)
++-- servidor-de-teste: sprite (olho) da zona so aparece a 3 m, mesmo teto do shouldHide.
++local maxSpriteDistance = tonumber(GetConvar('ox_target:maxDistance', '3.0')) or 3.0
+ local SetDrawOrigin = SetDrawOrigin
+ local DrawSprite = DrawSprite
+ local ClearDrawOrigin = ClearDrawOrigin
+@@ -67,7 +69,9 @@
+             currentZones[n] = zone
+         end
+ 
+-        if drawN <= drawZoneSprites and zone.drawSprite ~= false and (contains or (zone.distance or 7) < 7) then
++        local zoneDistance = zone.coords and #(coords - zone.coords) or (zone.distance or 7)
++
++        if drawN <= drawZoneSprites and zone.drawSprite ~= false and (contains or zoneDistance <= maxSpriteDistance) then
+             drawN += 1
+             drawZones[drawN] = zone
+             zone.colour = contains and hover or nil

@@ -52,7 +52,7 @@ srv1_selftest
 | F4e | Banco (UI/ATM) — sem resource oficial no Qbox | — | — | — |
 | F4f | Veículos: garagem, loja, chave | ✅ 50/50 | 🔨 garagem+loja+chaves instaladas | ⏳ |
 | F4g | Casas (`qbx_properties` + `qbx_spawn`) | — | — | — |
-| F4h | HUD + radial (`qbx_hud` + `qbx_radialmenu`) | — | — | — |
+| F4h | HUD + radial (`srv1_hud` + `qbx_radialmenu`) | — | — | — |
 
 ## 4. Checklist do portão 4 por fase
 
