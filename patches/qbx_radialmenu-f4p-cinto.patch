@@ -1,0 +1,6 @@
+--- a/client/main.lua
++++ b/client/main.lua
+@@ -209,1 +209,2 @@
+-    local hasHarness = exports.qbx_seatbelt:HasHarness()
++    local harnessOk, hasHarness = pcall(function() return exports.srv1_seatbelt:HasHarness() end)
++    if not harnessOk then hasHarness = false end

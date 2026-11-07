@@ -1,0 +1,653 @@
+/* ============================================================
+   srv1_hud — glass dark + acento neon
+   Sem CDN, sem framework: so fontes locais e CSS.
+   ============================================================ */
+
+@font-face {
+    font-family: 'Barlow Condensed';
+    src: url('fonts/barlow-condensed-600.woff2') format('woff2');
+    font-weight: 600;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Barlow Condensed';
+    src: url('fonts/barlow-condensed-700.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Inter';
+    src: url('fonts/inter-500.woff2') format('woff2');
+    font-weight: 500;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Inter';
+    src: url('fonts/inter-600.woff2') format('woff2');
+    font-weight: 600;
+    font-display: swap;
+}
+
+:root {
+    --accent: #00E5FF;
+    --panel: rgba(12, 14, 18, 0.86);
+    --panel-solid: rgba(14, 16, 21, 0.94);
+    --stroke: rgba(255, 255, 255, 0.07);
+    --text: #E8EDF2;
+    --muted: #8A94A6;
+    --danger: #FF4D6D;
+    --radius: 12px;
+    /* CEF: backdrop-filter recompoe o desfoque a cada frame sobre o jogo.
+       Com a bussola traduzindo toda hora, isso derrubava o FPS.
+       'none' desliga todos os vidros; o painel ficou mais opaco no lugar. */
+    --blur: none;
+    --ppd: 2.6px; /* pixels por grau na bussola */
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: var(--text);
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+}
+
+.hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+.hud.is-ready { opacity: 1; }
+.hud.is-hidden { opacity: 0; }
+
+/* ---------------------------------------------------------- voz */
+.voice {
+    position: absolute;
+    top: 14px;
+    left: 18px;
+    display: flex;
+    align-items: center;
+    padding: 7px 9px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    backdrop-filter: var(--blur);
+    transition: box-shadow 0.15s ease, opacity 0.2s ease;
+}
+.voice.is-off { display: none; }
+
+.voice__bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+}
+.voice__bars span {
+    width: 3px;
+    height: 5px;
+    border-radius: 2px;
+    background: var(--muted);
+    transition: height 0.15s ease, background 0.15s ease;
+}
+.voice.is-1 .voice__bars span:nth-child(1),
+.voice.is-2 .voice__bars span:nth-child(-n + 2),
+.voice.is-3 .voice__bars span {
+    background: var(--accent);
+}
+.voice.is-1 .voice__bars span:nth-child(1) { height: 6px; }
+.voice.is-2 .voice__bars span:nth-child(-n + 2) { height: 10px; }
+.voice.is-3 .voice__bars span { height: 14px; }
+
+.voice.is-talking {
+    box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.35), 0 0 18px -6px var(--accent);
+}
+.voice.is-talking .voice__bars span { animation: talk 0.5s ease-in-out infinite alternate; }
+
+/* ------------------------------------------------------ bussola */
+.compass {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 440px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+.compass.is-off { display: none; }
+
+.compass__window {
+    position: relative;
+    width: 100%;
+    height: 34px;
+    overflow: hidden;
+    contain: paint; /* isola o repaint da fita que se move */
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: var(--radius);
+    backdrop-filter: var(--blur);
+}
+.compass__strip {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 100%;
+    will-change: transform;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    /* o client manda o rumo a 10 Hz; a transicao interpola entre os ticks
+       (antes o movimento era em degraus de 2.6 px por grau) */
+    transition: transform 110ms linear;
+}
+.compass__tick {
+    position: absolute;
+    bottom: 0;
+    width: 1px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.22);
+}
+.compass__tick--mid { height: 10px; background: rgba(255, 255, 255, 0.4); }
+.compass__label {
+    position: absolute;
+    top: 6px;
+    transform: translateX(-50%);
+    font-family: 'Barlow Condensed', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+}
+.compass__label--cardinal {
+    font-size: 15px;
+    color: var(--text);
+}
+.compass__label--north { color: var(--accent); }
+
+.compass__fade {
+    position: absolute;
+    top: 0;
+    width: 64px;
+    height: 100%;
+    pointer-events: none;
+}
+.compass__fade--left {
+    left: 0;
+    background: linear-gradient(90deg, rgba(12, 14, 18, 0.95), rgba(12, 14, 18, 0));
+}
+.compass__fade--right {
+    right: 0;
+    background: linear-gradient(270deg, rgba(12, 14, 18, 0.95), rgba(12, 14, 18, 0));
+}
+
+.compass__needle {
+    position: absolute;
+    top: 34px;
+    left: 50%;
+    width: 2px;
+    height: 8px;
+    background: var(--accent);
+    border-radius: 1px;
+    transform: translateX(-50%);
+    box-shadow: 0 0 8px var(--accent);
+}
+
+.compass__meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 12px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 999px;
+    backdrop-filter: var(--blur);
+    max-width: 100%;
+}
+.compass__street {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.compass__zone {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+}
+.compass__zone:empty { display: none; }
+
+/* ------------------------------------------- cluster inferior */
+.cluster {
+    position: absolute;
+    right: 18px;
+    bottom: 22px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+/* ------------------------------------------------------- status */
+.status {
+    display: flex;
+    align-items: stretch;
+    gap: 5px;
+}
+.status.is-off { display: none; }
+
+.pill {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 46px;
+    padding: 6px 5px 9px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    backdrop-filter: var(--blur);
+    transition: box-shadow 0.2s ease;
+}
+.pill[data-kind='health'] { color: #FF5A6E; }
+.pill[data-kind='armor'] { color: #5AA8FF; }
+.pill[data-kind='hunger'] { color: #FFB020; }
+.pill[data-kind='thirst'] { color: var(--accent); }
+
+.pill__icon {
+    width: 13px;
+    height: 13px;
+    flex: none;
+    fill: currentColor;
+    opacity: 0.9;
+}
+.pill__value {
+    font-family: 'Barlow Condensed', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text);
+}
+.pill__bar {
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    bottom: 4px;
+    height: 2px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+.pill__bar i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: currentColor;
+    border-radius: 1px;
+    transition: width 0.25s ease;
+}
+
+.pill.is-low .pill__bar i { opacity: 0.85; }
+.pill.is-critical {
+    animation: critical 1.2s ease-in-out infinite;
+}
+.pill.is-critical .pill__value { color: var(--danger); }
+.pill.is-critical .pill__bar i { background: var(--danger); }
+
+/* ------------------------------------------------------ veiculo */
+.vehicle {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 5px 9px 5px 5px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 12px;
+    backdrop-filter: var(--blur);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.vehicle.is-on { opacity: 1; transform: none; }
+.vehicle.is-off { display: none; }
+/* Fora do carro o painel nao ocupa espaco no cluster (so a opacity nao basta). */
+.vehicle:not(.is-on) { display: none; }
+
+.gauge {
+    position: relative;
+    width: 120px;
+    height: 84px;
+}
+.gauge__dial {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.gauge__track,
+.gauge__fill {
+    fill: none;
+    stroke-width: 5;
+    stroke-linecap: round;
+}
+.gauge__track { stroke: rgba(255, 255, 255, 0.09); }
+.gauge__fill {
+    stroke: var(--accent);
+    stroke-dasharray: 158;
+    stroke-dashoffset: 158;
+    filter: drop-shadow(0 0 5px rgba(0, 229, 255, 0.35));
+    transition: stroke-dashoffset 0.15s linear;
+}
+.gauge__needle {
+    position: absolute;
+    left: 50%;
+    bottom: 26px;
+    width: 2px;
+    height: 42px;
+    margin-left: -1px;
+    transform-origin: 50% 100%;
+    transform: rotate(-90deg);
+    background: linear-gradient(to top, rgba(255, 255, 255, 0.15), var(--text) 40%, var(--accent));
+    border-radius: 2px;
+    box-shadow: 0 0 7px rgba(0, 229, 255, 0.45);
+    transition: transform 0.12s linear;
+    z-index: 2;
+}
+.gauge__hub {
+    position: absolute;
+    left: 50%;
+    bottom: 22.5px;
+    width: 7px;
+    height: 7px;
+    margin-left: -3.5px;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: 0 0 6px rgba(0, 229, 255, 0.7);
+    z-index: 3;
+}
+.gauge__readout {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 3px;
+}
+.gauge__readout #speed-value {
+    font-family: 'Barlow Condensed', 'Segoe UI', sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 0.9;
+    letter-spacing: 0.02em;
+}
+.vehicle__unit {
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.vehicle__side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 82px;
+    padding-bottom: 4px;
+}
+.vehicle__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.vehicle__gear {
+    min-width: 26px;
+    height: 24px;
+    padding: 0 4px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--stroke);
+    font-family: 'Barlow Condensed', 'Segoe UI', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.belt {
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, 0.32);
+    transition: color 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+.belt svg { width: 16px; height: 16px; fill: currentColor; }
+.belt.is-on {
+    color: var(--accent);
+    filter: drop-shadow(0 0 5px rgba(0, 229, 255, 0.55));
+}
+.belt.is-off { color: rgba(255, 255, 255, 0.3); }
+
+.vehicle__bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.vbar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.vbar svg { width: 11px; height: 11px; flex: none; fill: currentColor; opacity: 0.8; }
+.vbar__track {
+    flex: 1;
+    height: 2px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+.vbar__track i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: currentColor;
+    border-radius: 1px;
+    transition: width 0.25s ease;
+}
+.vbar--fuel { color: #FFB020; }
+.vbar--engine { color: var(--muted); }
+.vbar--engine.is-bad { color: var(--danger); }
+
+/* --------------------------------------------------------- menu */
+.menu {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(6, 8, 11, 0.55);
+    backdrop-filter: blur(4px);
+    z-index: 10;
+}
+.menu[hidden] { display: none; }
+
+.menu__panel {
+    width: 520px;
+    max-height: 80vh;
+    overflow: auto;
+    background: var(--panel-solid);
+    border: 1px solid var(--stroke);
+    border-radius: 18px;
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.85);
+    animation: pop 0.18s ease;
+}
+
+.menu__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 22px 24px 16px;
+    border-bottom: 1px solid var(--stroke);
+}
+.menu__head h1 {
+    margin: 0;
+    font-family: 'Barlow Condensed', 'Segoe UI', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+.menu__head p {
+    margin: 3px 0 0;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+}
+.menu__close {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--stroke);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.15s;
+}
+.menu__close:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.2); }
+
+.menu__body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px 24px;
+}
+.menu__group h2 {
+    margin: 0 0 10px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 0;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.switch {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 38px;
+    height: 21px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.12);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.18s ease;
+    outline: none;
+}
+.switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.18s ease;
+}
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(17px); }
+
+.seg {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+}
+.seg button {
+    flex: 1;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: 0.15s;
+}
+.seg button.is-active {
+    background: var(--accent);
+    color: #04121A;
+    font-weight: 600;
+}
+
+.swatches { display: flex; gap: 10px; }
+.swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch.is-active { border-color: #fff; }
+
+.menu__foot {
+    display: flex;
+    justify-content: flex-end;
+    padding: 14px 24px 20px;
+    border-top: 1px solid var(--stroke);
+}
+.ghost {
+    padding: 8px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--stroke);
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.15s;
+}
+.ghost:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.2); }
+
+/* ------------------------------------------------------ animacoes */
+@keyframes critical {
+    0%, 100% { box-shadow: 0 0 0 1px rgba(255, 77, 109, 0.25); }
+    50% { box-shadow: 0 0 0 1px rgba(255, 77, 109, 0.75), 0 0 20px -6px var(--danger); }
+}
+@keyframes talk {
+    from { transform: scaleY(0.55); }
+    to { transform: scaleY(1); }
+}
+@keyframes pop {
+    from { opacity: 0; transform: scale(0.97) translateY(6px); }
+    to { opacity: 1; transform: none; }
+}
