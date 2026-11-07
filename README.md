@@ -4,7 +4,7 @@
 
 Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
 
-> **Status:** **F0, F1, F2, F2b, F4, F4b, F4c, F4d, F4e, F4g e F4h concluídas em bancada (01/11/2026); F4f (veículos) com garagem + loja + chaves instaladas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0**, **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`/`qbx_prison`/`ox_doorlock`** (polícia/cadeia), **`Renewed-Banking`** (banco), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos), **`qbx_spawn`/`qbx_properties`** (spawn/casas), **`qbx_hud`/`qbx_radialmenu`** (HUD/radial). **31 resources**, boot limpo, selftest **61/61**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
+> **Status:** **F4 inteira concluída em bancada (01/11/2026) — F0…F2b, F4, F4b…F4j; só falta o teste do jogador nas fases marcadas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0**, **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`/`qbx_prison`/`ox_doorlock`** (polícia/cadeia), **`Renewed-Banking`** (banco), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos), **`qbx_spawn`/`qbx_properties`** (spawn/casas), **`qbx_hud`/`qbx_radialmenu`** (HUD/radial), **`qbx_medical`** (saúde/morte), **`npwd`/`screenshot-basic`/`pma-voice`** (celular/voz). **35 resources**, boot limpo, selftest **68/68**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
 >
 > **Host de referência:** máquina de teste — Ubuntu LTS, 4 vCPU, RAM suficiente, disco suficiente.
 >
@@ -81,6 +81,8 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F4f | `qbx_garages` 1.1.4 + `qbx_vehicleshop` + `qbx_vehiclekeys` (garagem, loja, chave, placa) | **garagem, loja e chaves instaladas** (falta teste do jogador e CRLV) |
 | F4g | `qbx_properties` + `qbx_spawn` (casas e seletor de spawn) | **concluída em bancada** (falta testar comprar/entrar/decorar casa) |
 | F4h | `qbx_hud` + `qbx_radialmenu` | **concluída em bancada** (falta teste visual no jogo) |
+| F4i | `qbx_medical` (saúde/morte/laststand) | **concluída em bancada** (falta testar morte/última chance) |
+| F4j | `npwd` 3.16.0 + `screenshot-basic` + `pma-voice` (celular/voz) | **concluída em bancada** (ponte QBX e schema ok; foto/voz precisam de token externo) |
 | F5 | Hardening, backup, monitoramento, auditoria | pendente |
 | F6 | Documentação e publicação | pendente |
 | A1 | RAG local (`fivemkb`) + Ollama (`localai`) para desenvolvimento | **concluído** (corpus fase 1) |
@@ -95,9 +97,7 @@ compatibilidade — **não** são lacuna. `hardcap` é parado de propósito pelo
 
 | Resource | Para quê | Fase | Repo | Versão | Sem ele |
 |---|---|---|---|---|---|
-| `qbx_medical` | saúde/morte/laststand | opcional | `Qbox-project/qbx_medical` | `main` (sem release) | `qbx_core` restaura vida sozinho (`enableHealthInitialization`) |
-| `qbx_apartments` | apartamentos | opcional | `Qbox-project/qbx_apartments` | **arquivado** ("Unmaintained") | personagem nasce no spawn padrão |
-| `npwd` | celular | opcional | `project-error/npwd` | 3.16.0 | só o `qbx_vehicleshop` sente (notificação cai no fallback) |
+| `qbx_apartments` | apartamentos | opcional | `Qbox-project/qbx_apartments` | **arquivado** ("Unmaintained") | personagem nasce no seletor do `qbx_spawn` |
 
 `qbx_prison` saiu da lista em 01/11: instalado em `[qbox]/qbx_prison`
 (upstream **arquivado**, "Not Maintained"), com patch local
@@ -109,6 +109,10 @@ compatibilidade — **não** são lacuna. `hardcap` é parado de propósito pelo
 o `qbx_core` 1.24.1 (`@qbx_core/modules/utils.lua:10: nil` — o manifest antigo
 carrega `shared/locale.lua` e o módulo deprecado exige `modules/lib.lua`).
 Instalado o `main` (pós-refactor para `ox_lib` locale).
+
+`qbx_medical` e `npwd` saíram em 01/11 (F4i/F4j). O `npwd` trouxe junto
+`screenshot-basic` 1.0.1 e `pma-voice` 7.0.1 — sem eles o fxmanifest do celular
+não deixa o resource iniciar.
 
 ## Baseline em números (F0)
 
@@ -299,6 +303,11 @@ O script é **somente leitura**: não instala, não altera firewall e não abre 
   core 1.24.1); falta olhar a HUD e o radial (tecla `Z`) em jogo.
 - **F4f**: garagem, loja e chaves testadas em bancada; falta o teste do
   jogador do ciclo comprar → retirar → guardar.
+- **F4i**: `qbx_medical` no ar (sem SQL nem item). Falta testar dano,
+  sangramento, downed e laststand em jogo.
+- **F4j**: `npwd` 3.16.0 + `screenshot-basic` + `pma-voice` no ar, ponte QBX
+  inicializada e schema `npwd_*` importado. Falta abrir o celular (`F1`) em
+  jogo e decidir se entra token de upload (câmera/mensagem de voz).
 - Rotacionar a license key do portal Cfx.re: ela apareceu em uma saída de
   terminal durante o diagnóstico da F4. Trocar no `portal.cfx.re` e atualizar
   `secrets.cfg` (`fivem restart -y`). Não há motivo para manter a key atual.

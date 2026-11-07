@@ -96,6 +96,25 @@ add('recurso qbx_spawn', function() return started('qbx_spawn') end)
 add('recurso qbx_properties', function() return started('qbx_properties') end)
 add('recurso qbx_hud', function() return started('qbx_hud') end)
 add('recurso qbx_radialmenu', function() return started('qbx_radialmenu') end)
+add('recurso qbx_medical', function() return started('qbx_medical') end)
+add('recurso screenshot-basic', function() return started('screenshot-basic') end)
+add('recurso pma-voice', function() return started('pma-voice') end)
+add('recurso npwd', function() return started('npwd') end)
+add('banco: tabela npwd_messages', function() return tableExists('npwd_messages') end)
+add('banco: players.phone_number (npwd)', function()
+    local ok, count = pcall(function()
+        return MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.columns
+            WHERE table_schema = DATABASE() AND table_name = 'players'
+              AND column_name = 'phone_number']])
+    end)
+    return ok and (count or 0) == 1
+end)
+add('qbx_medical: export GetPlayerStatus registrado', function()
+    -- nao ha jogador no selftest, entao a chamada pode falhar por falta de
+    -- player; o que nao pode e falhar com "No such export".
+    local ok, err = pcall(function() return exports.qbx_medical:GetPlayerStatus(0) end)
+    return ok or not tostring(err):find('No such export')
+end)
 add('banco: tabela properties', function() return tableExists('properties') end)
 add('portas 13/14/15 da prisao no ox_doorlock', function()
     local ok, count = pcall(function()

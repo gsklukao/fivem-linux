@@ -278,3 +278,24 @@ Três portas criadas na tabela (IDs que o `qbx_prison` usa em
 de qb-doorlock da mesma região — **validar em jogo**: `/doorlock` perto do
 portão mostra/edita a porta mais próxima; se o modelo estiver errado, a porta
 não some do lugar e é só corrigir o `id` no banco.
+
+## 11) Hack do portão sem `mhacking` — 01/11/2026
+
+O `qbx_prison` chamava `mhacking:start` no hack do portão
+(`client/prisonbreak.lua:60-61`). O `mhacking` não tem upstream mantido (só
+reuploads de terceiros) e não estava instalado, então o portão ficava sem
+minigame: o progresso do `electronickit` terminava e nada acontecia.
+
+Trocado por `lib.skillCheck` do `ox_lib` (3 rodadas — fácil/média/difícil,
+teclas `WASD`), mantendo o mesmo contrato `onHackDone(sucesso)`:
+
+```lua
+onHackDone(lib.skillCheck({ 'easy', 'medium', 'hard' }, { 'w', 'a', 's', 'd' }))
+```
+
+Patch: `patches/qbx_prison-f4d1-skillcheck.patch` (aplicar depois do `-f4d`).
+O `TriggerEvent('mhacking:hide')` saiu junto.
+
+Validar em jogo: com `electronickit` + `gatecrack`, no portão 13/14/15, o
+skillcheck deve aparecer e, no sucesso, o portão abre (`ox_doorlock` ids
+13/14/15).
