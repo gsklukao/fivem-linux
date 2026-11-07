@@ -78,3 +78,52 @@ Started resource qbx_radialmenu          (sem WARN de deprecated utils)
 ```
 
 Selftest ganhou `recurso qbx_hud` e `recurso qbx_radialmenu`.
+
+## srv1_hud — HUD própria (07/11/2026)
+
+O `qbx_hud` foi substituído pelo `srv1_hud` (`resources/local/srv1_hud`).
+Motivos: o `qbx_hud` carrega **Vue 3 + Quasar + jQuery + FontAwesome por CDN**
+(4 requisições externas, HUD pisca/some sem rede) e o menu dele não cobre o
+que queríamos mostrar.
+
+| Item | Valor |
+|---|---|
+| `srv1_hud` | 1.0.0, MIT, `/opt/fivem/server-data/resources/[local]/srv1_hud` |
+| Blocos | vida, colete, fome, sede, veículo, voz, bússola/rua, minimapa |
+| NUI | vanilla (sem framework), fontes `.woff2` locais, SVG inline |
+| Menu | keybind `I` (`lib.addKeybind`) + `/hud`; KVP `srv1_hud:settings` |
+| Minimapa | `.ytd` copiados do `qbx_hud` (MIT) em `stream/` |
+| Patch | `patches/qbx_core-f4h-metabolismo-carencia.patch` |
+
+### Metabolismo (4h / carência 40 min / dano a cada 4 min)
+
+- `qbx_core/config/server.lua`: `hungerRate`/`thirstRate` de `4.2`/`3.8`
+  para **`2.0833`** → 100 → 0 em **4h** (`updateInterval = 5` min).
+- `qbx_core/config/client.lua`: `statusGraceSeconds = 2400` (40 min com
+  fome/sede zerada antes de doer), `statusDamageIntervalSeconds = 240`
+  (dano a cada 4 min, 10–20 HP).
+- `qbx_core/client/loops.lua`: o loop antigo tirava 5–10 HP **a cada 5 s**
+  assim que a fome zerava. Agora marca o instante em que cada stat zerou,
+  espera a carência e só então aplica o dano no intervalo configurado.
+
+### Verificação
+
+```
+Started resource srv1_hud          (sem erro/WARN no boot)
+[SELFTEST] OK    recurso srv1_hud
+[SELFTEST] resumo: 74/74 ok
+```
+
+Falta o teste visual do jogador: pills acima do minimapa, painel do veículo,
+bússola, menu `I` e troca quadrado/redondo.
+
+### Layout (revisado no F4p)
+
+- inferior esquerdo: minimapa (jogo);
+- inferior direito: cluster `[velocímetro com ponteiro] [4 vitais compactos]`
+  + marcha, combustível, motor e ícone de cinto (só dentro do carro);
+- superior esquerdo: voz (só barras, sem texto de modo);
+- superior centro: bússola + rua/bairro.
+
+Detalhes da revisão (ponteiro, cinto, dinheiro oculto) em
+`docs/_lab/f4p-hud-cinto-tela-cheia.md`.

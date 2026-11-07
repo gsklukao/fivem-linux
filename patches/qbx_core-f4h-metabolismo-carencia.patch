@@ -1,0 +1,93 @@
+diff -ruN a/client/loops.lua b/client/loops.lua
+--- a/client/loops.lua	2026-11-07 14:24:55.993236112 -0300
++++ b/client/loops.lua	2026-11-07 14:24:55.997496008 -0300
+@@ -1,17 +1,53 @@
+-local statusInterval = require 'config.client'.statusIntervalSeconds
++-- servidor-de-teste f4h: metabolismo com carencia.
++--
++-- Regra: fome/sede chegam a 0 em ~4h (config/server.lua). Depois disso
++-- o jogador tem statusGraceSeconds (40 min) para comer/beber antes de
++-- comecar a perder vida — e o dano sai a cada statusDamageIntervalSeconds
++-- (4 min), nao a cada 5 s. Da tempo de terminar o que estava fazendo.
++
++local config = require 'config.client'
++
++local statusInterval = config.statusIntervalSeconds
++local graceSeconds = config.statusGraceSeconds or 0
++local damageInterval = config.statusDamageIntervalSeconds or statusInterval
++local damageMin = config.statusDamageMin or 5
++local damageMax = config.statusDamageMax or 10
++
+ local playerState = LocalPlayer.state
++local zeroSince = { hunger = nil, thirst = nil }
++local nextDamageAt = 0
+ 
+ CreateThread(function()
+     local timeout = 1000 * statusInterval
++
+     while true do
+         Wait(timeout)
+ 
+-        if QBX.IsLoggedIn then
+-            if ((playerState.hunger or 0) <= 0 or (playerState.thirst or 0) <= 0) and not playerState.isDead then
++        if QBX.IsLoggedIn and not playerState.isDead then
++            local now = GetGameTimer()
++            local starving = false
++
++            for _, stat in ipairs({ 'hunger', 'thirst' }) do
++                if (playerState[stat] or 0) <= 0 then
++                    zeroSince[stat] = zeroSince[stat] or now
++                    if now - zeroSince[stat] >= graceSeconds * 1000 then
++                        starving = true
++                    end
++                else
++                    zeroSince[stat] = nil
++                end
++            end
++
++            if starving and now >= nextDamageAt then
++                nextDamageAt = now + (damageInterval * 1000)
++
+                 local currentHealth = GetEntityHealth(cache.ped)
+-                local decreaseThreshold = math.random(5, 10)
+-                SetEntityHealth(cache.ped, currentHealth - decreaseThreshold)
++                SetEntityHealth(cache.ped, currentHealth - math.random(damageMin, damageMax))
+             end
++        else
++            zeroSince.hunger = nil
++            zeroSince.thirst = nil
++            nextDamageAt = 0
+         end
+     end
+ end)
+diff -ruN a/config/client.lua b/config/client.lua
+--- a/config/client.lua	2026-11-07 14:24:55.991158400 -0300
++++ b/config/client.lua	2026-11-07 14:24:55.995415346 -0300
+@@ -1,5 +1,9 @@
+ return {
+     statusIntervalSeconds = 5, -- how often to check hunger/thirst status to remove health if 0.
++    statusGraceSeconds = 2400, -- servidor-de-teste f4h: 40 min de carencia com fome/sede zerada antes de tirar vida
++    statusDamageIntervalSeconds = 240, -- servidor-de-teste f4h: dano a cada 4 min (da tempo de terminar o que esta fazendo)
++    statusDamageMin = 10, -- servidor-de-teste f4h: dano minimo por tick
++    statusDamageMax = 20, -- servidor-de-teste f4h: dano maximo por tick
+     loadingModelsTimeout = 30000, -- Waiting time for ox_lib to load the models before throws an error, for low specs pc
+ 
+     pauseMapText = 'Powered by Qbox', -- Text shown above the map when ESC is pressed. If left empty 'FiveM' will appear
+diff -ruN a/config/server.lua b/config/server.lua
+--- a/config/server.lua	2026-11-07 14:24:55.991098513 -0300
++++ b/config/server.lua	2026-11-07 14:24:55.995333074 -0300
+@@ -12,8 +12,12 @@
+     },
+ 
+     player = {
+-        hungerRate = 4.2, -- Rate at which hunger goes down.
+-        thirstRate = 3.8, -- Rate at which thirst goes down.
++        -- servidor-de-teste f4h (srv1_hud): 100 -> 0 em 4h. O loop roda a cada
++        -- updateInterval (5 min), entao 100 / (240 / 5) = 2.0833.
++        -- A carencia de 40 min e o dano a cada 4 min ficam em
++        -- config/client.lua (statusGraceSeconds/statusDamage*).
++        hungerRate = 2.0833, -- Rate at which hunger goes down.
++        thirstRate = 2.0833, -- Rate at which thirst goes down.
+ 
+         ---@enum BloodType
+         bloodTypes = {
