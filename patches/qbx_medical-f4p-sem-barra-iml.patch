@@ -1,0 +1,8 @@
+--- a/client/dead.lua
++++ b/client/dead.lua
+@@ -31,2 +31,4 @@
+ local function startImlTransport()
+     if imlTransporting then return end
++    -- servidor-de-teste f4p: a tela de morte tem animacao propria de IML.
++    if GetResourceState('srv1_deathscreen') == 'started' then return end
+     imlTransporting = true

@@ -1,0 +1,29 @@
+--- a/client/laststand.lua
++++ b/client/laststand.lua
+@@ -80,6 +80,10 @@
+     OnDeath()
+ end
+ 
++-- servidor-de-teste f4o: a tela de morte (srv1_deathscreen) chama por export/evento.
++exports('GiveUpLastStand', giveUpLastStand)
++RegisterNetEvent('qbx_medical:client:giveUpLastStand', giveUpLastStand)
++
+ CreateThread(function()
+     while true do
+         Wait(0)
+--- a/client/dead.lua
++++ b/client/dead.lua
+@@ -117,6 +117,13 @@
+     end
+ end
+ 
++-- servidor-de-teste f4o: adiantar o transporte do IML (segurar E na tela de morte).
++RegisterNetEvent('qbx_medical:client:skipDeath', function()
++    if DeathState == sharedConfig.deathState.DEAD then
++        DeathTime = 0
++    end
++end)
++
+ function AllowRespawn()
+     allowRespawn = true
+ end

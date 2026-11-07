@@ -1,0 +1,207 @@
+--- a/config/client.lua
++++ b/config/client.lua
+@@ -36,7 +36,13 @@
+         walking = 15,
+     },
+     laststandReviveInterval = 360,
+-    deathTime = 300,
++    -- servidor-de-teste f4n: depois da parada o jogador volta ao cemiterio. 10 s so para a
++    -- transicao (segurar E por 5 s adianta).
++    deathTime = 10,
++    -- servidor-de-teste f4n: revive de jogador/EMS levanta ferido (nao cura). A cura total
++    -- fica no check-in do hospital e nos itens medicos.
++    woundedHealth = 150,
++    woundedBleedReduction = 1,
+ 
+     forceInjury = 35, -- Maximum amount of damage a player can take before limb damage & effects are forced to occur
+     healthDamage = 5, -- Minimum damage done to health before checking for injuries
+--- a/server/main.lua
++++ b/server/main.lua
+@@ -65,10 +65,11 @@
+ exports('ResetHungerAndThirst', resetHungerAndThirst)
+ 
+ ---@param player table|number
+-local function revivePlayer(player)
++---@param options? table `{ wounded = true }` levanta ferido em vez de curar tudo
++local function revivePlayer(player, options)
+     resetHungerAndThirst(player)
+     local target = type(player) == 'table' and player.PlayerData.source or player
+-    TriggerClientEvent('qbx_medical:client:playerRevived', target)
++    TriggerClientEvent('qbx_medical:client:playerRevived', target, options)
+ end
+ 
+ exports('Revive', revivePlayer)
+--- a/client/main.lua
++++ b/client/main.lua
+@@ -209,8 +209,9 @@
+     end
+ end)
+ 
+----Revives player, healing all injuries
+-RegisterNetEvent('qbx_medical:client:playerRevived', function()
++---Revives player. Com `options.wounded` levanta ferido (mantem lesoes) em vez de curar tudo.
++RegisterNetEvent('qbx_medical:client:playerRevived', function(options)
++    local wounded = type(options) == 'table' and options.wounded == true
+     if DeathState ~= sharedConfig.deathState.ALIVE then
+         local pos = GetEntityCoords(cache.ped, true)
+         NetworkResurrectLocalPlayer(pos.x, pos.y, pos.z, GetEntityHeading(cache.ped), true, false)
+@@ -219,14 +220,25 @@
+         EndLastStand()
+     end
+ 
++    StopImlTransport()
+     TriggerEvent('police:client:DeEscort')
+     SetEntityMaxHealth(cache.ped, 200)
+-    SetEntityHealth(cache.ped, 200)
++    SetEntityHealth(cache.ped, wounded and (config.woundedHealth or 150) or 200)
+     ClearPedBloodDamage(cache.ped)
+     SetPlayerSprint(cache.playerId, true)
+-    resetAllInjuries()
+-    ResetPedMovementClipset(cache.ped, 0.0)
++    if wounded then
++        -- Mantem as lesoes e o sangramento (so alivia um nivel) e zera os
++        -- contadores de desmaio para ele conseguir andar ate o hospital.
++        SetBleedLevel(math.max(0, BleedLevel - (config.woundedBleedReduction or 1)))
++        FadeOutTimer, BlackoutTimer = 0, 0
++        WeaponsThatDamagedPlayer = {}
++        ResetPedMovementClipset(cache.ped, 0.0)
++        MakePedLimp()
++    else
++        resetAllInjuries()
++        ResetPedMovementClipset(cache.ped, 0.0)
++    end
+     TriggerServerEvent('hud:server:RelieveStress', 100)
+-    exports.qbx_core:Notify(locale('info.healthy'), 'inform')
++    exports.qbx_core:Notify(locale(wounded and 'info.revived_wounded' or 'info.healthy'), 'inform')
+     LocalPlayer.state.invBusy = false
+ end)
+--- a/client/laststand.lua
++++ b/client/laststand.lua
+@@ -28,6 +28,7 @@
+         TaskPlayAnim(cache.ped, LastStandDict, 'exit', 1.0, 8.0, -1, 1, -1, false, false, false)
+     end
+     LaststandTime = 0
++    lib.hideTextUI()
+     TriggerServerEvent('qbx_medical:server:onPlayerLaststandEnd')
+ end
+ 
+@@ -64,6 +65,39 @@
+ 
+ local startLastStandLock = false
+ 
++-- servidor-de-teste f4n: desistir da parada (segurar E por 5 s) -> morte definitiva.
++-- O respawn do qbx_medical tem DeathTime = 0, entao cai direto no cemiterio.
++local GIVE_UP_HOLD_MS = 5000
++local giveUpHeldMs = 0
++
++local function giveUpLastStand()
++    if DeathState ~= sharedConfig.deathState.LAST_STAND then return end
++    giveUpHeldMs = 0
++    lib.hideTextUI()
++    EndLastStand()
++    logPlayerKiller()
++    DeathTime = 0
++    OnDeath()
++end
++
++CreateThread(function()
++    while true do
++        Wait(0)
++        if DeathState == sharedConfig.deathState.LAST_STAND then
++            if IsControlPressed(0, 38) then
++                giveUpHeldMs += GetFrameTime() * 1000
++                if giveUpHeldMs >= GIVE_UP_HOLD_MS then
++                    giveUpLastStand()
++                end
++            elseif giveUpHeldMs > 0 then
++                giveUpHeldMs = 0
++            end
++        elseif giveUpHeldMs > 0 then
++            giveUpHeldMs = 0
++        end
++    end
++end)
++
+ ---put player in last stand mode and notify EMS.
+ function StartLastStand(attacker, weapon)
+     if startLastStandLock then return end
+@@ -79,6 +113,7 @@
+     ResurrectPlayer()
+     SetEntityHealth(cache.ped, 150)
+     SetDeathState(sharedConfig.deathState.LAST_STAND)
++    lib.showTextUI(locale('info.give_up'), { position = 'left-center', icon = 'skull' })
+     PlayLastStandAnimation()
+     TriggerEvent('qbx_medical:client:onPlayerLaststand', attacker, weapon)
+     TriggerServerEvent('qbx_medical:server:onPlayerLaststand', attacker, weapon)
+--- a/client/dead.lua
++++ b/client/dead.lua
+@@ -24,6 +24,33 @@
+ 
+ exports('PlayDeadAnimation', playDeadAnimation)
+ 
++-- servidor-de-teste f4n: transicao "IML transportando o corpo". A barra de progresso e o
++-- corpo caido so aparecem para quem morreu (client-side), nao para os outros.
++local imlTransporting = false
++
++local function startImlTransport()
++    if imlTransporting then return end
++    imlTransporting = true
++
++    CreateThread(function()
++        if lib.progressActive() then lib.cancelProgress() end
++        lib.progressBar({
++            duration = math.max(1000, (config.deathTime or 10) * 1000),
++            label = locale('info.iml_transport'),
++            canCancel = false,
++            useWhileDead = true,
++            disable = { move = true, car = true, combat = true, mouse = false },
++        })
++        imlTransporting = false
++    end)
++end
++
++---Encerra o informativo do IML (chamado quando o jogador e revivido/respawna).
++function StopImlTransport()
++    imlTransporting = false
++    if lib.progressActive() then lib.cancelProgress() end
++end
++
+ ---put player in death animation and make invincible
+ function OnDeath(attacker, weapon)
+     SetDeathState(sharedConfig.deathState.DEAD)
+@@ -42,6 +69,7 @@
+     lib.requestAnimDict('veh@low@front_ps@idle_duck')
+     ResurrectPlayer()
+     playDeadAnimation()
++    startImlTransport()
+     SetEntityInvincible(cache.ped, true)
+     SetEntityHealth(cache.ped, GetEntityMaxHealth(cache.ped))
+     -- Establish the downed pose before other resources handle the death.
+--- a/locales/pt-br.json
++++ b/locales/pt-br.json
+@@ -17,7 +17,10 @@
+         "player_id": "ID do Jogador (pode estar vazio)",
+         "pain_level": "Definir o Nível de Dor Seu ou de um Jogador (Somente Admin)",
+         "kill": "Matar um Jogador ou Você Mesmo (Somente Admin)",
+-        "heal_player_a": "Curar um Jogador ou Você Mesmo (Somente Admin)"
++        "heal_player_a": "Curar um Jogador ou Você Mesmo (Somente Admin)",
++        "give_up": "Segure [E] por 5s para desistir e morrer",
++        "revived_wounded": "Você foi reanimado, mas continua ferido. Vá ao hospital ou use itens médicos.",
++        "iml_transport": "IML transportando o corpo..."
+     },
+     "states": {
+         "irritated": "irritado",
+--- a/locales/en.json
++++ b/locales/en.json
+@@ -17,7 +17,10 @@
+         "player_id": "Player ID (may be empty)",
+         "pain_level": "Set Yours or A Players Pain Level (Admin Only)",
+         "kill": "Kill A Player or Yourself (Admin Only)",
+-        "heal_player_a": "Heal A Player or Yourself (Admin Only)"
++        "heal_player_a": "Heal A Player or Yourself (Admin Only)",
++        "give_up": "Hold [E] for 5s to give up and die",
++        "revived_wounded": "You were revived, but you are still wounded. Go to a hospital or use medical items.",
++        "iml_transport": "IML transporting the body..."
+     },
+     "states": {
+         "irritated": "irritated",
