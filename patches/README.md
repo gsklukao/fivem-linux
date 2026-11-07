@@ -39,6 +39,8 @@ fivem restart -y
 | `qbx_prison-f4d.patch` | `Qbox-project/qbx_prison` @ `977634b` (main, repo **arquivado**) | (1) `ox_doorlock` opcional: sem o guard, concluir o hack do portao estourava (`exports.ox_doorlock` ausente) e a fuga ficava travada; (2) `RegisterShop('Canteen')` sai do escopo do arquivo e vira retry em `CreateThread` — o `ox_inventory` registra o export do modulo de lojas **depois** de "Started resource", então o `ensure qbx_prison` morria com `No such export RegisterShop`; (3) `locales/pt-br.json` novo (o upstream só tem `pt.json`, e o servidor roda `ox:locale "pt-br"`) |
 | `ox_inventory-f4d-prison-itens.patch` | `overextended/ox_inventory` (aplicar **depois** do `-f4c-itens`) | itens `electronickit` e `gatecrack`, exigidos pelo prisonbreak do `qbx_prison`: sem eles `Items().gatecrack.name` estoura (nil) ao chegar no portao |
 | `Renewed-Banking-f4e-locale.patch` | `Renewed-Scripts/Renewed-Banking` @ `v2.1.4` | `locales/pt-br.json` novo (o upstream só tem `pt.json`, pt-PT, e o servidor roda `ox:locale "pt-br"`): 92 chaves traduzidas, mesmas do `en.json` |
+| `qbx_spawn-f4g-locale.patch` | `Qbox-project/qbx_spawn` @ `v0.1.1` | `locales/pt-br.json` novo (o upstream só tem `pt.json`, pt-PT) |
+| `qbx_radialmenu-f4h-locale.patch` | `Qbox-project/qbx_radialmenu` @ `main` (pós-`v0.1.0`) | `locales/pt-br.json` novo. Além das chaves do `en.json`, inclui `error.not_in_vehicle` (usada no `client/main.lua` mas **ausente** do `en.json`) |
 
 ## Regra
 
