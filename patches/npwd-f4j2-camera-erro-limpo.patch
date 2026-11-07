@@ -1,0 +1,27 @@
+servidor-de-teste - npwd: camera responde erro em vez de estourar o timeout de 15 s
+resource: project-error/npwd @ 3.16.0 (dist/game/server/server.js ja buildado)
+
+Problema:
+  Se o screenshot-basic nao devolve imagem (falha de escrita em .tmp, jogador
+  desconectado, NUI bloqueada), o callback do npwd recebe `data` undefined e
+  estoura em `data.replace(...)`. A excecao morre dentro do callback async,
+  entao `resp()` nunca e chamado: o client espera 15 s ("npwd:UploadPhoto has
+  timed out after 15000 ms") e o laco do modo camera nao fecha, deixando o
+  jogador travado no celular/prancheta.
+
+Correcao: guarda no inicio do callback. Falha de captura agora devolve
+  {status:"error"} na hora, o celular fecha e a camera e liberada.
+
+--- a/dist/game/server/server.js
++++ b/dist/game/server/server.js
+@@ -53998,6 +53998,10 @@
+           quality: 0.85
+         },
+         async (_, data) => {
++          if (!data) {
++            photoLogger.error("screenshot-basic returned no data (captura falhou)");
++            return resp({ status: "error", errorMsg: "GENERIC_DB_ERROR" });
++          }
+           if (!fs2.existsSync(path3))
+             fs2.mkdirSync(path3);
+           let type;

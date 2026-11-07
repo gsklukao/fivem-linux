@@ -1,0 +1,42 @@
+--- /dev/null
++++ b/dist/game/client/srv1_preload.lua
+@@ -0,0 +1,39 @@
++-- servidor-de-teste: aquece o modelo do telefone quando o resource inicia.
++--
++-- O client do npwd pede o modelo dentro de openPhone() e so depois manda a
++-- NUI ficar visivel (SendNUIMessage "npwd:setVisibility"). No primeiro F1
++-- isso vira um RequestModel sincrono no meio da abertura: a tela demora e,
++-- com o modelo frio, o jogo ainda da um hitch.
++--
++-- Pedindo aqui, ~1 s depois do start (streaming ja ativo), a primeira
++-- abertura encontra HasModelLoaded() == true e nao bloqueia. O modelo
++-- continua carregado; o prop em si e criado normalmente no F1.
++
++CreateThread(function()
++    Wait(1000)
++
++    local model = GetConvarInt('NPWD_PROPS', 0) == 1
++        and 'dolu_npwd_phone' or 'prop_amb_phone'
++
++    local deadline = GetGameTimer() + 15000
++    RequestModel(model)
++
++    while not HasModelLoaded(model) and GetGameTimer() < deadline do
++        Wait(50)
++    end
++end)
++
++-- Rede de seguranca: se a camera do npwd travar (por exemplo, upload que
++-- estoura o timeout de 15 s e interrompe o laco do modo camera), o HUD e o
++-- radar ficam desligados e o jogador preso no celular. Este comando desfaz
++-- o estado visual.
++RegisterCommand('camfix', function()
++    DestroyMobilePhone()
++    CellCamActivate(false, false)
++    ClearHelp(true)
++    DisplayHud(true)
++    DisplayRadar(true)
++    SetNuiFocus(false, false)
++    SetNuiFocusKeepInput(false)
++    ClearPedTasks(PlayerPedId())
++end, false)

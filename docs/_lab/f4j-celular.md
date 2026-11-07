@@ -70,7 +70,7 @@ existia no schema do Qbox; o número em si vem de `charinfo.phone`
 
 | Chave | Antes | Depois | Por quê |
 |---|---|---|---|
-| `general.defaultLanguage` | `en` | `ptbr` | o bundle tem `apps/phone/src/locale/ptbr.json` (não é `pt-BR`) |
+| `general.defaultLanguage` | `en` | `pt` | a NUI (`ko.languages` do bundle 3.15.1) só aceita `pt`; `ptbr` não está na lista (só no mapa de traduções) e derrubava a NUI inteira |
 | `debug.sentryEnabled` | `true` | `false` | servidor LAN-only; sem telemetria saindo para a Sentry |
 | `debug.level` | `error` | `error` | deixado em `error` (em `info` loga cada query) |
 
@@ -93,6 +93,45 @@ já existente tenha o item, senão ninguém abre o celular.
 `pma-voice` sobe com os defaults (áudio 3D nativo desligado). Ajustes ficam em
 convars (`voice_useNativeAudio`, `voice_useSendingRangeOnly`,
 `voice_defaultVolume`, ...) quando você for calibrar com jogador.
+
+## Ajustes do projeto na NUI (07/11/2026)
+
+Três coisas que o release não traz e foram feitas sem recompilar o front
+(`patches/npwd-f4j1-icones-e-escala.patch`):
+
+| Item | Como |
+|---|---|
+| Ícones de marca | `dist/html/srv1-brand.css`: tile `#/twitter` = X (preto, X branco). O bundle só tem glifo `lucide` (`bird`). O app Browser foi **removido** (ver auditoria) e o Instagram entrou como app novo |
+| Tamanho | `dist/html/srv1-fit.js` limita a escala da `.Phone` a 86% da altura da tela (em 720p o padrão de 90% tomava a tela inteira). O zoom escolhido no app Ajustes continua valendo abaixo desse teto |
+| Zoom padrão | uma linha no bundle: `zoom` `90%` → `70%` |
+| 1º `F1` | `dist/game/client/srv1_preload.lua` aquece `prop_amb_phone` no start |
+
+## App Instagram (F4j2)
+
+`patches/npwd-f4j3-instagram.patch` + `resources/local/srv1_instagram`:
+tile na home, feed, post com foto, curtida, comentário, perfil e apagar o
+próprio post. Server-only, tabelas `srv1_ig_*`. Detalhes em
+`docs/_lab/f4j2-instagram.md`.
+
+## Auditoria do celular (F4j3)
+
+O que é necessário, o que saía para a internet e o que foi removido
+(app Browser) está em `docs/_lab/f4j3-auditoria-celular.md`. Resumo: sobrou
+só o Fivemanage como destino externo (upload/exibição de foto).
+
+## Pendência: foto e mensagem de voz
+
+A câmera responde **“No upload token found!”** porque o `photo.service` do npwd
+exige `set SCREENSHOT_BASIC_TOKEN` (Fivemanage) e a mensagem de voz exige
+`set NPWD_AUDIO_TOKEN`. Sem token o resto do celular funciona.
+
+Caminhos possíveis:
+
+1. **Fivemanage** (oficial do npwd): conta grátis → API key → `SCREENSHOT_BASIC_TOKEN`.
+   As imagens viram URL `https://` e passam pelo filtro `imageSafety` sem ajuste.
+2. **Servidor local**: o npwd aceita qualquer `images.url` (multipart → JSON
+   `{url}`), mas a NUI roda em `https://cfx-nui-npwd`, então uma URL `http://`
+   do LAN é bloqueada por *mixed content* no CEF. Só valeria com TLS de verdade.
 
 ## Verificação
 

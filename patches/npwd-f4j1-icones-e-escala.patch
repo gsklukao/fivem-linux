@@ -1,0 +1,124 @@
+servidor-de-teste - npwd: icones de marca (X), escala do telefone e zoom padrao
+resource: project-error/npwd @ 3.16.0 (dist ja buildado)
+aplicar depois de npwd-f4j-config.patch e npwd-f4j-preload-modelo.patch
+
+mudancas:
+ 1. dist/html/srv1-brand.css (novo)  -> tile #/twitter = X (preto, X branco)
+ 2. dist/html/srv1-fit.js    (novo)  -> limita a escala do telefone a 86% da altura
+ 3. dist/html/index.html             -> carrega os dois acima
+ 4. dist/html/assets/index-ebf41f23.js -> zoom padrao 90% -> 70% (sed abaixo)
+
+Os seletores do srv1-brand.css sao estruturais (a[href] > button > span > div)
+porque as classes .jssNN do MUI sao geradas na montagem e mudam de numero
+quando a lista de apps muda.
+
+(4) e uma linha no bundle minificado (ocorrencia unica), aplicada por sed:
+    sed -i 's/zoom:{label:"90%",value:.9}/zoom:{label:"70%",value:.7}/' \
+        dist/html/assets/index-ebf41f23.js
+
+---------------------------------------------------------------------------
+
+--- /dev/null
++++ b/dist/html/srv1-brand.css
+@@ -0,0 +1,25 @@
++/* ============================================================================
++ * servidor-de-teste — icones de marca de verdade nos apps do NPWD
++ *
++ * O bundle desenha um glifo generico do lucide (bird, chrome) dentro do tile
++ * do app. Aqui o tile (#/twitter) vira o X de verdade.
++ *
++ * Os seletores sao estruturais (a[href] > button > span > div): as classes
++ * .jssNN do MUI sao geradas na montagem e mudam de numero quando a lista de
++ * apps muda, entao nao servem de ancora.
++ *
++ * #/instagram nao esta aqui: o tile dele e pintado pelo srv1-instagram.js
++ * (precisa de um no filho para o glifo).
++ * ========================================================================== */
++
++a[href="#/twitter"] > button > span > div {
++    background: #000 !important;
++    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' d='M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z'/%3E%3C/svg%3E") !important;
++    background-repeat: no-repeat !important;
++    background-position: center !important;
++    background-size: 52% !important;
++}
++
++a[href="#/twitter"] > button > span > div > svg {
++    display: none !important;
++}
+
+--- /dev/null
++++ b/dist/html/srv1-fit.js
+@@ -0,0 +1,59 @@
++/* ============================================================================
++ * servidor-de-teste — o telefone nao pode passar da tela
++ *
++ * O npwd usa altura fixa (~720 px de conteudo + moldura) e escala por um
++ * "zoom" (padrao 90%). Em tela baixa (720p, ou Windows com escala de DPI)
++ * isso toma a tela inteira.
++ *
++ * Aqui a escala escolhida pelo jogador (Config do npwd / app Ajustes) e
++ * mantida, mas limitada ao que cabe em 86% da altura da janela. Roda no
++ * NUI, sem tocar no bundle.
++ * ========================================================================== */
++
++(function () {
++    'use strict';
++
++    var MAX_RATIO = 0.86;  // fracao maxima da altura da tela
++    var phone = null;
++
++    function clamp() {
++        if (!phone) return;
++
++        var match = /scale\(([\d.]+)\)/.exec(phone.style.transform || '');
++        if (!match) return;
++
++        var want = parseFloat(match[1]) || 1;
++        var natural = phone.getBoundingClientRect().height / want;
++        if (natural < 300) return; // ainda nao mediu (oculto/sem layout)
++
++        var fit = (window.innerHeight * MAX_RATIO) / natural;
++        var max = Math.min(want, fit);
++
++        if (want - max > 0.005) {
++            phone.style.transform =
++                (phone.style.transform.replace(/scale\([\d.]+\)/, '') || '') +
++                ' scale(' + max.toFixed(3) + ')';
++        }
++    }
++
++    function attach() {
++        var el = document.querySelector('.Phone');
++        if (!el) return false;
++        if (el === phone) return true;
++
++        phone = el;
++        new MutationObserver(clamp).observe(el, {
++            attributes: true,
++            attributeFilter: ['style'],
++        });
++        clamp();
++        return true;
++    }
++
++    var tries = 0;
++    var timer = setInterval(function () {
++        if (attach() || ++tries > 40) clearInterval(timer);
++    }, 250);
++
++    window.addEventListener('resize', clamp);
++}());
+
+--- a/dist/html/index.html
++++ b/dist/html/index.html
+@@ -18,6 +18,9 @@
+     <link rel="modulepreload" crossorigin href="./assets/__federation_shared_@emotion/react-9ce1628c.js">
+     <link rel="modulepreload" crossorigin href="./assets/setPrototypeOf-15ee5953.js">
+     <link rel="stylesheet" href="./assets/index-b0f1ff4a.css">
++    <!-- servidor-de-teste: icones de marca + limite de escala do telefone -->
++    <link rel="stylesheet" href="./srv1-brand.css">
++    <script src="./srv1-fit.js"></script>
+   </head>
+   <body>
+     <div id="root"></div>

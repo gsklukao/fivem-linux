@@ -9,8 +9,8 @@
   `phone` do `starterItems` do core).
 - Decisão: usar `set npwd:framework qbx` (sem editar o bloco `database` do
   `config.json`) e deixar `PhoneAsItem.enabled = false` — o celular abre por
-  `F1`/`/phone` para todos. `defaultLanguage = ptbr` e Sentry desligado
-  (servidor LAN-only).
+  `F1`/`/phone` para todos. `defaultLanguage = pt` (a NUI não aceita `ptbr`)
+  e Sentry desligado (servidor LAN-only).
 - Consequência: ninguém fica sem celular, mas o item `phone` do inventário é
   decorativo até alguém implementar o export `HasPhone` **e** distribuir o
   item para os personagens existentes. Câmera e mensagem de voz seguem
