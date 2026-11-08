@@ -296,8 +296,13 @@ function renderShop(d) {
 
   $("#shop-title").textContent = shop.label;
   $("#shop-sub").textContent = shop.owned
-    ? `Dono: ${shop.ownerName || "—"} · caixa ${brl(shop.balance)}`
+    ? `Dono: ${shop.ownerName || "—"} · Nível ${shop.level || 1} (${shop.levelLabel || "Bronze"}) · caixa ${brl(shop.balance)}`
     : `À venda por ${brl(shop.price)}`;
+
+  $("#shop-xp").innerHTML = shop.owned
+    ? `<div class="xp-bar"><i style="width:${shop.progress || 0}%"></i></div>
+       <small class="sub">XP ${shop.xp || 0}${shop.nextXp ? ` / ${shop.nextXp}` : " (máximo)"}</small>`
+    : "";
 
   const actions = [];
 
@@ -700,7 +705,7 @@ window.addEventListener("message", (ev) => {
     dyno: { hp: 291, rpm: 4250, at: "2026-11-08 21:00:00" },
     classTarget: { label: "Street", min: 12.5, max: 14.5 },
     stock: [
-      { key: "engine", label: "Motor", qty: 4, max: 12 },
+      { key: "engine", label: "Motor", qty: 4, max: 16 },
       { key: "turbo", label: "Turbo", qty: 2, max: 12 },
       { key: "transmission", label: "Câmbio", qty: 5, max: 12 },
       { key: "brakes", label: "Freio", qty: 6, max: 12 },
@@ -723,7 +728,11 @@ window.addEventListener("message", (ev) => {
         { key: "finalDrive", label: "Diferencial", value: 0, min: -3, max: 3, desc: "Diferencial: aceleração x velocidade final." },
       ],
     },
-    shop: { id: "lsia", label: "Oficina SRV1 — LSIA", price: 250000, cut: 0.6, ownerName: "Vini DR", owned: true, mine: true, balance: 18400 },
+    shop: {
+      id: "lsia", label: "Oficina SRV1 — LSIA", price: 250000, cut: 0.65,
+      ownerName: "Vini DR", owned: true, mine: true, balance: 18400,
+      level: 2, levelLabel: "Prata", xp: 420, nextXp: 1000, progress: 60, maxStock: 16,
+    },
     parts: [
       { key: "engine", label: "Motor", level: 2, max: 4, wear: 18, repairCost: 2160, upgradeCost: 20000 },
       { key: "turbo", label: "Turbo", level: 0, max: 1, wear: 0, repairCost: 0, upgradeCost: 12000 },
@@ -765,7 +774,7 @@ window.addEventListener("message", (ev) => {
     dyno: { hp: 291, rpm: 4250, at: "2026-11-08 21:00:00" },
     classTarget: { label: "Street", min: 12.5, max: 14.5 },
     stock: [
-      { key: "engine", label: "Motor", qty: 4, max: 12 },
+      { key: "engine", label: "Motor", qty: 4, max: 16 },
       { key: "turbo", label: "Turbo", qty: 2, max: 12 },
       { key: "transmission", label: "Câmbio", qty: 5, max: 12 },
       { key: "brakes", label: "Freio", qty: 6, max: 12 },
@@ -788,7 +797,11 @@ window.addEventListener("message", (ev) => {
         { key: "finalDrive", label: "Diferencial", value: 0, min: -3, max: 3, desc: "Diferencial: aceleração x velocidade final." },
       ],
     },
-    shop: { id: "lsia", label: "Oficina SRV1 — LSIA", price: 250000, cut: 0.6, ownerName: "Vini DR", owned: true, mine: true, balance: 18400 },
+    shop: {
+      id: "lsia", label: "Oficina SRV1 — LSIA", price: 250000, cut: 0.65,
+      ownerName: "Vini DR", owned: true, mine: true, balance: 18400,
+      level: 2, levelLabel: "Prata", xp: 420, nextXp: 1000, progress: 60, maxStock: 16,
+    },
     fee: 0.05,
     minPrice: 1000,
     maxPrice: 50000000,

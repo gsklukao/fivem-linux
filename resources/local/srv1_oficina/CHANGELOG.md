@@ -1,5 +1,11 @@
 # Changelog — srv1_oficina
 
+## 0.13.0 — 2026-11-08
+
+- Progressão da oficina: XP por serviço e níveis Bronze/Prata/Ouro/Platina.
+- Nível aumenta estoque máximo e repasse; painel mostra XP e barra.
+- Migration 020.
+
 ## 0.12.0 — 2026-11-08
 
 - Estoque por peça e por oficina (`srv1_shop_stock`, migration 019).

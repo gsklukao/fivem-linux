@@ -361,6 +361,53 @@ local function findShop(shopId)
     return Oficina.shops and Oficina.shops[1] or nil
 end
 
+local function levelConfig(xp)
+    local cfg = Oficina.shopLevels[1]
+    for _, level in ipairs(Oficina.shopLevels) do
+        if xp >= level.xp then cfg = level end
+    end
+    return cfg
+end
+
+local function levelInfo(owner)
+    local xp = tonumber(owner and owner.xp) or 0
+    local cfg = levelConfig(xp)
+    local nextCfg = nil
+
+    for _, level in ipairs(Oficina.shopLevels) do
+        if level.xp > cfg.xp then nextCfg = level break end
+    end
+
+    local progress = 100
+    if nextCfg then
+        progress = clamp(math.floor(((xp - cfg.xp) / (nextCfg.xp - cfg.xp)) * 100.0), 0, 100)
+    end
+
+    return {
+        level = cfg.level,
+        label = cfg.label,
+        xp = xp,
+        nextXp = nextCfg and nextCfg.xp or nil,
+        progress = progress,
+        maxStock = cfg.maxStock,
+        cut = cfg.cut,
+    }
+end
+
+local function addShopXp(shopId, amount)
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shopId })
+    if not owner then return end
+
+    local xp = (tonumber(owner.xp) or 0) + amount
+    local cfg = levelConfig(xp)
+
+    MySQL.update.await(
+        'UPDATE srv1_shop_owners SET xp = ?, level = ? WHERE shop_id = ?',
+        { xp, cfg.level, shopId }
+    )
+end
+
 local function shopState(shopId, src)
     local shop = findShop(shopId)
     if not shop then return nil end
@@ -368,16 +415,23 @@ local function shopState(shopId, src)
     local owner = MySQL.single.await(
         'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
     local p = playerData(src)
+    local info = owner and levelInfo(owner) or nil
 
     return {
         id = shop.id,
         label = shop.label,
         price = shop.price,
-        cut = shop.cut,
+        cut = info and info.cut or shop.cut,
         ownerName = owner and owner.owner_name or nil,
         owned = owner ~= nil,
         mine = (owner and p and owner.citizenid == p.citizenid) or false,
         balance = owner and tonumber(owner.balance) or 0,
+        level = info and info.level or 0,
+        levelLabel = info and info.label or 'Sem dono',
+        xp = info and info.xp or 0,
+        nextXp = info and info.nextXp or nil,
+        progress = info and info.progress or 0,
+        maxStock = info and info.maxStock or Oficina.stock.max,
     }
 end
 
@@ -424,7 +478,7 @@ local function creditShop(shopId, amount)
         'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
     if not owner then return end
 
-    local cut = math.floor(amount * (shop.cut or 0.5))
+    local cut = math.floor(amount * (levelInfo(owner).cut or shop.cut or 0.5))
     if cut <= 0 then return end
 
     MySQL.update.await(
@@ -490,7 +544,7 @@ local function loadVehicle(src, plate, shopId)
                 key = part,
                 label = cfg.label,
                 qty = stock[part] or 0,
-                max = Oficina.stock.max,
+                max = (data.shop and data.shop.maxStock) or Oficina.stock.max,
             }
         end
     end
@@ -659,6 +713,7 @@ lib.callback.register('srv1_oficina:upgrade', function(src, plate, part, shopId)
     addPurchase(p, plate, 'upgrade', part, cost)
 
     creditShop(shopId, cost)
+    addShopXp(shop.id, 25)
 
     local data, err = loadVehicle(src, plate, shopId)
     if not data then return { ok = false, msg = err or 'erro' } end
@@ -1169,6 +1224,7 @@ lib.callback.register('srv1_oficina:dynoStart', function(src, plate, shopId)
     ]], { hp, peakRpm, plate })
 
     creditShop(shop.id, cost)
+    addShopXp(shop.id, 10)
 
     return {
         ok = true,
@@ -1199,7 +1255,8 @@ lib.callback.register('srv1_oficina:shopRestock', function(src, shopId, part, pl
     ensureStock(shop.id)
     local stock = stockOf(shop.id)
     local current = stock[part] or 0
-    local add = math.min(Oficina.stock.restockQty, Oficina.stock.max - current)
+    local maxStock = (levelInfo(owner).maxStock or Oficina.stock.max)
+    local add = math.min(Oficina.stock.restockQty, maxStock - current)
 
     if add <= 0 then return { ok = false, msg = 'estoque cheio' } end
 
@@ -1223,6 +1280,8 @@ lib.callback.register('srv1_oficina:shopRestock', function(src, shopId, part, pl
         INSERT INTO srv1_shop_ledger (shop_id, citizenid, kind, amount)
         VALUES (?, ?, 'restock', ?)
     ]], { shop.id, p.citizenid, -cost })
+
+    addShopXp(shop.id, 5)
 
     local data = loadVehicle(src, plate, shop.id)
     if not data then return { ok = false, msg = 'erro ao recarregar' } end

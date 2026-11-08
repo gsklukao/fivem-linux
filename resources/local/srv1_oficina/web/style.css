@@ -225,3 +225,7 @@ td.bad { color: var(--red); }
 .service-box h3 { font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
 .service-bar { height: 8px; background: #0b0e14; border-radius: 8px; overflow: hidden; }
 .service-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff3b30, #ffb020); }
+
+.xp-bar { height: 8px; border-radius: 8px; background: #0b0e14; overflow: hidden; }
+.xp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff3b30, #ffb020); }
+#shop-xp small { display: block; margin-top: 6px; }
