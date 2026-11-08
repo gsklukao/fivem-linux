@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.6.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.7.0**.
 
 ## Instalação
 
@@ -67,6 +67,14 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
   `owners`; registra `transfer` no histórico.
 - Usado pela **aposta de carro** da arrancada (pink slip) e disponível para outros sistemas.
 - Bloqueia carro com anúncio ativo no mercado.
+
+## Economia da oficina
+
+- Cada oficina tem preço (`config.shops`) e pode ser comprada por um jogador **presente no
+  local**, pagando do banco.
+- O dono recebe **60%** de cada reparo/upgrade no caixa da oficina.
+- O caixa acumula e o dono saca no local (`Sacar`); tudo fica em `srv1_shop_ledger`.
+- Painel mostra dono, caixa, "Sua oficina" e "Comprar oficina" quando está à venda.
 
 ## Dados
 

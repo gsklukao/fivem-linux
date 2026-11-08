@@ -37,7 +37,7 @@ local function spawnNpc(cfg)
                     notify('Entre em um veiculo para abrir o painel.', 'error')
                     return
                 end
-                TriggerEvent('srv1_oficina:open', GetVehicleNumberPlateText(veh))
+                TriggerEvent('srv1_oficina:open', GetVehicleNumberPlateText(veh), cfg.id)
             end,
         },
     })
