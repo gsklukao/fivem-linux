@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.13.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.14.0**.
 
 ## Instalação
 
@@ -123,6 +123,8 @@ orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estour
 
 - Aba **Mercado** no painel: anúncios ativos, "Anunciar carro atual" (preço + descrição) e
   "Meus anúncios" com cancelamento.
+- **Negociação**: o comprador envia uma oferta (abaixo do preço) e o vendedor aceita ou
+  recusa; aceitar executa a venda no valor da oferta.
 - **Compra**: valida vendedor online, saldo no banco e dono da placa; transfere
   `player_vehicles.citizenid`, o build e incrementa donos; cobra 5% de taxa.
 - Histórico ganha a entrada `sale`.

@@ -1,5 +1,12 @@
 # Changelog — srv1_oficina
 
+## 0.14.0 — 2026-11-08
+
+- Ofertas no mercado de carros (negociação abaixo do preço).
+- Vendedor aceita/recusa; aceite executa a venda no valor da oferta.
+- Ofertas pendentes contam no painel do vendedor.
+- Migration 021.
+
 ## 0.13.0 — 2026-11-08
 
 - Progressão da oficina: XP por serviço e níveis Bronze/Prata/Ouro/Platina.

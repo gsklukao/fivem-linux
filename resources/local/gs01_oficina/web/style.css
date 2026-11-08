@@ -229,3 +229,8 @@ td.bad { color: var(--red); }
 .xp-bar { height: 8px; border-radius: 8px; background: #0b0e14; overflow: hidden; }
 .xp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff3b30, #ffb020); }
 #shop-xp small { display: block; margin-top: 6px; }
+
+.offer-input {
+  width: 92px; background: var(--panel); border: 1px solid var(--line);
+  color: var(--txt); border-radius: 8px; padding: 6px 8px; font-size: 11px;
+}
