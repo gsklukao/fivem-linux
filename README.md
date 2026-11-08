@@ -87,7 +87,7 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F4j3 | Celular enxuto: **Browser removido**, **Instagram local** (`srv1_instagram`), ícones de marca e escala 70% | **concluída em bancada** (patches `f4j1`/`f4j3`/`f4j5`; falta testar em jogo) |
 | F4j4 | **WhatsApp local** (`srv1_whatsapp`): conversas, texto/foto, leitura e **chamada de voz** pelo `pma-voice` | **concluída em bancada** (patch `f4j4`, selftest 79/79; falta teste com 2 personagens) |
 | F4k | Alcance único de **3 m** para toda interação (`ox_target`, convar `ox_target:maxDistance`) | **aplicado** (patch `f4k`, restart ok — falta teste visual do jogador) |
-| F4l | Painel de admin `mri_Qadmin` 1.42.1 (jogadores, veículos, itens, grupos/ACE, logs) | **instalado em bancada** (tabelas criadas; falta abrir `/adm` no jogo) |
+| F4l | Painel de admin `mri_Qadmin` 1.42.1 (jogadores, veículos, itens, grupos/ACE, logs) | **instalado em bancada** (tabelas criadas; grupos de staff separados por segurança — `god`/`staff_admin`/`staff_mod`/`staff_support`; falta abrir `/adm` no jogo) |
 | F4m | `qbx_ambulancejob` 1.0.0 + interior do Pillbox (`srv1_hospital_ipl`) + `/god` no painel | **instalado em bancada** (revive/respawn e `/god`; falta testar morte → desmaiado → respawn) |
 | F4n | Morte em dois estágios: parada de **360 s** (desistir com E), revive de médico **ferido**, transição "IML transportando" e respawn no **cemitério** com os itens numa **bolsa** (5 min) | **aplicado** (patches `f4n`; falta teste em jogo) |
 | F4o | Tela de morte NUI (`srv1_deathscreen`): trava controles, telefone, voz e interação; **E** = desistir (parada) / adiantar o IML | **aplicado** (patch `f4o`; falta teste em jogo) |
