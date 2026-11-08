@@ -1,0 +1,21 @@
+servidor-de-teste - mri_Qadmin: cargo de staff "coord" (nivel Z3)
+resource: mri_Qadmin 1.42.1
+aplicar depois de mri_Qadmin-f4l-config.patch / -f4l-exports / -f4m-revive-god
+
+O painel so conhecia os cargos admin, mod e support em STAFF_ROLES. Sem esta
+linha, /staff <id> add coord nao encontra o grupo coord_Z3 (StaffGroupFor exige
+um grupo ligado a group.coord) e /staff <id> rem nao remove o cargo coord
+(StaffRoleGroups so varre admin/mod/support). O grupo em si e criado pela
+migration 005-qadmin-niveis-z.sql.
+
+---------------------------------------------------------------------------
+--- a/server/permissions.lua
++++ b/server/permissions.lua
+@@ -649,6 +649,7 @@
+ 
+ local STAFF_ROLES = {
+     admin = { label = 'Admin do servidor', description = 'Recebe o cargo group.admin do servidor (todos os comandos e o painel inteiro)' },
++    coord = { label = 'Coordenacao', description = 'Recebe o cargo group.coord do servidor (painel, sem comandos de console)' },
+     mod = { label = 'Moderador', description = 'Recebe o cargo group.mod do servidor' },
+     support = { label = 'Suporte', description = 'Recebe o cargo group.support do servidor' },
+ }

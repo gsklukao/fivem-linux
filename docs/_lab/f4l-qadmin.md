@@ -87,13 +87,14 @@ Mantido `Config.Dealership = "mri"` (estoque via `qbx_vehicleshop`),
 | Noclip | `/nc` ou tecla **9** |
 | Coordenadas | `/cds`, `/vec3`, `/vec4`, `/heading` |
 | Master (primeiro acesso) | console: `setmaster <id>` — ou já é master quem tem ACE `admin`/`god` |
-| Dar cargo de staff | `/staff <id> add admin\|mod\|support` (usa o grupo já semeado — ver `f4l1-grupos-staff.md`) |
+| Dar cargo de staff | `/staff <id> add admin\|coord\|mod\|support` (usa o grupo já semeado — ver `f4l1-grupos-staff.md`) |
 
 O dono já está em `group.admin` (`add_principal` no fim do `server.cfg`), então
 `Config.AceMaster = true` o torna **master** sem precisar de `setmaster`.
 
-Os cargos de staff (`staff_admin`/`staff_mod`/`staff_support`) já vêm com
-permissões separadas por segurança: ver `docs/_lab/f4l1-grupos-staff.md`.
+Os cargos de staff vêm em níveis `_Z1`..`_Z5` (`Suporte_Z1`, `Moderador_Z2`,
+`Coordenacao_Z3`, `Admin_Z4`, `Dono_Z5`) com permissões separadas por segurança:
+ver `docs/_lab/f4l1-grupos-staff.md`.
 
 ## 6. Limitações conhecidas
 
