@@ -12,6 +12,12 @@ local function notify(text, kind)
     })
 end
 
+local function vehiclePlate()
+    local veh = GetVehiclePedIsIn(PlayerPedId(), false)
+    if veh == 0 then return nil end
+    return GetVehicleNumberPlateText(veh)
+end
+
 local function vehicleLabel()
     local ped = PlayerPedId()
     local veh = GetVehiclePedIsIn(ped, false)
@@ -92,7 +98,7 @@ openMenu = function()
             icon = 'user-plus',
             onSelect = function()
                 CreateThread(function()
-                    local ok, msg = lib.callback.await('srv1_arrancada:join', false, vehicleLabel())
+                    local ok, msg = lib.callback.await('srv1_arrancada:join', false, vehicleLabel(), vehiclePlate())
                     notify(msg or (ok and 'inscrito' or 'falhou'), ok and 'success' or 'error')
                     if ok then openMenu() end
                 end)

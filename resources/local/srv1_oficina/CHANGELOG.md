@@ -1,5 +1,13 @@
 # Changelog — srv1_oficina
 
+## 0.3.0 — 2026-11-08
+
+- Peças com desgaste por bateria (motor, turbo, câmbio, freio, suspensão, pneu).
+- Reparo e upgrade pagos no banco, com registro em `srv1_shop_purchases`.
+- Export `addWear(placa, runs)` chamado pela arrancada ao fim de cada corrida.
+- Painel com tabela de peças, desgaste, custo de reparo/upgrade e saldo do banco.
+- Migration 012 (`plate` em entries + purchases).
+
 ## 0.2.0 — 2026-11-08
 
 - Ponto físico da oficina (NPC + blip) em LSIA e Sandy.

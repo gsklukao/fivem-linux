@@ -51,6 +51,18 @@ RegisterNUICallback('load', function(data, cb)
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
+RegisterNUICallback('repair', function(data, cb)
+    local res = lib.callback.await('srv1_oficina:repair', false, currentPlate, data and data.part)
+    if res and res.ok then applyToVehicle(res) end
+    cb(res or { ok = false, msg = 'sem resposta do servidor' })
+end)
+
+RegisterNUICallback('upgrade', function(data, cb)
+    local res = lib.callback.await('srv1_oficina:upgrade', false, currentPlate, data and data.part)
+    if res and res.ok then applyToVehicle(res) end
+    cb(res or { ok = false, msg = 'sem resposta do servidor' })
+end)
+
 RegisterNUICallback('setInjection', function(data, cb)
     local plate = (data and data.plate) or currentPlate
     local res = lib.callback.await('srv1_oficina:setInjection', false, plate, data and data.map)

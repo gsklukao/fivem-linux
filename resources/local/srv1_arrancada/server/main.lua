@@ -267,6 +267,13 @@ onRunDone = function(ev, run, result)
         end
     end
 
+    local function applyWear(entry)
+        if not entry or not entry.plate or entry.plate == '' then return end
+        pcall(function() exports.srv1_oficina:addWear(entry.plate, 1) end)
+    end
+    applyWear(entryA)
+    applyWear(entryB)
+
     if ev.mode ~= 'test' then
         local function tryRecord(entry, lane)
             if not entry or not lane or not lane.et or lane.foul or lane.dnf then return end
@@ -714,7 +721,7 @@ lib.callback.register('srv1_arrancada:state', function(src)
     }
 end)
 
-lib.callback.register('srv1_arrancada:join', function(src, vehicle)
+lib.callback.register('srv1_arrancada:join', function(src, vehicle, plate)
     if not active or active.status ~= 'entries_open' then return false, 'inscricoes fechadas' end
 
     local p = playerData(src)
@@ -723,10 +730,15 @@ lib.callback.register('srv1_arrancada:join', function(src, vehicle)
     if #entryList(active) >= Arrancada.limits.maxEntries then return false, 'lotado' end
 
     local label = tostring(vehicle or 'n/d'):sub(1, 64)
-    local id = DB.addEntry(active.id, p.citizenid, p.name, label)
+    local plateStr = tostring(plate or ''):gsub('%s+$', ''):upper():sub(1, 15)
+
+    local id = DB.addEntry(active.id, p.citizenid, p.name, label, plateStr)
     if not id then return false, 'erro ao inscrever' end
 
-    local e = { id = tonumber(id), citizenid = p.citizenid, name = p.name, vehicle = label, status = 'confirmed' }
+    local e = {
+        id = tonumber(id), citizenid = p.citizenid, name = p.name,
+        vehicle = label, plate = plateStr, status = 'confirmed',
+    }
     active.entries[e.id] = e
     active.byCitizen[e.citizenid] = e
 

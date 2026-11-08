@@ -37,11 +37,11 @@ function DB.setEventStatus(id, status)
     return MySQL.update.await('UPDATE srv1_drag_events SET status = ? WHERE id = ?', { status, id })
 end
 
-function DB.addEntry(eventId, citizenid, name, vehicle)
+function DB.addEntry(eventId, citizenid, name, vehicle, plate)
     local ok, id = pcall(function()
         return MySQL.insert.await(
-            'INSERT INTO srv1_drag_entries (event_id, citizenid, name, vehicle) VALUES (?, ?, ?, ?)',
-            { eventId, citizenid, name, vehicle }
+            'INSERT INTO srv1_drag_entries (event_id, citizenid, name, vehicle, plate) VALUES (?, ?, ?, ?, ?)',
+            { eventId, citizenid, name, vehicle, plate }
         )
     end)
     if not ok then return nil end
