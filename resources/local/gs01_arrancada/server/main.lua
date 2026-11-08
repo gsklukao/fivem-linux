@@ -3,6 +3,7 @@
 math.randomseed(os.time())
 
 local active = nil
+local activeSeries = nil
 local onRunDone
 
 -- ---------------------------------------------------------------- utilidades
@@ -117,6 +118,8 @@ local function loadEvent(id)
         mode = row.mode,
         class = row.class,
         status = row.status,
+        seriesId = row.series_id and tonumber(row.series_id) or nil,
+        stageNo = tonumber(row.stage_no) or 0,
         entries = {},
         byCitizen = {},
         runs = {},
@@ -305,6 +308,11 @@ local function cmdInfo(src)
     end
 
     if Timing.isActive() then lines[#lines + 1] = 'Bateria em andamento.' end
+    if activeSeries and activeSeries.status == 'open' then
+        lines[#lines + 1] = ('Campeonato: %s (proxima etapa %d)'):format(
+            activeSeries.name, tonumber(DB.nextStageNo(activeSeries.id)) or 1
+        )
+    end
 
     reply(src, table.concat(lines, '\n'))
 end
@@ -350,11 +358,23 @@ local function cmdCreate(src, args)
     if not validTrack then reply(src, 'pista invalida', 'error'); return end
     if not Arrancada.classes[class] then reply(src, 'classe invalida', 'error'); return end
 
-    local id = DB.createEvent(track, mode, class, src == 0 and 'console' or GetPlayerName(src))
+    local seriesId, stageNo = nil, 0
+    if activeSeries and activeSeries.status == 'open'
+        and activeSeries.track == track and activeSeries.class == class then
+        seriesId = tonumber(activeSeries.id)
+        stageNo = tonumber(DB.nextStageNo(seriesId)) or 0
+    end
+
+    local id = DB.createEvent(track, mode, class, src == 0 and 'console' or GetPlayerName(src), seriesId, stageNo)
     if not id then reply(src, 'erro ao criar evento', 'error'); return end
 
     active = loadEvent(tonumber(id))
-    reply(src, ('Evento #%d criado (%s/%s/%s). Use /arr abrir.'):format(active.id, track, mode, class), 'success')
+
+    local extra = ''
+    if seriesId then
+        extra = (' | etapa %d de %s'):format(stageNo, activeSeries.name)
+    end
+    reply(src, ('Evento #%d criado (%s/%s/%s)%s. Use /arr abrir.'):format(active.id, track, mode, class, extra), 'success')
 end
 
 local function cmdOpen(src)
@@ -501,6 +521,63 @@ local function cmdRecords(src, args)
     reply(src, table.concat(lines, '\n'))
 end
 
+local function cmdSeries(src, args)
+    if not isStaff(src) then reply(src, 'sem permissao', 'error'); return end
+
+    local sub = (args[2] or 'info'):lower()
+
+    if sub == 'criar' then
+        if activeSeries and activeSeries.status == 'open' then
+            reply(src, ('ja existe campeonato aberto: %s'):format(activeSeries.name), 'error')
+            return
+        end
+
+        local n = #args
+        if n < 5 then
+            reply(src, 'uso: /arr serie criar <nome> <pista> <classe>', 'error')
+            return
+        end
+
+        local class = args[n]
+        local track = args[n - 1]
+        local name = table.concat(args, ' ', 3, n - 2)
+
+        local validTrack = false
+        for _, t in ipairs(Arrancada.tracks) do if t == track then validTrack = true end end
+        if not validTrack or not Arrancada.classes[class] then
+            reply(src, 'pista ou classe invalida', 'error')
+            return
+        end
+        if name == '' then reply(src, 'nome vazio', 'error'); return end
+
+        local id = DB.createSeries(name, track, class, src == 0 and 'console' or GetPlayerName(src))
+        if not id then reply(src, 'erro ao criar campeonato', 'error'); return end
+
+        activeSeries = DB.getSeries(tonumber(id))
+        reply(src, ('Campeonato #%d "%s" criado (%s/%s).'):format(activeSeries.id, name, track, class), 'success')
+    elseif sub == 'encerrar' then
+        if not activeSeries or activeSeries.status ~= 'open' then
+            reply(src, 'nenhum campeonato aberto', 'error')
+            return
+        end
+
+        DB.finishSeries(activeSeries.id)
+        activeSeries.status = 'finished'
+        reply(src, ('Campeonato "%s" encerrado.'):format(activeSeries.name), 'success')
+    else
+        if not activeSeries then
+            reply(src, 'nenhum campeonato cadastrado. Use /arr serie criar <nome> <pista> <classe>')
+            return
+        end
+
+        local stages = DB.seriesStages(activeSeries.id) or {}
+        reply(src, ('Campeonato #%d "%s" | %s/%s | %s | %d etapa(s)'):format(
+            activeSeries.id, activeSeries.name, activeSeries.track, activeSeries.class,
+            activeSeries.status, #stages
+        ))
+    end
+end
+
 RegisterCommand('arr', function(src, args)
     local sub = (args[1] or 'info'):lower()
 
@@ -512,6 +589,7 @@ RegisterCommand('arr', function(src, args)
     elseif sub == 'iniciar' then cmdStart(src)
     elseif sub == 'cancelar' then cmdCancel(src)
     elseif sub == 'chave' then cmdBracket(src)
+    elseif sub == 'serie' then cmdSeries(src, args)
     elseif sub == 'ranking' then cmdRanking(src)
     elseif sub == 'recordes' then cmdRecords(src, args)
     elseif sub == 'painel' then
@@ -686,6 +764,18 @@ local function panelSnapshot(src)
         data.records = DB.records('lsia', 'livre', 10) or {}
     end
 
+    if activeSeries then
+        data.series = {
+            id = tonumber(activeSeries.id),
+            name = activeSeries.name,
+            track = activeSeries.track,
+            class = activeSeries.class,
+            status = activeSeries.status,
+            stages = DB.seriesStages(activeSeries.id) or {},
+            standings = DB.seriesStandings(activeSeries.id, 20) or {},
+        }
+    end
+
     return data
 end
 
@@ -786,6 +876,8 @@ CreateThread(function()
     pcall(function()
         MySQL.update.await("UPDATE srv1_drag_runs SET status = 'scheduled', started_at = NULL WHERE status = 'running'")
     end)
+
+    activeSeries = DB.getOpenSeries() or DB.getLastSeries()
 
     local row = DB.getOpenEvent()
     if row then
