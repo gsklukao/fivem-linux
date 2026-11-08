@@ -135,6 +135,7 @@ local function loadEvent(id)
     for _, r in ipairs(DB.getRuns(ev.id) or {}) do
         r.id = tonumber(r.id)
         r.round_no = tonumber(r.round_no)
+        r.bracket = r.bracket or 'wb'
         ev.runs[r.id] = r
         if r.round_no > ev.round then ev.round = r.round_no end
     end
@@ -249,7 +250,7 @@ onRunDone = function(ev, run, result)
         if entryA then DB.addPoints(ev.id, entryA.citizenid, Arrancada.points.participation, 'participacao') end
         if entryB then DB.addPoints(ev.id, entryB.citizenid, Arrancada.points.participation, 'participacao') end
 
-        if ev.mode == 'duel' and winnerId then
+        if (ev.mode == 'duel' or ev.mode == 'dupla') and winnerId then
             local winner = ev.entries[winnerId]
             local loser = winnerId == (entryA and entryA.id) and entryB or entryA
             if winner then DB.addPoints(ev.id, winner.citizenid, Arrancada.points.win, 'vitoria') end
@@ -282,6 +283,8 @@ onRunDone = function(ev, run, result)
 
     if ev.mode == 'duel' then
         nextRound(ev)
+    elseif ev.mode == 'dupla' then
+        Double.onRunDone(ev, run, result)
     else
         if not currentRun(ev) then finishEvent(ev) end
     end
@@ -324,8 +327,8 @@ local function cmdBracket(src)
     for _, r in ipairs(roundRuns(active, active.round)) do
         local a = r.entry_a and active.entries[tonumber(r.entry_a)]
         local b = r.entry_b and active.entries[tonumber(r.entry_b)]
-        lines[#lines + 1] = ('R%d #%d: %s x %s [%s]'):format(
-            tonumber(r.round_no), r.id,
+        lines[#lines + 1] = ('[%s] R%d #%d: %s x %s [%s]'):format(
+            (r.bracket or 'wb'):upper(), tonumber(r.round_no), r.id,
             a and a.name or 'bye',
             b and b.name or 'bye',
             r.status
@@ -403,6 +406,23 @@ local function cmdPair(src)
     local mode = Arrancada.modes[active.mode]
     local min = mode.bracket and 2 or 1
     if #list < min then reply(src, ('inscritos insuficientes (%d)'):format(#list), 'error'); return end
+
+    if active.mode == 'dupla' then
+        active.round = 1
+        active.runs = {}
+        active.status = 'running'
+        DB.setEventStatus(active.id, 'running')
+
+        Double.init(active, list, function(champion)
+            if champion then
+                notifyEntry(active, champion, 'CAMPEAO da dupla eliminacao.', 'success')
+            end
+            finishEvent(active)
+        end)
+
+        reply(src, ('Chave de dupla eliminacao montada com %d inscrito(s). Use /arr chamar e /arr iniciar.'):format(#list), 'success')
+        return
+    end
 
     local pairsList = mode.bracket and Bracket.pair(list) or Bracket.solo(list)
 
@@ -725,6 +745,7 @@ local function panelSnapshot(src)
             runs[#runs + 1] = {
                 id = r.id,
                 round = tonumber(r.round_no),
+                bracket = r.bracket or 'wb',
                 status = r.status,
                 a = a and a.name or nil,
                 b = b and b.name or nil,

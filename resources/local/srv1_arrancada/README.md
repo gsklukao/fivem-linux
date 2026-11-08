@@ -101,9 +101,10 @@ servidor.
 
 - `solo` — cada inscrito corre sozinho; ranking por ET.
 - `duel` — eliminatória 1×1; vencedor avança, bye automático.
+- `dupla` — dupla eliminação: a primeira derrota cai na LB, a segunda elimina; a final tem
+  reset se o campeão da LB vencer.
 - `test` — test & tune; sem pontos e sem recorde.
-
-`dupla` e `campeonato` entram na próxima versão (a config já tem o espaço).
+- Campeonato — `/arr serie ...`, várias etapas somando pontos.
 
 ## Como o tempo é medido
 
@@ -117,7 +118,7 @@ O servidor é a autoridade:
 
 O cliente só desenha a contagem e o "GO". Ele não informa tempo nem reação.
 
-## Banco (migration 006)
+## Banco (migrations 006–009)
 
 | Tabela | Uso |
 |---|---|
@@ -129,18 +130,17 @@ O cliente só desenha a contagem e o "GO". Ele não informa tempo nem reação.
 | `srv1_drag_bets` | apostas, status e payout |
 | `srv1_drag_series` | campeonato e etapas |
 
-Aplicar: `mariadb qbox < scripts/migrations/006-arrancada-core.sql`.
+Aplicar em ordem: `mariadb qbox < scripts/migrations/006-arrancada-core.sql` … `009-arrancada-double.sql`.
 
 ## Limitações desta versão
 
-- `dupla` (equipe/dupla eliminação) ainda não; `solo`, `duel`, `test` e campeonato por etapas sim.
+- `dupla` em **equipe de 2 pilotos** ainda não; a dupla eliminação está pronta.
 - Árvore é texto (PREPARE/GO), não semáforo gráfico.
 - O painel abre por comando; o monitor físico no MLO entra na etapa do interior.
-- Sem aposta, sem dupla, sem campeonato.
 - Categorias são só rótulo (`livre`, `street`, `pro`), sem vistoria de build.
 
 ## Próximo
 
 - Semáforo gráfico e abertura do painel pelo monitor do MLO.
-- Dupla (equipe de 2 e dupla eliminação).
+- Dupla em equipe (2 pilotos por equipe).
 - Vistoria real por build/classe.

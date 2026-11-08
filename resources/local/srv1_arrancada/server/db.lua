@@ -56,11 +56,11 @@ function DB.getEntries(eventId)
     return MySQL.query.await('SELECT * FROM srv1_drag_entries WHERE event_id = ? ORDER BY id ASC', { eventId })
 end
 
-function DB.createRun(eventId, roundNo, entryA, entryB)
-    return MySQL.insert.await(
-        'INSERT INTO srv1_drag_runs (event_id, round_no, entry_a, entry_b, status) VALUES (?, ?, ?, ?, ?)',
-        { eventId, roundNo, entryA, entryB, 'scheduled' }
-    )
+function DB.createRun(eventId, roundNo, entryA, entryB, bracket, isReset)
+    return MySQL.insert.await([[
+        INSERT INTO srv1_drag_runs (event_id, round_no, entry_a, entry_b, status, bracket, is_reset)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    ]], { eventId, roundNo, entryA, entryB, 'scheduled', bracket or 'wb', isReset and 1 or 0 })
 end
 
 function DB.getRuns(eventId)

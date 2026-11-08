@@ -15,7 +15,7 @@ const STATUS_LABEL = {
   finished: "encerrado",
 };
 
-const MODE_LABEL = { solo: "Solo", duel: "1x1", test: "Test & tune" };
+const MODE_LABEL = { solo: "Solo", duel: "1x1", dupla: "Dupla elim.", test: "Test & tune" };
 const CLASS_LABEL = { livre: "Livre", street: "Street", pro: "Pro" };
 const RUN_LABEL = {
   scheduled: "pendente",
@@ -23,6 +23,7 @@ const RUN_LABEL = {
   finished: "encerrada",
   aborted: "cancelada",
 };
+const BRACKET_LABEL = { wb: "WB", lb: "LB", gf: "FINAL", gf_reset: "FINAL 2" };
 const BET_LABEL = {
   pending: "pendente",
   won: "ganhou",
@@ -295,7 +296,7 @@ function renderBracket() {
       const winB = r.winner && r.bId === r.winner;
       return `
         <div class="run">
-          <div class="head-run"><span>Bateria #${r.id}</span><span>${esc(RUN_LABEL[r.status] || r.status)}</span></div>
+          <div class="head-run"><span>Bateria #${r.id} · ${esc(BRACKET_LABEL[r.bracket] || "WB")}</span><span>${esc(RUN_LABEL[r.status] || r.status)}</span></div>
           <div class="lane ${winA ? "win" : winB ? "lose" : ""}">
             <span>${esc(r.a || "bye")}</span><span class="t mono">${t3(r.etA)}</span>
           </div>
@@ -488,6 +489,7 @@ function renderStaff() {
           <select id="f-mode">
             <option value="solo">Solo</option>
             <option value="duel" selected>1x1</option>
+            <option value="dupla">Dupla eliminação</option>
             <option value="test">Test &amp; tune</option>
           </select>
         </label>
@@ -632,7 +634,7 @@ window.addEventListener("message", (ev) => {
   state = {
     ok: true,
     isStaff: true,
-    event: { id: 12, track: "lsia", mode: "duel", class: "livre", status: "running", round: 2 },
+    event: { id: 12, track: "lsia", mode: "dupla", class: "livre", status: "running", round: 2 },
     entries: [
       { id: 1, name: "Vini DR", vehicle: "Sultan RS", status: "confirmed" },
       { id: 2, name: "Kelvin", vehicle: "Banshee", status: "confirmed" },
@@ -640,9 +642,10 @@ window.addEventListener("message", (ev) => {
       { id: 4, name: "Bia", vehicle: "Jester RR", status: "confirmed" },
     ],
     runs: [
-      { id: 1, round: 1, status: "finished", a: "Vini DR", b: "Bia", aId: 1, bId: 4, winner: 1, etA: 12.412, etB: 13.088 },
-      { id: 2, round: 1, status: "finished", a: "Kelvin", b: "Nando", aId: 2, bId: 3, winner: 3, etA: 12.905, etB: 12.771 },
-      { id: 3, round: 2, status: "scheduled", a: "Vini DR", b: "Nando", aId: 1, bId: 3, winner: null, etA: null, etB: null },
+      { id: 1, round: 1, bracket: "wb", status: "finished", a: "Vini DR", b: "Bia", aId: 1, bId: 4, winner: 1, etA: 12.412, etB: 13.088 },
+      { id: 2, round: 1, bracket: "wb", status: "finished", a: "Kelvin", b: "Nando", aId: 2, bId: 3, winner: 3, etA: 12.905, etB: 12.771 },
+      { id: 3, round: 2, bracket: "wb", status: "scheduled", a: "Vini DR", b: "Nando", aId: 1, bId: 3, winner: null, etA: null, etB: null },
+      { id: 4, round: 1, bracket: "lb", status: "scheduled", a: "Bia", b: "Kelvin", aId: 4, bId: 2, winner: null, etA: null, etB: null },
     ],
     ranking: [
       { name: "Vini DR", points: 185, events: 6 },
