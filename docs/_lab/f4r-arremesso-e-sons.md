@@ -52,12 +52,14 @@ arremessado; se o ped for deletado no meio, a thread libera o `ejectBusy`.
 Arquivos próprios em `html/audio/` (todos **CC0**, origem em
 `html/audio/LICENSE.md`):
 
-| Nome | Uso |
-|---|---|
-| `buckle_on.ogg` | afivelar o cinto |
-| `buckle_off.ogg` | soltar o cinto |
-| `zipper_open.ogg` | abrir inventário/mochila |
-| `zipper_close.ogg` | fechar inventário |
+| Família | Arquivos | Quando toca |
+|---|---|---|
+| `buckle` | `buckle_on` / `buckle_off` | afivelar / soltar o cinto |
+| `zipper` | `zipper_open` / `zipper_close` | mochila: inventário do jogador, `drop`, `newdrop` |
+| `chest` | `chest_open` / `chest_close` | baú/caixa: `stash`, `container`, `policeevidence` |
+| `trunk` | `trunk_open` / `trunk_close` | porta-malas e caçamba (`trunk`, `dumpster`) |
+| `glovebox` | `glovebox_open` / `glovebox_close` | porta-luvas |
+| `click` | `click_open` / `click_close` | loja, bancada, inspeção e tipo desconhecido |
 
 Caminho único: `HUD.sound(nome)` → `SendNUIMessage({action='sound'})` →
 `html/audio.js` toca o `.ogg` (pool de 3, `catch` silencioso, pré-carregado).
@@ -68,20 +70,31 @@ Gatilhos:
   `TriggerEvent('srv1_hud:sound', 'buckle_on'|'buckle_off')`, com fallback para
   o som nativo se o `srv1_hud` não estiver no ar. O auto-off ao sair do carro
   continua silencioso (`setBelt(false, true)`).
-- **Mochila**: `client/sound.lua` observa `LocalPlayer.state.invOpen` (statebag
-  local que o `ox_inventory` publica ao abrir inventário, stash, porta-malas e
-  drop). Nenhum patch no inventário; a cada transição toca zíper (abrir) ou
-  clique (fechar).
+- **Mochila/baú/porta-malas**: `client/sound.lua` observa
+  `LocalPlayer.state.invOpen` **e** `LocalPlayer.state.invType`. O `invType`
+  é publicado pelo patch `ox_inventory-f4s-inv-type.patch` (o resource não
+  expunha `currentInventory.type`): `openInventory` manda o tipo pedido,
+  `forceOpenInventory` manda `right.type`, `viewInventory` manda `inspect` e
+  o close volta para `none`. A cada transição o HUD toca
+  `<família>_open`/`<família>_close` (família `click` se o tipo for
+  desconhecido).
 
 Config em `shared/config.lua`:
 
 ```lua
-Config.Sound = { enabled = true, volume = 0.55, buckle = true, zipper = true }
+Config.Sound = {
+    enabled = true, volume = 0.55,
+    buckle = true, zipper = true, chest = true,
+    trunk = true, glovebox = true, click = true,
+}
 ```
 
 ## 3. Aplicar
 
 ```bash
+# patch do tipo de inventário (já aplicado no instalado)
+cd "/opt/fivem/server-data/resources/[ox]/ox_inventory" && patch -p1 < $HOME/FIVEM/patches/ox_inventory-f4s-inv-type.patch
+
 scripts/install-local.sh srv1_seatbelt srv1_hud
 systemctl restart fivem   # 0 Access denied, selftest 79/79
 ```
@@ -93,7 +106,8 @@ systemctl restart fivem   # 0 Access denied, selftest 79/79
 3. Batida leve (< 43 km/h) → sai pela porta (comportamento antigo).
 4. Com cinto → nada acontece.
 5. `B` afivelar → som de engate; `B` soltar → clique curto; sair do carro → silêncio.
-6. Abrir inventário → zíper; fechar → clique; abrir porta-malas/stash/drop → zíper.
+6. Abrir mochila → zíper; baú/stash → rangido de tampa; porta-malas → tronco metálico;
+   porta-luvas → clique plástico; loja/bancada → clique neutro. Fechar → som da mesma família.
 7. FPS do HUD inalterado (som é event-driven, fora do tick).
 
 ## 5. Pendências

@@ -59,7 +59,14 @@
     }
 
     // Pré-carrega os sons conhecidos assim que a NUI sobe.
-    ['buckle_on', 'buckle_off', 'zipper_open', 'zipper_close'].forEach(pool);
+    [
+        'buckle_on', 'buckle_off',
+        'zipper_open', 'zipper_close',
+        'chest_open', 'chest_close',
+        'trunk_open', 'trunk_close',
+        'glovebox_open', 'glovebox_close',
+        'click_open', 'click_close',
+    ].forEach(pool);
 
     window.srv1Audio = { play: play };
 })();

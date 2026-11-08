@@ -6,7 +6,7 @@
 --
 --  Quem usa:
 --    * srv1_seatbelt  -> TriggerEvent('srv1_hud:sound', 'buckle_on'|'buckle_off')
---    * este arquivo    -> zipper_open/zipper_close ao ver invOpen mudar
+--    * este arquivo    -> familia_open/close ao ver invOpen mudar
 -- ============================================================================
 
 HUD = HUD or {}
@@ -28,20 +28,53 @@ AddEventHandler('srv1_hud:sound', function(name)
 end)
 
 -- ---------------------------------------------------------------- mochila
--- O ox_inventory publica LocalPlayer.state.invOpen (local statebag) em toda
--- abertura: inventario do jogador, stash/porta-malas e drop. Nao precisa de
--- patch no resource: so observar a transicao.
+-- O ox_inventory publica LocalPlayer.state.invOpen + invType (patch f4s) em
+-- toda abertura: inventario do jogador, stash/bau, porta-malas, porta-luvas,
+-- drop, loja e bancada. Aqui so observamos a transicao e escolhemos a familia.
+local families = {
+    player = 'zipper',
+    drop = 'zipper',
+    newdrop = 'zipper',
+
+    stash = 'chest',
+    container = 'chest',
+    policeevidence = 'chest',
+
+    trunk = 'trunk',
+    dumpster = 'trunk',
+
+    glovebox = 'glovebox',
+
+    shop = 'click',
+    crafting = 'click',
+    inspect = 'click',
+}
+
+---@param kind string|nil
+---@return string familia
+local function familyFor(kind)
+    if type(kind) ~= 'string' then return 'click' end
+    return families[kind] or 'click'
+end
+
 CreateThread(function()
     local last = LocalPlayer.state.invOpen and true or false
+    local family = 'zipper'
 
     while true do
         Wait(120)
 
         local open = LocalPlayer.state.invOpen and true or false
+
         if open ~= last then
-            if Config.Sound.enabled and Config.Sound.zipper then
-                HUD.sound(open and 'zipper_open' or 'zipper_close')
+            if open then
+                family = familyFor(LocalPlayer.state.invType)
             end
+
+            if Config.Sound[family] then
+                HUD.sound(family .. (open and '_open' or '_close'))
+            end
+
             last = open
         end
     end

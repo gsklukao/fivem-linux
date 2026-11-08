@@ -48,5 +48,7 @@ srv1_hud/
   `patches/qbx_core-f4h-metabolismo-carencia.patch`, não aqui.
 
 ## Onde mais olhar
+- `patches/ox_inventory-f4s-inv-type.patch` — publica `invType` (fonte do som
+  por família: mochila, baú, porta-malas, porta-luvas, clique).
 - `docs/_lab/f4h-hud-radial.md` — fase do HUD e do radial.
 - `docs/DECISOES/ADR-006-srv1-hud.md` — por que substituímos o qbx_hud.
