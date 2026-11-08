@@ -470,6 +470,11 @@ lib.callback.register('srv1_oficina:data', function(src, plate, shopId)
 end)
 
 lib.callback.register('srv1_oficina:apply', function(src, plate, shopId)
+    local shop = findShop(shopId)
+    if not shop or not nearShop(src, shop) then
+        return { ok = false, msg = 'va ate a oficina' }
+    end
+
     local data, err = loadVehicle(src, plate, shopId)
     if not data then return { ok = false, msg = err or 'erro' } end
     return data
@@ -481,6 +486,11 @@ lib.callback.register('srv1_oficina:setInjection', function(src, plate, map, sho
 
     map = tostring(map or '')
     if not Oficina.injection[map] then return { ok = false, msg = 'mapa invalido' } end
+
+    local shop = findShop(shopId)
+    if not shop or not nearShop(src, shop) then
+        return { ok = false, msg = 'va ate a oficina' }
+    end
 
     plate = tostring(plate or ''):gsub('%s+$', ''):upper()
     local row = MySQL.single.await(
@@ -506,6 +516,11 @@ lib.callback.register('srv1_oficina:repair', function(src, plate, part, shopId)
 
     local cfg = Oficina.parts[part]
     if not cfg then return { ok = false, msg = 'peca invalida' } end
+
+    local shop = findShop(shopId)
+    if not shop or not nearShop(src, shop) then
+        return { ok = false, msg = 'va ate a oficina' }
+    end
 
     plate = tostring(plate or ''):gsub('%s+$', ''):upper()
     local build = ensureBuild(plate)
@@ -542,6 +557,11 @@ lib.callback.register('srv1_oficina:upgrade', function(src, plate, part, shopId)
     local cfg = Oficina.parts[part]
     local column = LEVEL_COLUMN[part]
     if not cfg or not column then return { ok = false, msg = 'peca invalida' } end
+
+    local shop = findShop(shopId)
+    if not shop or not nearShop(src, shop) then
+        return { ok = false, msg = 'va ate a oficina' }
+    end
 
     plate = tostring(plate or ''):gsub('%s+$', ''):upper()
     local build = ensureBuild(plate)
@@ -989,6 +1009,11 @@ lib.callback.register('srv1_oficina:setTune', function(src, plate, key, value, s
 
     local cfg = Oficina.tuning.keys[key]
     if not cfg then return { ok = false, msg = 'ajuste invalido' } end
+
+    local shop = findShop(shopId)
+    if not shop or not nearShop(src, shop) then
+        return { ok = false, msg = 'va ate a oficina' }
+    end
 
     value = math.floor(tonumber(value) or 0)
     if value < cfg.min or value > cfg.max then
