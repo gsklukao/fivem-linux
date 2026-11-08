@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.9.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.10.0**.
 
 ## Instalação
 
@@ -55,6 +55,14 @@ pressão de pneu, relação de câmbio e diferencial.
 
 Cada ponto altera potência, grip, arrasto, ET e trap no cálculo. O servidor valida faixa,
 orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estouraria.
+
+## Box físico e tempo de serviço
+
+- Cada oficina tem um **box com props** (mesa, monitor, caixa de ferramentas, cones, barreira,
+  luz de pista), spawnado a < 120 m e removido a > 180 m.
+- Serviços exigem presença no local e mostram **barra de progresso** na NUI:
+  reparo 4 s, upgrade 7 s, ajuste fino 1,5 s, injeção 2 s, aplicar build 0,9 s.
+- Fora do local o servidor recusa ("va ate a oficina").
 
 ## Dinamômetro
 

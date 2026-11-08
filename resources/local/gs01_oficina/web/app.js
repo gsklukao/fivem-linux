@@ -268,6 +268,28 @@ function hideDyno() {
   if (el) el.classList.add("hidden");
 }
 
+function showService(label, duration) {
+  const el = $("#service");
+  if (!el) return;
+
+  el.classList.remove("hidden");
+  $("#service-label").textContent = label;
+
+  const bar = $("#service-bar");
+  bar.style.transition = "none";
+  bar.style.width = "0%";
+
+  requestAnimationFrame(() => {
+    bar.style.transition = `width ${duration}ms linear`;
+    bar.style.width = "100%";
+  });
+}
+
+function hideService() {
+  const el = $("#service");
+  if (el) el.classList.add("hidden");
+}
+
 function renderShop(d) {
   const shop = d.shop;
   if (!shop) return;

@@ -1,5 +1,11 @@
 # Changelog — srv1_oficina
 
+## 0.10.0 — 2026-11-08
+
+- Box com props em cada oficina.
+- Serviços com barra de progresso e tempo (reparo, upgrade, ajuste, injeção, build).
+- Presença física obrigatória para serviços.
+
 ## 0.9.0 — 2026-11-08
 
 - Sessão de dinamômetro com animação (carro travado, RPM e curva na NUI).

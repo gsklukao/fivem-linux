@@ -19,6 +19,24 @@ RegisterNUICallback('close', function(_, cb)
     cb({ ok = true })
 end)
 
+local function service(label, ms)
+    SendNUIMessage({ type = 'serviceStart', label = label, duration = ms })
+
+    local ped = PlayerPedId()
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh == 0 then
+        pcall(function() TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_WELDING', 0, true) end)
+    end
+
+    Wait(ms)
+
+    if veh == 0 then
+        pcall(function() ClearPedTasks(ped) end)
+    end
+
+    SendNUIMessage({ type = 'serviceEnd' })
+end
+
 local function applyToVehicle(res)
     if not res or not res.ok or not res.apply then return false end
 
@@ -37,6 +55,7 @@ local function applyToVehicle(res)
 end
 
 RegisterNUICallback('apply', function(_, cb)
+    service('Aplicando build', 900)
     local res = lib.callback.await('srv1_oficina:apply', false, currentPlate, currentShop)
 
     if res and res.ok then
@@ -64,18 +83,28 @@ RegisterNUICallback('shopWithdraw', function(_, cb)
 end)
 
 RegisterNUICallback('repair', function(data, cb)
+    service('Reparando peca', 4000)
     local res = lib.callback.await('srv1_oficina:repair', false, currentPlate, data and data.part, currentShop)
     if res and res.ok then applyToVehicle(res) end
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
 RegisterNUICallback('upgrade', function(data, cb)
+    service('Instalando upgrade', 7000)
     local res = lib.callback.await('srv1_oficina:upgrade', false, currentPlate, data and data.part, currentShop)
     if res and res.ok then applyToVehicle(res) end
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
+RegisterNUICallback('setTune', function(data, cb)
+    service('Ajuste fino', 1500)
+    local res = lib.callback.await('srv1_oficina:setTune', false, currentPlate, data and data.key, data and data.value, currentShop)
+    if res and res.ok then applyToVehicle(res) end
+    cb(res or { ok = false, msg = 'sem resposta do servidor' })
+end)
+
 RegisterNUICallback('setInjection', function(data, cb)
+    service('Ajustando injecao', 2000)
     local plate = (data and data.plate) or currentPlate
     local res = lib.callback.await('srv1_oficina:setInjection', false, plate, data and data.map, currentShop)
 
