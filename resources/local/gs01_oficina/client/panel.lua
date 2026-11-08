@@ -2,9 +2,11 @@
 
 local isOpen = false
 local currentPlate = nil
+local currentShop = 'lsia'
 
-RegisterNetEvent('srv1_oficina:open', function(plate)
+RegisterNetEvent('srv1_oficina:open', function(plate, shopId)
     currentPlate = plate
+    currentShop = shopId or 'lsia'
     isOpen = true
     SetNuiFocus(true, true)
     SendNUIMessage({ type = 'open', plate = plate })
@@ -35,7 +37,7 @@ local function applyToVehicle(res)
 end
 
 RegisterNUICallback('apply', function(_, cb)
-    local res = lib.callback.await('srv1_oficina:apply', false, currentPlate)
+    local res = lib.callback.await('srv1_oficina:apply', false, currentPlate, currentShop)
 
     if res and res.ok then
         local applied = applyToVehicle(res)
@@ -47,25 +49,35 @@ end)
 
 RegisterNUICallback('load', function(data, cb)
     local plate = (data and data.plate) or currentPlate
-    local res = lib.callback.await('srv1_oficina:data', false, plate)
+    local res = lib.callback.await('srv1_oficina:data', false, plate, currentShop)
+    cb(res or { ok = false, msg = 'sem resposta do servidor' })
+end)
+
+RegisterNUICallback('shopBuy', function(_, cb)
+    local res = lib.callback.await('srv1_oficina:shopBuy', false, currentShop, currentPlate)
+    cb(res or { ok = false, msg = 'sem resposta do servidor' })
+end)
+
+RegisterNUICallback('shopWithdraw', function(_, cb)
+    local res = lib.callback.await('srv1_oficina:shopWithdraw', false, currentShop, currentPlate)
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
 RegisterNUICallback('repair', function(data, cb)
-    local res = lib.callback.await('srv1_oficina:repair', false, currentPlate, data and data.part)
+    local res = lib.callback.await('srv1_oficina:repair', false, currentPlate, data and data.part, currentShop)
     if res and res.ok then applyToVehicle(res) end
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
 RegisterNUICallback('upgrade', function(data, cb)
-    local res = lib.callback.await('srv1_oficina:upgrade', false, currentPlate, data and data.part)
+    local res = lib.callback.await('srv1_oficina:upgrade', false, currentPlate, data and data.part, currentShop)
     if res and res.ok then applyToVehicle(res) end
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
 RegisterNUICallback('setInjection', function(data, cb)
     local plate = (data and data.plate) or currentPlate
-    local res = lib.callback.await('srv1_oficina:setInjection', false, plate, data and data.map)
+    local res = lib.callback.await('srv1_oficina:setInjection', false, plate, data and data.map, currentShop)
 
     if res and res.ok then applyToVehicle(res) end
 

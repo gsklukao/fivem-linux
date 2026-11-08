@@ -9,6 +9,18 @@ local function notify(text, kind)
     })
 end
 
+local function nearestShopId()
+    local pos = GetEntityCoords(PlayerPedId())
+    local best, bestDist = nil, 60.0
+
+    for _, shop in ipairs(Oficina.shops or {}) do
+        local d = #(pos - shop.coords)
+        if d < bestDist then best, bestDist = shop.id, d end
+    end
+
+    return best or 'lsia'
+end
+
 RegisterCommand('oficina', function()
     local ped = PlayerPedId()
     local veh = GetVehiclePedIsIn(ped, false)
@@ -19,7 +31,7 @@ RegisterCommand('oficina', function()
     end
 
     local plate = GetVehicleNumberPlateText(veh)
-    TriggerEvent('srv1_oficina:open', plate)
+    TriggerEvent('srv1_oficina:open', plate, nearestShopId())
 end, false)
 
 TriggerEvent('chat:addSuggestion', '/oficina', 'Abre o painel da oficina para o veiculo atual')

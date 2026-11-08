@@ -286,7 +286,65 @@ local function repOf(row)
     }
 end
 
-local function loadVehicle(src, plate)
+local function findShop(shopId)
+    for _, shop in ipairs(Oficina.shops or {}) do
+        if shop.id == shopId then return shop end
+    end
+    return Oficina.shops and Oficina.shops[1] or nil
+end
+
+local function shopState(shopId, src)
+    local shop = findShop(shopId)
+    if not shop then return nil end
+
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
+    local p = playerData(src)
+
+    return {
+        id = shop.id,
+        label = shop.label,
+        price = shop.price,
+        cut = shop.cut,
+        ownerName = owner and owner.owner_name or nil,
+        owned = owner ~= nil,
+        mine = (owner and p and owner.citizenid == p.citizenid) or false,
+        balance = owner and tonumber(owner.balance) or 0,
+    }
+end
+
+local function nearShop(src, shop)
+    local ped = GetPlayerPed(src)
+    if ped == 0 then return false end
+
+    local pos = GetEntityCoords(ped)
+    local c = shop.coords
+    return #(pos - vec3(c.x, c.y, c.z)) <= 45.0
+end
+
+local function creditShop(shopId, amount)
+    local shop = findShop(shopId)
+    if not shop then return end
+
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
+    if not owner then return end
+
+    local cut = math.floor(amount * (shop.cut or 0.5))
+    if cut <= 0 then return end
+
+    MySQL.update.await(
+        'UPDATE srv1_shop_owners SET balance = balance + ? WHERE shop_id = ?',
+        { cut, shop.id }
+    )
+
+    MySQL.insert.await([[
+        INSERT INTO srv1_shop_ledger (shop_id, citizenid, kind, amount)
+        VALUES (?, ?, 'sale', ?)
+    ]], { shop.id, owner.citizenid, cut })
+end
+
+local function loadVehicle(src, plate, shopId)
     local p = playerData(src)
     if not p then return nil, 'jogador invalido' end
 
@@ -317,6 +375,7 @@ local function loadVehicle(src, plate)
         WHERE plate = ? ORDER BY id DESC LIMIT 6
     ]], { plate }) or {}
 
+    data.shop = shopState(shopId, src)
     data.money = p.bank
     data.ok = true
     return data, nil, p
@@ -329,19 +388,19 @@ local function addPurchase(p, plate, kind, part, amount)
     ]], { plate, p.citizenid, kind, part, amount })
 end
 
-lib.callback.register('srv1_oficina:data', function(src, plate)
-    local data, err = loadVehicle(src, plate)
+lib.callback.register('srv1_oficina:data', function(src, plate, shopId)
+    local data, err = loadVehicle(src, plate, shopId)
     if not data then return { ok = false, msg = err or 'erro' } end
     return data
 end)
 
-lib.callback.register('srv1_oficina:apply', function(src, plate)
-    local data, err = loadVehicle(src, plate)
+lib.callback.register('srv1_oficina:apply', function(src, plate, shopId)
+    local data, err = loadVehicle(src, plate, shopId)
     if not data then return { ok = false, msg = err or 'erro' } end
     return data
 end)
 
-lib.callback.register('srv1_oficina:setInjection', function(src, plate, map)
+lib.callback.register('srv1_oficina:setInjection', function(src, plate, map, shopId)
     local p = playerData(src)
     if not p then return { ok = false, msg = 'jogador invalido' } end
 
@@ -361,12 +420,12 @@ lib.callback.register('srv1_oficina:setInjection', function(src, plate, map)
         ON DUPLICATE KEY UPDATE injection_map = VALUES(injection_map)
     ]], { plate, p.citizenid, row.vehicle, map })
 
-    local data, err = loadVehicle(src, plate)
+    local data, err = loadVehicle(src, plate, shopId)
     if not data then return { ok = false, msg = err or 'erro' } end
     return data
 end)
 
-lib.callback.register('srv1_oficina:repair', function(src, plate, part)
+lib.callback.register('srv1_oficina:repair', function(src, plate, part, shopId)
     local p = playerData(src)
     if not p then return { ok = false, msg = 'jogador invalido' } end
 
@@ -393,13 +452,15 @@ lib.callback.register('srv1_oficina:repair', function(src, plate, part)
     saveWear(plate, wear)
     addPurchase(p, plate, 'repair', part, cost)
 
-    local data, err = loadVehicle(src, plate)
+    creditShop(shopId, cost)
+
+    local data, err = loadVehicle(src, plate, shopId)
     if not data then return { ok = false, msg = err or 'erro' } end
     data.msg = ('%s reparado por R$ %d'):format(cfg.label, cost)
     return data
 end)
 
-lib.callback.register('srv1_oficina:upgrade', function(src, plate, part)
+lib.callback.register('srv1_oficina:upgrade', function(src, plate, part, shopId)
     local p = playerData(src)
     if not p then return { ok = false, msg = 'jogador invalido' } end
 
@@ -429,7 +490,9 @@ lib.callback.register('srv1_oficina:upgrade', function(src, plate, part)
     )
     addPurchase(p, plate, 'upgrade', part, cost)
 
-    local data, err = loadVehicle(src, plate)
+    creditShop(shopId, cost)
+
+    local data, err = loadVehicle(src, plate, shopId)
     if not data then return { ok = false, msg = err or 'erro' } end
     data.msg = ('%s nivel %d por R$ %d'):format(cfg.label, level + 1, cost)
     return data
@@ -755,4 +818,78 @@ exports('transferCar', function(plate, newCitizenid, reason)
     ]], { plate, newCitizenid, tostring(reason or 'transferencia') })
 
     return true
+end)
+
+
+-- ---------------------------------------------------------------- economia da oficina
+
+lib.callback.register('srv1_oficina:shopBuy', function(src, shopId, plate)
+    local shop = findShop(shopId)
+    if not shop then return { ok = false, msg = 'oficina invalida' } end
+
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
+    if owner then return { ok = false, msg = 'essa oficina ja tem dono' } end
+
+    if not nearShop(src, shop) then return { ok = false, msg = 'va ate a oficina para comprar' } end
+    if p.bank < shop.price then
+        return { ok = false, msg = ('faltam R$ %d no banco'):format(shop.price - p.bank) }
+    end
+
+    local player = getPlayer(src)
+    if not player then return { ok = false, msg = 'jogador invalido' } end
+    if player.Functions.RemoveMoney('bank', shop.price, 'oficina-compra') == false then
+        return { ok = false, msg = 'falha ao cobrar' }
+    end
+
+    MySQL.insert.await([[
+        INSERT INTO srv1_shop_owners (shop_id, citizenid, owner_name)
+        VALUES (?, ?, ?)
+    ]], { shop.id, p.citizenid, p.name })
+
+    MySQL.insert.await([[
+        INSERT INTO srv1_shop_ledger (shop_id, citizenid, kind, amount)
+        VALUES (?, ?, 'purchase', ?)
+    ]], { shop.id, p.citizenid, -shop.price })
+
+    local data = loadVehicle(src, plate, shop.id)
+    if not data then return { ok = false, msg = 'erro ao recarregar' } end
+    data.msg = ('oficina %s comprada por R$ %d'):format(shop.label, shop.price)
+    return data
+end)
+
+lib.callback.register('srv1_oficina:shopWithdraw', function(src, shopId, plate)
+    local shop = findShop(shopId)
+    if not shop then return { ok = false, msg = 'oficina invalida' } end
+
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
+    if not owner or owner.citizenid ~= p.citizenid then
+        return { ok = false, msg = 'voce nao e o dono' }
+    end
+
+    local balance = tonumber(owner.balance) or 0
+    if balance <= 0 then return { ok = false, msg = 'caixa vazio' } end
+    if not nearShop(src, shop) then return { ok = false, msg = 'va ate a oficina para sacar' } end
+
+    local player = getPlayer(src)
+    if not player then return { ok = false, msg = 'jogador invalido' } end
+
+    player.Functions.AddMoney('bank', balance, 'oficina-saque')
+    MySQL.update.await('UPDATE srv1_shop_owners SET balance = 0 WHERE shop_id = ?', { shop.id })
+    MySQL.insert.await([[
+        INSERT INTO srv1_shop_ledger (shop_id, citizenid, kind, amount)
+        VALUES (?, ?, 'withdraw', ?)
+    ]], { shop.id, p.citizenid, -balance })
+
+    local data = loadVehicle(src, plate, shop.id)
+    if not data then return { ok = false, msg = 'erro ao recarregar' } end
+    data.msg = ('R$ %d sacados do caixa'):format(balance)
+    return data
 end)

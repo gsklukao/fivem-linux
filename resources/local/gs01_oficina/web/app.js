@@ -176,6 +176,47 @@ function renderInjection(d) {
   });
 }
 
+function renderShop(d) {
+  const shop = d.shop;
+  if (!shop) return;
+
+  $("#shop-title").textContent = shop.label;
+  $("#shop-sub").textContent = shop.owned
+    ? `Dono: ${shop.ownerName || "—"} · caixa ${brl(shop.balance)}`
+    : `À venda por ${brl(shop.price)}`;
+
+  const actions = [];
+
+  if (!shop.owned) {
+    actions.push(`<button class="btn primary" data-shop="buy">Comprar oficina ${brl(shop.price)}</button>`);
+  }
+
+  if (shop.mine) {
+    actions.push('<span class="tag ok">Sua oficina</span>');
+    actions.push(`<button class="btn" data-shop="withdraw">Sacar ${brl(shop.balance)}</button>`);
+  }
+
+  $("#shop-actions").innerHTML = actions.join("");
+
+  $("#shop-actions").querySelectorAll("[data-shop]").forEach((btn) => {
+    btn.addEventListener("click", () => shopAction(btn.dataset.shop));
+  });
+}
+
+async function shopAction(kind) {
+  const name = kind === "buy" ? "shopBuy" : "shopWithdraw";
+  const res = await nui(name, {});
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha na operação.");
+    return;
+  }
+
+  state = res;
+  render(res);
+  toast(res.msg || "Feito.");
+}
+
 function renderParts(d) {
   const rows = (d.parts || []).map((p) => {
     const cls = p.wear >= 50 ? "bad" : p.wear >= 25 ? "warn" : "ok";
@@ -256,6 +297,7 @@ function render(d) {
   $("#v-sub").textContent = `${d.vehicle.plate} · ${d.vehicle.class} · ${d.vehicle.drive}`;
 
   renderBadges(d);
+  renderShop(d);
   renderStats(d);
   renderBars(d);
   drawDyno(d.dyno || []);
@@ -451,6 +493,7 @@ window.addEventListener("message", (ev) => {
     build: { engine: 2, turbo: 0, transmission: 2, brakes: 1, suspension: 2, weightReduction: 1, injection: "normal" },
     wear: { engine: 8, body: 12, fuel: 72 },
     money: 12500,
+    shop: { id: "lsia", label: "Oficina SRV1 — LSIA", price: 250000, cut: 0.6, ownerName: "Vini DR", owned: true, mine: true, balance: 18400 },
     parts: [
       { key: "engine", label: "Motor", level: 2, max: 4, wear: 18, repairCost: 2160, upgradeCost: 20000 },
       { key: "turbo", label: "Turbo", level: 0, max: 1, wear: 0, repairCost: 0, upgradeCost: 12000 },
@@ -489,6 +532,7 @@ window.addEventListener("message", (ev) => {
   window.__MOCK_MARKET__ = {
     ok: true,
     money: 12500,
+    shop: { id: "lsia", label: "Oficina SRV1 — LSIA", price: 250000, cut: 0.6, ownerName: "Vini DR", owned: true, mine: true, balance: 18400 },
     fee: 0.05,
     minPrice: 1000,
     maxPrice: 50000000,

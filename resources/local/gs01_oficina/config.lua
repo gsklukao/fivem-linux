@@ -73,7 +73,7 @@ Oficina = {
 
     -- Pontos fisicos da oficina (NPC + blip). Ajuste conforme o mapa.
     shops = {
-        { id = 'lsia',  label = 'Oficina SRV1 — LSIA',  coords = vec3(-1025.34, -3017.00, 13.95), heading = 0.0 },
-        { id = 'sandy', label = 'Oficina SRV1 — Sandy', coords = vec3(1757.74, 3296.13, 41.15),  heading = 0.0 },
+        { id = 'lsia',  label = 'Oficina SRV1 — LSIA',  coords = vec3(-1025.34, -3017.00, 13.95), heading = 0.0, price = 250000, cut = 0.60 },
+        { id = 'sandy', label = 'Oficina SRV1 — Sandy', coords = vec3(1757.74, 3296.13, 41.15),  heading = 0.0, price = 180000, cut = 0.60 },
     },
 }

@@ -1,5 +1,12 @@
 # Changelog — srv1_oficina
 
+## 0.7.0 — 2026-11-08
+
+- Compra da oficina por jogador presente no local (banco).
+- Caixa da oficina com 60% de cada reparo/upgrade; saque no local.
+- Extrato em `srv1_shop_ledger`; painel mostra dono, caixa e ações.
+- Migration 016.
+
 ## 0.6.0 — 2026-11-08
 
 - Export `transferCar` para transferir dono/build/estatísticas com segurança.
