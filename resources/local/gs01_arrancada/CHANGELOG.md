@@ -1,5 +1,10 @@
 # Changelog — srv1_arrancada
 
+## 0.9.2 — 2026-11-08
+
+- Ao fim da bateria, além do desgaste, envia vitória/ET para a reputação da oficina
+  (`srv1_oficina:addResult`). Test & tune não conta.
+
 ## 0.9.1 — 2026-11-08
 
 - Inscrição guarda a placa do veículo (`srv1_drag_entries.plate`).

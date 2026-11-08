@@ -255,6 +255,37 @@ local function buildSpecs(row, build)
     }
 end
 
+local function scoreOf(row)
+    local races = tonumber(row and row.races) or 0
+    local wins = tonumber(row and row.wins) or 0
+    local records = tonumber(row and row.records) or 0
+    return races + wins * 10 + records * 25
+end
+
+local function tierOf(score)
+    local label = 'Novato'
+    for _, tier in ipairs(Oficina.reputation or {}) do
+        if score >= tier.min then label = tier.label end
+    end
+    return label
+end
+
+local function repOf(row)
+    local races = tonumber(row and row.races) or 0
+    local wins = tonumber(row and row.wins) or 0
+    local records = tonumber(row and row.records) or 0
+    local score = races + wins * 10 + records * 25
+
+    return {
+        races = races,
+        wins = wins,
+        records = records,
+        bestEt = row and tonumber(row.best_et) or nil,
+        score = score,
+        tier = tierOf(score),
+    }
+end
+
 local function loadVehicle(src, plate)
     local p = playerData(src)
     if not p then return nil, 'jogador invalido' end
@@ -270,6 +301,22 @@ local function loadVehicle(src, plate)
 
     local build = MySQL.single.await('SELECT * FROM srv1_shop_builds WHERE plate = ?', { plate })
     local data = buildSpecs(row, build)
+
+    local driverRow = MySQL.single.await(
+        'SELECT * FROM srv1_driver_stats WHERE citizenid = ?', { p.citizenid })
+
+    local carRow = MySQL.single.await(
+        'SELECT * FROM srv1_car_stats WHERE plate = ?', { plate })
+
+    data.driver = repOf(driverRow)
+    data.car = repOf(carRow)
+    data.car.owners = tonumber(carRow and carRow.owners) or 1
+
+    data.history = MySQL.query.await([[
+        SELECT kind, detail, created_at FROM srv1_car_history
+        WHERE plate = ? ORDER BY id DESC LIMIT 6
+    ]], { plate }) or {}
+
     data.money = p.bank
     data.ok = true
     return data, nil, p
@@ -408,5 +455,68 @@ exports('addWear', function(plate, runs)
     end
 
     saveWear(plate, wear)
+    return true
+end)
+
+
+-- Chamado pela arrancada ao terminar uma bateria (pode ser chamado por placa).
+exports('addResult', function(plate, citizenid, won, et, vehicle)
+    plate = tostring(plate or ''):gsub('%s+$', ''):upper()
+    citizenid = tostring(citizenid or '')
+    et = tonumber(et)
+    won = won and true or false
+
+    if plate == '' or citizenid == '' then return false end
+
+    local driverBest = MySQL.scalar.await(
+        'SELECT best_et FROM srv1_driver_stats WHERE citizenid = ?', { citizenid })
+    local carBest = MySQL.scalar.await(
+        'SELECT best_et FROM srv1_car_stats WHERE plate = ?', { plate })
+
+    local isRecord = false
+    if et then
+        isRecord = (not driverBest or et < tonumber(driverBest))
+            or (not carBest or et < tonumber(carBest))
+    end
+
+    MySQL.insert.await([[
+        INSERT INTO srv1_driver_stats (citizenid, races, wins, records, best_et)
+        VALUES (?, 1, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+            races = races + 1,
+            wins = wins + VALUES(wins),
+            records = records + VALUES(records),
+            best_et = CASE
+                WHEN VALUES(best_et) IS NULL THEN best_et
+                WHEN best_et IS NULL THEN VALUES(best_et)
+                WHEN VALUES(best_et) < best_et THEN VALUES(best_et)
+                ELSE best_et END
+    ]], { citizenid, won and 1 or 0, isRecord and 1 or 0, et })
+
+    MySQL.insert.await([[
+        INSERT INTO srv1_car_stats (plate, races, wins, records, best_et)
+        VALUES (?, 1, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+            races = races + 1,
+            wins = wins + VALUES(wins),
+            records = records + VALUES(records),
+            best_et = CASE
+                WHEN VALUES(best_et) IS NULL THEN best_et
+                WHEN best_et IS NULL THEN VALUES(best_et)
+                WHEN VALUES(best_et) < best_et THEN VALUES(best_et)
+                ELSE best_et END
+    ]], { plate, won and 1 or 0, isRecord and 1 or 0, et })
+
+    if won or isRecord then
+        MySQL.insert.await([[
+            INSERT INTO srv1_car_history (plate, citizenid, kind, detail)
+            VALUES (?, ?, ?, ?)
+        ]], {
+            plate, citizenid,
+            isRecord and 'record' or 'win',
+            et and ('%.3fs'):format(et) or tostring(vehicle or ''),
+        })
+    end
+
     return true
 end)

@@ -1,7 +1,7 @@
 # AGENTS.md — srv1_oficina
 
 ## O que é
-- Tipo: client + server, Qbox, com NUI. Versão: 0.3.0.
+- Tipo: client + server, Qbox, com NUI. Versão: 0.4.0.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_oficina`.
 - Depende de `qbx_core`, `oxmysql`, `ox_lib`.
 

@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.3.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.4.0**.
 
 ## Instalação
 
@@ -42,6 +42,15 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 - **Upgrade**: cobra `base + step × nível` e sobe um nível (motor 4, turbo 1, câmbio 3,
   freio 3, suspensão 3). Pneu só repara.
 - Compras ficam registradas em `srv1_shop_purchases`.
+
+## Reputação
+
+- **Piloto** (`srv1_driver_stats`): corridas, vitórias, recordes, melhor ET e score
+  (`corridas + 10×vitórias + 25×recordes`), com faixas Novato/Piloto/Veterano/Lenda.
+- **Carro** (`srv1_car_stats`): mesmas métricas por placa, mais número de donos.
+- **Histórico** (`srv1_car_history`): vitórias e recordes do carro.
+- A arrancada chama `addResult(placa, citizenid, venceu, et, veiculo)` ao fim de cada bateria;
+  test & tune não conta.
 
 ## Dados
 

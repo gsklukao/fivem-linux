@@ -1,5 +1,13 @@
 # Changelog — srv1_oficina
 
+## 0.4.0 — 2026-11-08
+
+- Reputação de piloto e de carro (corridas, vitórias, recordes, melhor ET, score e faixa).
+- Histórico do carro (vitórias/recordes).
+- Export `addResult` chamado pela arrancada ao fim de cada bateria.
+- Painel com cards de reputação e histórico.
+- Migration 013.
+
 ## 0.3.0 — 2026-11-08
 
 - Peças com desgaste por bateria (motor, turbo, câmbio, freio, suspensão, pneu).
