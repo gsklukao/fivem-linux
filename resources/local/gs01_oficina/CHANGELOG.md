@@ -1,5 +1,12 @@
 # Changelog — srv1_oficina
 
+## 0.12.0 — 2026-11-08
+
+- Estoque por peça e por oficina (`srv1_shop_stock`, migration 019).
+- Upgrade consome estoque; sem estoque o botão desabilita e o servidor recusa.
+- Limite diário de 3 upgrades por jogador.
+- Dono repõe estoque no painel (+3 por R$ 1.500/unidade), com registro no extrato.
+
 ## 0.11.0 — 2026-11-08
 
 - Showroom 3D: câmera orbitando o carro por 8 s, aberto pelo painel.

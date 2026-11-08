@@ -375,14 +375,54 @@ async function tuneAction(key, value) {
   toast(res.msg || "Ajuste aplicado.");
 }
 
+function renderStock(d) {
+  const stock = d.stock;
+  if (!stock) return;
+
+  const mine = d.shop && d.shop.mine;
+  $("#stock-sub").textContent = mine ? "sua oficina" : "estoque da oficina";
+
+  $("#stock").innerHTML = stock.map((s) => {
+    const restock = mine
+      ? `<button class="btn sm" data-restock="${s.key}" ${s.qty >= s.max ? "disabled" : ""}>Repor</button>`
+      : "—";
+
+    return `<tr>
+      <td>${esc(s.label)}</td>
+      <td class="mono">${s.qty}/${s.max}</td>
+      <td>${restock}</td>
+    </tr>`;
+  }).join("");
+
+  $("#stock").querySelectorAll("[data-restock]").forEach((btn) => {
+    btn.addEventListener("click", () => restock(btn.dataset.restock));
+  });
+}
+
+async function restock(part) {
+  const res = await nui("shopRestock", { part });
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha ao repor.");
+    return;
+  }
+
+  state = res;
+  render(res);
+  toast(res.msg || "Estoque reposto.");
+}
+
 function renderParts(d) {
   const rows = (d.parts || []).map((p) => {
     const cls = p.wear >= 50 ? "bad" : p.wear >= 25 ? "warn" : "ok";
     const repair = p.repairCost > 0
       ? `<button class="btn sm" data-repair="${p.key}">R$ ${p.repairCost}</button>`
       : `<button class="btn sm" disabled>—</button>`;
+    const stockRow = (d.stock || []).find((s) => s.key === p.key);
+    const noStock = stockRow && stockRow.qty <= 0;
+
     const upgrade = p.upgradeCost != null
-      ? `<button class="btn sm" data-upgrade="${p.key}">R$ ${p.upgradeCost}</button>`
+      ? `<button class="btn sm" data-upgrade="${p.key}" ${noStock ? "disabled" : ""}>R$ ${p.upgradeCost}</button>`
       : "—";
 
     return `<tr>
@@ -461,6 +501,7 @@ function render(d) {
   drawDyno(d.dyno || []);
   renderInjection(d);
   renderParts(d);
+  renderStock(d);
   renderTune(d);
   renderReputation(d);
   renderTips(d);
@@ -658,6 +699,14 @@ window.addEventListener("message", (ev) => {
     money: 12500,
     dyno: { hp: 291, rpm: 4250, at: "2026-11-08 21:00:00" },
     classTarget: { label: "Street", min: 12.5, max: 14.5 },
+    stock: [
+      { key: "engine", label: "Motor", qty: 4, max: 12 },
+      { key: "turbo", label: "Turbo", qty: 2, max: 12 },
+      { key: "transmission", label: "Câmbio", qty: 5, max: 12 },
+      { key: "brakes", label: "Freio", qty: 6, max: 12 },
+      { key: "suspension", label: "Suspensão", qty: 3, max: 12 },
+      { key: "tires", label: "Pneu", qty: 8, max: 12 },
+    ],
     tuning: {
       budget: 8,
       used: 3,
@@ -715,6 +764,14 @@ window.addEventListener("message", (ev) => {
     money: 12500,
     dyno: { hp: 291, rpm: 4250, at: "2026-11-08 21:00:00" },
     classTarget: { label: "Street", min: 12.5, max: 14.5 },
+    stock: [
+      { key: "engine", label: "Motor", qty: 4, max: 12 },
+      { key: "turbo", label: "Turbo", qty: 2, max: 12 },
+      { key: "transmission", label: "Câmbio", qty: 5, max: 12 },
+      { key: "brakes", label: "Freio", qty: 6, max: 12 },
+      { key: "suspension", label: "Suspensão", qty: 3, max: 12 },
+      { key: "tires", label: "Pneu", qty: 8, max: 12 },
+    ],
     tuning: {
       budget: 8,
       used: 3,
