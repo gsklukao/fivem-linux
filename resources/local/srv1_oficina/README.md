@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.1.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.2.0**.
 
 ## Instalação
 
@@ -17,7 +17,11 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 
 ## Uso
 
-Entre em um veículo seu e rode **`/oficina`**. O painel abre com os dados do carro.
+- **Ponto físico**: NPC + blip em LSIA e Sandy (`config.shops`). Chegue de carro e use
+  "Abrir painel da oficina".
+- **Comando**: `/oficina` (útil para teste).
+- **Aplicar build**: o botão aplica motor, câmbio, freio, suspensão e turbo no veículo atual e
+  ajusta o multiplicador de potência conforme o mapa de injeção.
 
 ## O que mostra
 
@@ -44,11 +48,13 @@ desgaste; aplicar o efeito no veículo (mods/handling) entra na próxima fase.
 
 ## Limitações
 
-- Sem aplicar mods no veículo ainda (só leitura + injeção no banco).
+- O build é aplicado no veículo em uso; a persistência depende do Qbox salvar os mods na
+  garagem (não há tabela nossa de "build aplicada").
+- Pneu é só informativo: não altera grip no veículo ainda.
 - Sem dinheiro, peças, desgaste real por corrida ou reparo.
 - Sem ponto físico de oficina; abre por comando.
 - Base de potência/peso cobre 11 modelos comuns; fallback genérico para o resto.
 
 ## Próximo
 
-Ponto físico da oficina, aplicação dos mods, peças/desgaste, economia e mercado.
+Peças/desgaste por corrida, economia da oficina, mercado de carros e aposta de carro.

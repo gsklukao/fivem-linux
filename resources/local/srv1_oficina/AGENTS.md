@@ -1,7 +1,7 @@
 # AGENTS.md — srv1_oficina
 
 ## O que é
-- Tipo: client + server, Qbox, com NUI. Versão: 0.1.0.
+- Tipo: client + server, Qbox, com NUI. Versão: 0.2.0.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_oficina`.
 - Depende de `qbx_core`, `oxmysql`, `ox_lib`.
 
@@ -11,7 +11,8 @@ srv1_oficina/
 ├── config.lua          bases de potência/peso, pneus, injeção
 ├── server/main.lua     lê player_vehicles + build, calcula specs, salva injeção
 ├── client/main.lua     /oficina
-├── client/panel.lua    ponte NUI
+├── client/panel.lua    ponte NUI + aplica build no veículo
+├── client/shop.lua     NPC/blip da oficina
 └── web/                painel (HTML/CSS/JS/canvas)
 ```
 

@@ -220,6 +220,13 @@ async function setInjection(map) {
   toast("Mapa de injeção atualizado.");
 }
 
+async function applyBuild() {
+  const res = await nui("apply", { plate });
+  toast(res && res.ok ? "Build aplicada no carro." : (res && res.msg) || "Falha ao aplicar.");
+}
+
+$("#btn-apply").addEventListener("click", applyBuild);
+
 $("#btn-close").addEventListener("click", () => nui("close", {}));
 
 window.addEventListener("keydown", (ev) => {
