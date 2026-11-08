@@ -87,10 +87,13 @@ Mantido `Config.Dealership = "mri"` (estoque via `qbx_vehicleshop`),
 | Noclip | `/nc` ou tecla **9** |
 | Coordenadas | `/cds`, `/vec3`, `/vec4`, `/heading` |
 | Master (primeiro acesso) | console: `setmaster <id>` — ou já é master quem tem ACE `admin`/`god` |
-| Dar cargo de staff | `/staff <id> add admin` (cria grupo `staff_admin` se não existir) |
+| Dar cargo de staff | `/staff <id> add admin\|mod\|support` (usa o grupo já semeado — ver `f4l1-grupos-staff.md`) |
 
 O dono já está em `group.admin` (`add_principal` no fim do `server.cfg`), então
 `Config.AceMaster = true` o torna **master** sem precisar de `setmaster`.
+
+Os cargos de staff (`staff_admin`/`staff_mod`/`staff_support`) já vêm com
+permissões separadas por segurança: ver `docs/_lab/f4l1-grupos-staff.md`.
 
 ## 6. Limitações conhecidas
 
@@ -113,6 +116,7 @@ O dono já está em `group.admin` (`add_principal` no fim do `server.cfg`), ent�
 2. Aba **Jogadores**: aparecer você, com job/dinheiro/inventário.
 3. Aba **Veículos**: spawnar um `adder` temporário; testar consertar/abastecer
    (é o caminho que usa `Config.Fuel`).
-4. `/staff 1 add mod` e conferir que o cargo aparece no editor de grupos.
+4. `/staff 1 add mod` e conferir no editor de grupos que o cargo aplica as
+   permissões de moderação (sem dinheiro/emprego e sem comandos de console).
 5. `/cds` copia vec3 da posição atual.
 6. Aba **Recursos**: listar e reiniciar algum resource leve (ex.: `srv1_duty`).
