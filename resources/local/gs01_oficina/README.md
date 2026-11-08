@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.7.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.7.1**.
 
 ## Instalação
 

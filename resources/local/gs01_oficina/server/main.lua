@@ -834,6 +834,12 @@ lib.callback.register('srv1_oficina:shopBuy', function(src, shopId, plate)
         'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
     if owner then return { ok = false, msg = 'essa oficina ja tem dono' } end
 
+    local already = MySQL.scalar.await(
+        'SELECT COUNT(*) FROM srv1_shop_owners WHERE citizenid = ?', { p.citizenid })
+    if tonumber(already) and tonumber(already) > 0 then
+        return { ok = false, msg = 'voce ja tem uma oficina' }
+    end
+
     if not nearShop(src, shop) then return { ok = false, msg = 'va ate a oficina para comprar' } end
     if p.bank < shop.price then
         return { ok = false, msg = ('faltam R$ %d no banco'):format(shop.price - p.bank) }
@@ -845,10 +851,17 @@ lib.callback.register('srv1_oficina:shopBuy', function(src, shopId, plate)
         return { ok = false, msg = 'falha ao cobrar' }
     end
 
-    MySQL.insert.await([[
-        INSERT INTO srv1_shop_owners (shop_id, citizenid, owner_name)
-        VALUES (?, ?, ?)
-    ]], { shop.id, p.citizenid, p.name })
+    local ok, err = pcall(function()
+        return MySQL.insert.await([[
+            INSERT INTO srv1_shop_owners (shop_id, citizenid, owner_name)
+            VALUES (?, ?, ?)
+        ]], { shop.id, p.citizenid, p.name })
+    end)
+
+    if not ok then
+        player.Functions.AddMoney('bank', shop.price, 'oficina-estorno')
+        return { ok = false, msg = 'falha ao registrar a compra; valor estornado' }
+    end
 
     MySQL.insert.await([[
         INSERT INTO srv1_shop_ledger (shop_id, citizenid, kind, amount)
