@@ -84,7 +84,7 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F4i | `qbx_medical` (saúde/morte/laststand) | **concluída em bancada** (falta testar morte/última chance) |
 | F4j | `npwd` 3.16.0 + `screenshot-basic` + `pma-voice` (celular/voz) | **concluída em bancada** (ponte QBX e schema ok; foto/voz precisam de token externo) |
 | F4j2 | Correção do upload de foto (`screenshot-basic` vazio travava a câmera 15 s) + dono dos diretórios | **aplicada** (patch `f4j2`, selftest ok) |
-| F4j3 | Celular enxuto: **Browser removido**, **Instagram local** (`srv1_instagram`), ícones de marca e escala 70% | **concluída em bancada** (patches `f4j1`/`f4j3`; falta testar em jogo) |
+| F4j3 | Celular enxuto: **Browser removido**, **Instagram local** (`srv1_instagram`), ícones de marca e escala 70% | **concluída em bancada** (patches `f4j1`/`f4j3`/`f4j5`; falta testar em jogo) |
 | F4j4 | **WhatsApp local** (`srv1_whatsapp`): conversas, texto/foto, leitura e **chamada de voz** pelo `pma-voice` | **concluída em bancada** (patch `f4j4`, selftest 79/79; falta teste com 2 personagens) |
 | F4k | Alcance único de **3 m** para toda interação (`ox_target`, convar `ox_target:maxDistance`) | **aplicado** (patch `f4k`, restart ok — falta teste visual do jogador) |
 | F4l | Painel de admin `mri_Qadmin` 1.42.1 (jogadores, veículos, itens, grupos/ACE, logs) | **instalado em bancada** (tabelas criadas; falta abrir `/adm` no jogo) |

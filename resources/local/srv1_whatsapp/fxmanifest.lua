@@ -15,9 +15,8 @@ server_scripts {
 dependencies {
     'qbx_core',
     'oxmysql',
-    'screenshot-basic',
     'pma-voice',
-    'npwd',
+    'npwd', -- a camera/galeria e a do npwd (npwd:UploadPhoto / npwd:FetchPhotos)
 }
 
 server_only 'yes'

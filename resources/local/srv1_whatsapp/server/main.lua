@@ -2,8 +2,9 @@
 --
 -- App interno do celular (npwd): conversas 1:1, texto, foto, confirmação de
 -- leitura e chamada de voz pelo canal do pma-voice (o mesmo motor que o app
--- de telefone do npwd usa). Nada sai para a internet além da foto, que usa o
--- upload do próprio celular (Fivemanage, via screenshot-basic).
+-- de telefone do npwd usa). Nada sai para a internet além da foto, que usa a
+-- câmera do próprio npwd (npwd:UploadPhoto -> Fivemanage -> galeria do
+-- personagem em npwd_phone_gallery).
 --
 --   NUI --fetch('https://npwd/srv1Whatsapp')--> bridge (npwd, srv1_whatsapp.lua)
 --        --TriggerServerEvent('srv1_whatsapp:req')--> aqui
@@ -20,7 +21,6 @@ local PAGE = 40
 local MAX_CHATS = 50
 local RING_MS = 45000
 local CHANNEL_BASE = 100000 -- npwd usa o source do jogador como canal; 100k+ nao colide
-local MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 local IMAGE_PREFIXES = {
     'https://r2.fivemanage.com/',
@@ -141,90 +141,6 @@ end
 ---@param ci string
 local function isOnline(ci)
     return online[ci] ~= nil
-end
-
--- ---------------------------------------------------------------- base64
-
-local B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-local B64MAP = {}
-for i = 1, #B64 do B64MAP[B64:sub(i, i)] = i - 1 end
-
----@param s string
----@return string binario
-local function base64Decode(s)
-    s = s:gsub('[^%w%+/=]', '')
-    local out = {}
-    for i = 1, #s, 4 do
-        local c1, c2, c3, c4 = s:byte(i, i + 3)
-        local v1 = c1 and B64MAP[string.char(c1)]
-        local v2 = c2 and B64MAP[string.char(c2)]
-        if v1 and v2 then
-            local v3 = (c3 and c3 ~= 61) and B64MAP[string.char(c3)] or 0
-            local v4 = (c4 and c4 ~= 61) and B64MAP[string.char(c4)] or 0
-            local n = v1 * 262144 + v2 * 4096 + v3 * 64 + v4
-            out[#out + 1] = string.char((n >> 16) & 255, (n >> 8) & 255, n & 255)
-        end
-    end
-    return table.concat(out)
-end
-
--- ---------------------------------------------------------------- foto
-
---- Tira screenshot do jogador e sobe para o Fivemanage (mesmo token do npwd).
----@param source number
----@param cb fun(url: string|nil, err: string|nil)
-local function captureAndUpload(source, cb)
-    local token = GetConvar('SCREENSHOT_BASIC_TOKEN', '')
-    if token == '' then return cb(nil, 'foto desligada: falta SCREENSHOT_BASIC_TOKEN') end
-
-    local done = false
-    local function finish(url, err)
-        if done then return end
-        done = true
-        cb(url, err)
-    end
-
-    SetTimeout(20000, function() finish(nil, 'a camera demorou demais') end)
-
-    local ok, err = pcall(function()
-        exports['screenshot-basic'].requestClientScreenshot(source, {
-            encoding = 'jpg',
-            quality = 0.8,
-        }, function(errShot, data)
-            if errShot then return finish(nil, tostring(errShot)) end
-            if type(data) ~= 'string' or #data < 2048 then
-                return finish(nil, 'captura vazia')
-            end
-
-            local bin = base64Decode((data:gsub('^data:[^,]*,', '')))
-            if #bin < 1024 then return finish(nil, 'captura invalida') end
-            if #bin > MAX_IMAGE_BYTES then return finish(nil, 'foto grande demais') end
-
-            local boundary = '----srv1wa' .. tostring(math.random(100000, 999999))
-            local body = table.concat({
-                '--', boundary, '\r\n',
-                'Content-Disposition: form-data; name="image"; filename="chat.jpg"\r\n',
-                'Content-Type: image/jpeg\r\n\r\n',
-                bin,
-                '\r\n--', boundary, '--\r\n',
-            })
-
-            PerformHttpRequest('https://api.fivemanage.com/api/image', function(code, text)
-                if code ~= 200 then return finish(nil, ('upload falhou (http %s)'):format(code)) end
-                local decoded
-                local okJson = pcall(function() decoded = json.decode(text or '') end)
-                if not okJson or type(decoded) ~= 'table' then return finish(nil, 'resposta do upload invalida') end
-                local url = cleanImageUrl(decoded.url)
-                if not url then return finish(nil, 'upload devolveu uma url nao permitida') end
-                finish(url, nil)
-            end, 'POST', body, {
-                ['Authorization'] = token,
-                ['Content-Type'] = 'multipart/form-data; boundary=' .. boundary,
-            })
-        end)
-    end)
-
-    if not ok then finish(nil, 'screenshot-basic indisponivel: ' .. tostring(err)) end
 end
 
 -- ---------------------------------------------------------------- conversas
@@ -641,18 +557,8 @@ RegisterNetEvent('srv1_whatsapp:req', function(req)
     local citizenid, name = identity(player)
     if not citizenid then return respond(source, req, false, 'sem identidade') end
 
-    -- foto: assincrona (screenshot-basic -> Fivemanage)
-    if req.action == 'photo' then
-        if throttled(citizenid, 'photo', 5000) then
-            return respond(source, req, false, 'espere para tirar outra foto')
-        end
-        captureAndUpload(source, function(url, err)
-            if not url then return respond(source, req, false, err or 'nao deu para tirar a foto') end
-            respond(source, req, true, { url = url })
-        end)
-        return
-    end
-
+    -- foto: quem tira e sobe e a camera do npwd (npwd:UploadPhoto), chamada
+    -- direto pela NUI. Aqui so validamos a URL recebida na mensagem.
     local handler = actions[req.action or '']
     if not handler then return respond(source, req, false, 'acao desconhecida') end
 

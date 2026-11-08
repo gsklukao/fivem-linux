@@ -1,0 +1,570 @@
+servidor-de-teste - npwd: apps (foto pela camera do npwd + digitacao sem mover o personagem)
+resource: project-error/npwd @ 3.16.0 (dist ja buildado)
+aplicar depois de npwd-f4j4-whatsapp.patch
+
+Problema:
+ 1. Instagram e WhatsApp tinham camera propria: o resource local chamava
+    screenshot-basic, decodificava o data URI em base64 no Lua e subia o
+    multipart para o Fivemanage. Era o mesmo trabalho que o npwd ja faz, exigia
+    SCREENSHOT_BASIC_TOKEN e, quando o print falhava, a tela esperava 30 s.
+ 2. O npwd abre o celular com SetNuiFocusKeepInput(true): digitar no
+    Instagram/WhatsApp tambem andava/pulava o personagem.
+ 3. O app Calculadora so aceitava clique (sem teclado fisico).
+
+O que muda:
+
+ 1. dist/html/srv1-fit.js
+      ponte unica window.servidor-de-teste:
+        photo.take()  -> npwd:TakePhoto   (fecha o celular, esconde HUD/radar,
+                         tira o print, sobe no Fivemanage, grava em
+                         npwd_phone_gallery e devolve { id, image })
+        photo.list()  -> npwd:FetchPhotos (galeria do personagem)
+        typing(on)    -> srv1Typing       (liga/desliga o bloqueio de controles)
+      O npwd ja registra esses canais como callback NUI (ver client.js).
+
+ 2. dist/html/srv1-instagram.js / .css
+      "Tirar foto" usa a camera do npwd e o botao "Galeria" lista as fotos do
+      personagem. Sem screenshot-basic no resource local.
+
+ 3. dist/html/srv1-whatsapp.js / .css
+      mesmo fluxo no anexo de foto (camera + galeria).
+
+ 4. dist/game/client/srv1_whatsapp.lua
+      timeout do bridge volta a 15 s para todas as acoes (nao existe mais a
+      acao 'photo' demorada no servidor).
+
+ 5. dist/game/client/cl_controls.lua
+      canal NUI srv1Typing: enquanto um campo de texto tem foco, desliga
+      SetNuiFocusKeepInput e bloqueia os controles de movimento/veiculo; ao
+      sair do campo, devolve o comportamento normal.
+
+ 6. dist/html/assets/index-ebf41f23.js
+      teclado fisico na Calculadora (0-9, . , + - * / = Enter Esc Del
+      Backspace), sem sequestrar teclas quando o foco esta em input/textarea
+      (comando python no fim do patch).
+
+Os resources locais (srv1_instagram/srv1_whatsapp) perdem a acao 'photo' e a
+dependencia de screenshot-basic; a URL recebida no post/mensagem continua
+validada contra r2.fivemanage.com / i.fivemanage.com.
+
+---------------------------------------------------------------------------
+
+--- a/dist/game/client/cl_controls.lua
++++ b/dist/game/client/cl_controls.lua
+@@ -61,3 +61,46 @@
+ AddEventHandler('npwd:disableControlActions', function(bool)
+   disableKeys = bool
+ end)
++
++-- servidor-de-teste: enquanto o jogador digita num app do celular (Instagram/WhatsApp), o
++-- jogo nao pode continuar lendo W/A/S/D. O npwd abre o telefone com
++-- SetNuiFocusKeepInput(true) de proposito (andar com o telefone aberto), entao
++-- aqui isso e desligado so enquanto um campo de texto esta com foco.
++-- Chamado pelo NUI (window.srv1.typing, em dist/html/srv1-fit.js).
++local srv1Typing = false
++
++local SRV1_MOVE_CONTROLS = {
++    21, 22, 24, 25,             -- sprint, pulo, ataque, mira
++    30, 31, 32, 33, 34, 35,     -- frente, tras, esquerda, direita
++    36, 44,                     -- agachar, cobertura
++    59, 63, 64, 71, 72, 76,     -- veiculo: acelerar/frear/volante/handbrake
++    68, 69, 70,                 -- veiculo: olhar
++}
++
++CreateThread(function()
++    while true do
++        if srv1Typing then
++            Wait(0)
++            for i = 1, #SRV1_MOVE_CONTROLS do
++                DisableControlAction(0, SRV1_MOVE_CONTROLS[i], true)
++            end
++        else
++            Wait(200)
++        end
++    end
++end)
++
++RegisterNuiCallbackType('srv1Typing')
++AddEventHandler('__cfx_nui:srv1Typing', function(data, cb)
++    srv1Typing = type(data) == 'table' and data.on == true
++    SetNuiFocusKeepInput(not srv1Typing)
++    if cb then cb({ ok = true }) end
++end)
++
++-- O modo camera do npwd fecha o celular e depois reabre: se o jogador estava
++-- digitando, o foco do campo se perde. Aqui a trava volta ao normal, senao o
++-- personagem ficaria sem andar com o telefone aberto.
++AddEventHandler('npwd:PhotoModeEnded', function()
++    srv1Typing = false
++    SetNuiFocusKeepInput(true)
++end)
+
+--- a/dist/game/client/srv1_whatsapp.lua
++++ b/dist/game/client/srv1_whatsapp.lua
+@@ -41,9 +41,9 @@
+     data.id = id
+     pending[id] = cb
+ 
+-    -- a foto demora (screenshot + upload): da mais folga que o resto
+-    local timeout = data.action == 'photo' and 30000 or 15000
+-    SetTimeout(timeout, function()
++    -- a foto agora e tirada pelo proprio npwd (npwd:TakePhoto); aqui so
++    -- sobra o envio da mensagem, que e rapido
++    SetTimeout(15000, function()
+         reply(id, false, 'sem resposta do servidor')
+     end)
+ 
+
+--- a/dist/html/srv1-fit.js
++++ b/dist/html/srv1-fit.js
+@@ -57,3 +57,59 @@
+ 
+     window.addEventListener('resize', clamp);
+ }());
++
++/* ============================================================================
++ * servidor-de-teste — ponte unica dos apps para a camera e a galeria do npwd
++ *
++ * Nao ha camera nem galeria propria: usa o que o npwd ja tem.
++ *   npwd:TakePhoto   -> modo camera do npwd: fecha o celular, esconde HUD e
++ *                       radar, tira o print, sobe no Fivemanage, reabre o
++ *                       celular e devolve { id, image }.
++ *   npwd:FetchPhotos -> lista as fotos do personagem
++ * O npwd registra esses canais como callback NUI (ver client.js).
++ * ========================================================================== */
++
++(function () {
++    'use strict';
++
++    function call(channel, payload) {
++        return fetch('https://npwd/' + channel, {
++            method: 'POST',
++            headers: { 'Content-Type': 'application/json' },
++            body: JSON.stringify(payload || {}),
++        })
++            .then(function (r) { return r.json(); })
++            .then(function (res) {
++                if (!res || res.status !== 'ok') {
++                    throw new Error((res && res.errorMsg) || 'falha na camera');
++                }
++                return res.data;
++            });
++    }
++
++    window.servidor-de-teste = window.servidor-de-teste || {};
++
++    window.srv1.photo = {
++        take: function () { return call('npwd:TakePhoto'); },
++        list: function () { return call('npwd:FetchPhotos'); },
++    };
++
++    // Enquanto o jogador digita, o jogo nao pode continuar lendo W/A/S/D.
++    // npwd abre o celular com SetNuiFocusKeepInput(true); este canal desliga
++    // isso e trava o movimento (handler em dist/game/client/cl_controls.lua).
++    window.srv1.typing = function (on) {
++        return fetch('https://npwd/srv1Typing', {
++            method: 'POST',
++            headers: { 'Content-Type': 'application/json' },
++            body: JSON.stringify({ on: !!on }),
++        }).catch(function () {});
++    };
++
++    // Amarra foco/blur de um campo de texto ao srv1.typing.
++    window.srv1.bindTyping = function (input) {
++        if (!input) return input;
++        input.addEventListener('focus', function () { window.srv1.typing(true); });
++        input.addEventListener('blur', function () { window.srv1.typing(false); });
++        return input;
++    };
++}());
+
+--- a/dist/html/srv1-instagram.css
++++ b/dist/html/srv1-instagram.css
+@@ -506,3 +506,33 @@
+     background-size: 58%;
+     pointer-events: none;
+ }
++
++/* ---- ferramentas do compositor (foto + galeria) ---- */
++
++.gsi-compose-tools { display: flex; gap: 8px; }
++.gsi-compose-tools .gsi-btn-photo { flex: 1; margin-top: 0; }
++.gsi-compose-tools .gsi-btn-photo svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; }
++
++/* ---- seletor da galeria (npwd:FetchPhotos) ---- */
++
++.gsi-gallery { max-height: 72%; }
++.gsi-gallery-grid {
++    flex: 1;
++    overflow-y: auto;
++    display: grid;
++    grid-template-columns: repeat(3, 1fr);
++    gap: 3px;
++    padding: 8px;
++}
++.gsi-gallery-grid::-webkit-scrollbar { width: 4px; }
++.gsi-gallery-grid::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .14); border-radius: 4px; }
++.gsi-gallery-item {
++    padding: 0;
++    border: 0;
++    background: rgba(255, 255, 255, .05);
++    aspect-ratio: 1;
++    overflow: hidden;
++    cursor: pointer;
++}
++.gsi-gallery-item:hover { outline: 2px solid #6228d7; outline-offset: -2px; }
++.gsi-gallery-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+--- a/dist/html/srv1-instagram.js
++++ b/dist/html/srv1-instagram.js
+@@ -38,9 +38,6 @@
+         return node;
+     }
+ 
+-    function sleep(ms) {
+-        return new Promise(function (r) { setTimeout(r, ms); });
+-    }
+ 
+     function bridge(payload) {
+         return fetch('https://npwd/srv1Instagram', {
+@@ -108,6 +105,7 @@
+             user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+             send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+             refresh: 'M21 12a9 9 0 1 1-3-6.7M21 3v6h-6',
++            image: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 16l5-5 4 4 3-3 6 6 M9 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+         };
+         var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+         svg.setAttribute('viewBox', '0 0 24 24');
+@@ -525,6 +523,7 @@
+         area.maxLength = MAX_CONTENT;
+         area.rows = 5;
+         area.placeholder = 'O que esta acontecendo?';
++        if (window.servidor-de-teste && window.srv1.bindTyping) window.srv1.bindTyping(area);
+ 
+         var meta = el('div', 'gsi-meta');
+         var counter = el('span', 'gsi-counter', '0/' + MAX_CONTENT);
+@@ -536,14 +535,29 @@
+         var photoBtn = el('button', 'gsi-btn gsi-btn-photo', 'Tirar foto');
+         photoBtn.type = 'button';
+         photoBtn.appendChild(icon('camera'));
++
++        var galleryBtn = el('button', 'gsi-btn gsi-btn-photo', 'Galeria');
++        galleryBtn.type = 'button';
++        galleryBtn.appendChild(icon('image'));
++        galleryBtn.addEventListener('click', function () {
++            pickFromGallery(function (url) {
++                state.photo = url;
++                img.src = url;
++                preview.style.display = 'block';
++            });
++        });
++
++        var tools = el('div', 'gsi-compose-tools');
++        tools.appendChild(photoBtn);
++        tools.appendChild(galleryBtn);
+         photoBtn.addEventListener('click', function () {
+             if (photoBtn.disabled) return;
+             photoBtn.disabled = true;
+             photoBtn.textContent = 'abrindo a camera...';
+             takePhoto()
+                 .then(function (data) {
+-                    state.photo = data.url;
+-                    img.src = data.url;
++                    state.photo = data.image;
++                    img.src = data.image;
+                     preview.style.display = 'block';
+                     toast('foto pronta', 'ok');
+                 })
+@@ -562,7 +576,7 @@
+         form.appendChild(preview);
+         form.appendChild(area);
+         form.appendChild(meta);
+-        form.appendChild(photoBtn);
++        form.appendChild(tools);
+         form.appendChild(publish);
+ 
+         form.addEventListener('submit', function (e) {
+@@ -588,19 +602,53 @@
+         bodyEl.appendChild(form);
+     }
+ 
++    // Camera do npwd (npwd:UploadPhoto): ela mesma fecha o celular, esconde
++    // HUD/radar, tira o print, sobe no Fivemanage e grava na galeria do
++    // personagem. Devolve { id, image }.
+     function takePhoto() {
+-        var phone = document.querySelector('.Phone');
+-        if (phone) phone.style.visibility = 'hidden'; // se o print pegar a NUI, ela nao aparece
+-        return sleep(350)
+-            .then(function () { return bridge({ action: 'photo' }); })
+-            .then(function (data) {
+-                if (phone) phone.style.visibility = '';
+-                return data;
++        return window.srv1.photo.take();
++    }
++
++    // Galeria do npwd (npwd:FetchPhotos): mesma lista que o app Camera mostra.
++    function pickFromGallery(onPick) {
++        var sheet = el('div', 'gsi-sheet');
++        var backdrop = el('div', 'gsi-backdrop');
++        backdrop.addEventListener('click', function () { sheet.remove(); });
++
++        var box = el('div', 'gsi-sheet-box gsi-gallery');
++        box.appendChild(el('div', 'gsi-sheet-title', 'Galeria'));
++
++        var grid = el('div', 'gsi-gallery-grid');
++        box.appendChild(grid);
++
++        window.srv1.photo.list()
++            .then(function (photos) {
++                if (!photos || !photos.length) {
++                    grid.appendChild(el('div', 'gsi-empty-sub', 'Nenhuma foto ainda. Use "Tirar foto".'));
++                    return;
++                }
++                photos.forEach(function (item) {
++                    var cell = el('button', 'gsi-gallery-item');
++                    cell.type = 'button';
++                    var thumb = el('img', 'gsi-gallery-img');
++                    thumb.src = item.image;
++                    thumb.alt = 'foto da galeria';
++                    cell.appendChild(thumb);
++                    cell.addEventListener('click', function () {
++                        sheet.remove();
++                        onPick(item.image);
++                    });
++                    grid.appendChild(cell);
++                });
+             })
+             .catch(function (err) {
+-                if (phone) phone.style.visibility = '';
+-                throw err;
++                grid.textContent = '';
++                grid.appendChild(el('div', 'gsi-empty-sub', err.message));
+             });
++
++        sheet.appendChild(backdrop);
++        sheet.appendChild(box);
++        root.appendChild(sheet);
+     }
+ 
+     // ------------------------------------------------------------ perfil
+
+--- a/dist/html/srv1-whatsapp.css
++++ b/dist/html/srv1-whatsapp.css
+@@ -552,3 +552,56 @@
+     background-size: 56%;
+     pointer-events: none;
+ }
++
++/* ---- seletor da galeria (npwd:FetchPhotos) ---- */
++
++.gsw-gallery {
++    position: absolute;
++    inset: 0;
++    z-index: 70;
++    display: flex;
++    align-items: flex-end;
++    background: rgba(0, 0, 0, .55);
++}
++.gsw-gallery-box {
++    position: relative;
++    width: 100%;
++    max-height: 78%;
++    display: flex;
++    flex-direction: column;
++    gap: 8px;
++    padding: 12px;
++    background: #111b21;
++    border-radius: 14px 14px 0 0;
++    border-top: 1px solid rgba(255, 255, 255, .08);
++}
++.gsw-gallery-title { font-size: 13px; font-weight: 700; color: #e9edef; }
++.gsw-gallery-grid {
++    flex: 1;
++    overflow-y: auto;
++    display: grid;
++    grid-template-columns: repeat(3, 1fr);
++    gap: 3px;
++}
++.gsw-gallery-grid::-webkit-scrollbar { width: 4px; }
++.gsw-gallery-grid::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .14); border-radius: 4px; }
++.gsw-gallery-item {
++    padding: 0;
++    border: 0;
++    background: rgba(255, 255, 255, .05);
++    aspect-ratio: 1;
++    overflow: hidden;
++    cursor: pointer;
++}
++.gsw-gallery-item:hover { outline: 2px solid #00a884; outline-offset: -2px; }
++.gsw-gallery-img { width: 100%; height: 100%; object-fit: cover; display: block; }
++.gsw-gallery-close {
++    border: 0;
++    border-radius: 9px;
++    padding: 9px;
++    background: rgba(255, 255, 255, .08);
++    color: #e9edef;
++    font: inherit;
++    cursor: pointer;
++}
++.gsw-gallery-empty { grid-column: 1 / -1; padding: 18px 4px; color: #8696a0; font-size: 12px; text-align: center; }
+
+--- a/dist/html/srv1-whatsapp.js
++++ b/dist/html/srv1-whatsapp.js
+@@ -54,9 +54,6 @@
+         return node;
+     }
+ 
+-    function sleep(ms) {
+-        return new Promise(function (r) { setTimeout(r, ms); });
+-    }
+ 
+     function bridge(payload) {
+         return fetch('https://npwd/srv1Whatsapp', {
+@@ -123,6 +120,7 @@
+         back: 'M19 12H5M12 5l-7 7 7 7',
+         send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+         camera: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
++        image: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 16l5-5 4 4 3-3 6 6 M9 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+         close: 'M18 6 6 18M6 6l12 12',
+         search: 'M21 21l-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
+         refresh: 'M21 12a9 9 0 1 1-3-6.7M21 3v6h-6',
+@@ -462,7 +460,7 @@
+             photo.dataset.busy = '1';
+             takePhoto()
+                 .then(function (data) {
+-                    state.photo = data.url;
++                    state.photo = data.image;
+                     renderThread();
+                     toast('foto anexada', 'ok');
+                 })
+@@ -470,6 +468,17 @@
+                 .then(function () { delete photo.dataset.busy; });
+         });
+ 
++        var gallery = el('button', 'gsw-tool');
++        gallery.type = 'button';
++        gallery.title = 'Galeria';
++        gallery.appendChild(icon('image'));
++        gallery.addEventListener('click', function () {
++            pickFromGallery(function (url) {
++                state.photo = url;
++                renderThread();
++            });
++        });
++
+         var input = el('textarea', 'gsw-input');
+         input.rows = 1;
+         input.maxLength = MAX_BODY;
+@@ -486,12 +495,14 @@
+                 form.dispatchEvent(new Event('submit', { cancelable: true }));
+             }
+         });
++        if (window.servidor-de-teste && window.srv1.bindTyping) window.srv1.bindTyping(input);
+ 
+         var send = el('button', 'gsw-send');
+         send.type = 'submit';
+         send.appendChild(icon('send'));
+ 
+         form.appendChild(photo);
++        form.appendChild(gallery);
+         form.appendChild(input);
+         form.appendChild(send);
+ 
+@@ -786,19 +797,58 @@
+             });
+     }
+ 
++    // Camera do npwd (npwd:UploadPhoto): fecha o celular, esconde HUD/radar,
++    // tira o print, sobe no Fivemanage e grava na galeria do personagem.
++    // Devolve { id, image }.
+     function takePhoto() {
+-        var phone = document.querySelector('.Phone');
+-        if (phone) phone.style.visibility = 'hidden';
+-        return sleep(350)
+-            .then(function () { return bridge({ action: 'photo' }); })
+-            .then(function (data) {
+-                if (phone) phone.style.visibility = '';
+-                return data;
++        return window.srv1.photo.take();
++    }
++
++    // Galeria do npwd (npwd:FetchPhotos): a mesma lista do app Camera.
++    function pickFromGallery(onPick) {
++        var overlay = el('div', 'gsw-gallery');
++        var box = el('div', 'gsw-gallery-box');
++        box.appendChild(el('div', 'gsw-gallery-title', 'Galeria'));
++
++        var grid = el('div', 'gsw-gallery-grid');
++        box.appendChild(grid);
++
++        var close = el('button', 'gsw-gallery-close', 'Fechar');
++        close.type = 'button';
++        close.addEventListener('click', function () { overlay.remove(); });
++        box.appendChild(close);
++
++        overlay.addEventListener('click', function (e) {
++            if (e.target === overlay) overlay.remove();
++        });
++
++        window.srv1.photo.list()
++            .then(function (photos) {
++                if (!photos || !photos.length) {
++                    grid.appendChild(el('div', 'gsw-gallery-empty', 'Nenhuma foto ainda.'));
++                    return;
++                }
++                photos.forEach(function (item) {
++                    var cell = el('button', 'gsw-gallery-item');
++                    cell.type = 'button';
++                    var thumb = el('img', 'gsw-gallery-img');
++                    thumb.src = item.image;
++                    thumb.alt = 'foto da galeria';
++                    cell.appendChild(thumb);
++                    cell.addEventListener('click', function () {
++                        overlay.remove();
++                        onPick(item.image);
++                    });
++                    grid.appendChild(cell);
++                });
+             })
+             .catch(function (err) {
+-                if (phone) phone.style.visibility = '';
+-                throw err;
++                grid.textContent = '';
++                grid.appendChild(el('div', 'gsw-gallery-empty', err.message));
+             });
++
++        overlay.appendChild(box);
++        root.appendChild(overlay);
+     }
+ 
+     function startCall() {
+
+---------------------------------------------------------------------------
+Comando para o bundle (a linha minificada e grande demais para caber num diff)
+
+# teclado fisico no app Calculadora
+python3 - <<'EOF'
+p = 'dist/html/assets/index-ebf41f23.js'
+s = open(p, encoding='utf8').read()
+a1 = '{useMemo:VY}=await C("react")'
+assert s.count(a1) == 1, s.count(a1)
+s = s.replace(a1, '{useMemo:VY,useEffect:SRV1UE}=await C("react")')
+a2 = '},[D]=fe();return l.jsxs(W,{display:"flex",flexDirection:"column"'
+assert s.count(a2) == 1, s.count(a2)
+hook = (
+    'SRV1UE(()=>{const M=ev=>{const k=ev.key;'
+    'if(ev.ctrlKey||ev.altKey||ev.metaKey)return;'
+    'const el=ev.target;if(el&&/^(INPUT|TEXTAREA)$/.test(el.tagName))return;'
+    'const map={"0":d,"1":g,"2":f,"3":h,"4":F,"5":u,"6":c,"7":m,"8":E,"9":p,'
+    '".":_,",":_,"+":r,"-":s,"*":o,"x":o,"X":o,"/":n,"=":a,"Enter":a,'
+    '"Escape":t,"Delete":i,"Backspace":i};const b=map[k];if(!b)return;'
+    'ev.preventDefault();ev.stopImmediatePropagation();b.onClick()};'
+    'const S=ev=>{if(ev.key==="Backspace")ev.stopImmediatePropagation()};'
+    'window.addEventListener("keydown",M,!0);'
+    'window.addEventListener("keyup",S,!0);'
+    'return()=>{window.removeEventListener("keydown",M,!0);'
+    'window.removeEventListener("keyup",S,!0)}});'
+)
+s = s.replace(a2, '},[D]=fe();' + hook + 'return l.jsxs(W,{display:"flex",flexDirection:"column"')
+open(p, 'w', encoding='utf8').write(s)
+EOF

@@ -2,8 +2,9 @@
 --
 -- App interno do celular (npwd): feed, post com foto, curtida, comentario e
 -- perfil. Nada de rede social externa: tudo fica nas tabelas srv1_ig_* deste
--- banco e a foto usa o mesmo upload do celular (Fivemanage, via
--- screenshot-basic).
+-- banco. A foto NAO e tirada aqui: a NUI chama a camera do proprio npwd
+-- (npwd:UploadPhoto), que ja esconde o HUD, sobe no Fivemanage e grava na
+-- galeria do personagem (npwd_phone_gallery).
 --
 -- O NUI do app roda dentro do npwd (dist/html/srv1-instagram.js) e conversa
 -- com este servidor pelo bridge em dist/game/client/srv1_instagram.lua:
@@ -20,9 +21,8 @@ local PREFIX = 'srv1_ig_'
 local MAX_CONTENT = 280
 local MAX_COMMENT = 200
 local FEED_LIMIT = 20
-local MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
--- upload aceito em post: so o que este servidor subiu (Fivemanage)
+-- upload aceito em post: a camera do npwd sobe no Fivemanage
 local IMAGE_PREFIXES = {
     'https://r2.fivemanage.com/',
     'https://i.fivemanage.com/',
@@ -92,90 +92,6 @@ local function cleanImageUrl(url)
         if url:sub(1, #prefix) == prefix then return url end
     end
     return nil
-end
-
--- ---------------------------------------------------------------- base64
-
-local B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-local B64MAP = {}
-for i = 1, #B64 do B64MAP[B64:sub(i, i)] = i - 1 end
-
----@param s string
----@return string binario
-local function base64Decode(s)
-    s = s:gsub('[^%w%+/=]', '')
-    local out = {}
-    for i = 1, #s, 4 do
-        local c1, c2, c3, c4 = s:byte(i, i + 3)
-        local v1 = c1 and B64MAP[string.char(c1)]
-        local v2 = c2 and B64MAP[string.char(c2)]
-        if v1 and v2 then
-            local v3 = (c3 and c3 ~= 61) and B64MAP[string.char(c3)] or 0
-            local v4 = (c4 and c4 ~= 61) and B64MAP[string.char(c4)] or 0
-            local n = v1 * 262144 + v2 * 4096 + v3 * 64 + v4
-            out[#out + 1] = string.char((n >> 16) & 255, (n >> 8) & 255, n & 255)
-        end
-    end
-    return table.concat(out)
-end
-
--- ---------------------------------------------------------------- upload
-
---- Tira screenshot do jogador e sobe para o Fivemanage (mesmo token do npwd).
----@param source number
----@param cb fun(url: string|nil, err: string|nil)
-local function captureAndUpload(source, cb)
-    local token = GetConvar('SCREENSHOT_BASIC_TOKEN', '')
-    if token == '' then return cb(nil, 'foto desligada: falta SCREENSHOT_BASIC_TOKEN') end
-
-    local done = false
-    local function finish(url, err)
-        if done then return end
-        done = true
-        cb(url, err)
-    end
-
-    SetTimeout(20000, function() finish(nil, 'a camera demorou demais') end)
-
-    local ok, err = pcall(function()
-        exports['screenshot-basic'].requestClientScreenshot(source, {
-            encoding = 'jpg',
-            quality = 0.8,
-        }, function(errShot, data)
-            if errShot then return finish(nil, tostring(errShot)) end
-            if type(data) ~= 'string' or #data < 2048 then
-                return finish(nil, 'captura vazia')
-            end
-
-            local bin = base64Decode((data:gsub('^data:[^,]*,', '')))
-            if #bin < 1024 then return finish(nil, 'captura invalida') end
-            if #bin > MAX_IMAGE_BYTES then return finish(nil, 'foto grande demais') end
-
-            local boundary = '----srv1ig' .. tostring(math.random(100000, 999999))
-            local body = table.concat({
-                '--', boundary, '\r\n',
-                'Content-Disposition: form-data; name="image"; filename="post.jpg"\r\n',
-                'Content-Type: image/jpeg\r\n\r\n',
-                bin,
-                '\r\n--', boundary, '--\r\n',
-            })
-
-            PerformHttpRequest('https://api.fivemanage.com/api/image', function(code, text)
-                if code ~= 200 then return finish(nil, ('upload falhou (http %s)'):format(code)) end
-                local decoded
-                local okJson = pcall(function() decoded = json.decode(text or '') end)
-                if not okJson or type(decoded) ~= 'table' then return finish(nil, 'resposta do upload invalida') end
-                local url = cleanImageUrl(decoded.url)
-                if not url then return finish(nil, 'upload devolveu uma url nao permitida') end
-                finish(url, nil)
-            end, 'POST', body, {
-                ['Authorization'] = token,
-                ['Content-Type'] = 'multipart/form-data; boundary=' .. boundary,
-            })
-        end)
-    end)
-
-    if not ok then finish(nil, 'screenshot-basic indisponivel: ' .. tostring(err)) end
 end
 
 -- ---------------------------------------------------------------- consultas
@@ -416,18 +332,8 @@ RegisterNetEvent('srv1_instagram:req', function(req)
     local citizenid, name = identity(player)
     if not citizenid then return respond(source, req, false, 'sem identidade') end
 
-    -- foto: assincrona (screenshot-basic -> Fivemanage), responde quando termina
-    if req.action == 'photo' then
-        if throttled(citizenid, 'photo', 5000) then
-            return respond(source, req, false, 'espere para tirar outra foto')
-        end
-        captureAndUpload(source, function(url, err)
-            if not url then return respond(source, req, false, err or 'nao deu para tirar a foto') end
-            respond(source, req, true, { url = url })
-        end)
-        return
-    end
-
+    -- foto: quem tira e sobe e a camera do npwd (npwd:UploadPhoto), chamada
+    -- direto pela NUI. Aqui so validamos a URL recebida no post.
     local handler = actions[req.action or '']
     if not handler then return respond(source, req, false, 'acao desconhecida') end
 
