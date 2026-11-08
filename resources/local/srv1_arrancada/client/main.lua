@@ -191,6 +191,7 @@ openMenu = function()
                         '/arr chave',
                         '/arr ranking',
                         '/arr recordes [pista] [classe]',
+                        '/arr diag',
                     }, '\n'),
                     centered = true,
                     cancel = true,
