@@ -126,6 +126,17 @@ add('banco: tabela srv1_ig_likes (instagram)', function() return tableExists('sr
 add('banco: tabela srv1_ig_comments (instagram)', function() return tableExists('srv1_ig_comments') end)
 add('banco: tabela srv1_wa_chats (whatsapp)', function() return tableExists('srv1_wa_chats') end)
 add('banco: tabela srv1_wa_messages (whatsapp)', function() return tableExists('srv1_wa_messages') end)
+
+add('recurso srv1_arrancada', function() return started('srv1_arrancada') end)
+add('recurso srv1_arrancada_maps', function() return started('srv1_arrancada_maps') end)
+add('export srv1_arrancada_maps:getTrack', function() return hasExport('srv1_arrancada_maps', 'getTrack') end)
+add('banco: tabela srv1_drag_events', function() return tableExists('srv1_drag_events') end)
+add('banco: tabela srv1_drag_entries', function() return tableExists('srv1_drag_entries') end)
+add('banco: tabela srv1_drag_runs', function() return tableExists('srv1_drag_runs') end)
+add('banco: tabela srv1_drag_points', function() return tableExists('srv1_drag_points') end)
+add('banco: tabela srv1_drag_records', function() return tableExists('srv1_drag_records') end)
+add('banco: tabela srv1_drag_bets', function() return tableExists('srv1_drag_bets') end)
+add('banco: tabela srv1_drag_series', function() return tableExists('srv1_drag_series') end)
 add('banco: players.phone_number (npwd)', function()
     local ok, count = pcall(function()
         return MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.columns
