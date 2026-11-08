@@ -55,6 +55,14 @@ Oficina = {
         tires = 1.0,
     },
 
+    -- Faixas de reputacao (score = corridas + 10*vitorias + 25*recordes).
+    reputation = {
+        { min = 0,   label = 'Novato' },
+        { min = 40,  label = 'Piloto' },
+        { min = 120, label = 'Veterano' },
+        { min = 300, label = 'Lenda' },
+    },
+
     -- Pontos fisicos da oficina (NPC + blip). Ajuste conforme o mapa.
     shops = {
         { id = 'lsia',  label = 'Oficina SRV1 — LSIA',  coords = vec3(-1025.34, -3017.00, 13.95), heading = 0.0 },

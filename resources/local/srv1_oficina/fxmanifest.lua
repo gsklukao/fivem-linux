@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_oficina'
 author 'servidor-de-teste'
 description 'Painel da oficina: dados do carro, dinamometro simulado, injecao e sugestoes'
-version '0.3.0'
+version '0.4.0'
 license 'MIT'
 
 ui_page 'web/index.html'

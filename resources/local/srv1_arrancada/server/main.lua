@@ -267,12 +267,23 @@ onRunDone = function(ev, run, result)
         end
     end
 
-    local function applyWear(entry)
+    local countsWin = (ev.mode == 'duel' or ev.mode == 'dupla')
+
+    local function applyResult(entry, lane, won)
         if not entry or not entry.plate or entry.plate == '' then return end
-        pcall(function() exports.srv1_oficina:addWear(entry.plate, 1) end)
+
+        pcall(function()
+            exports.srv1_oficina:addWear(entry.plate, 1)
+
+            if ev.mode ~= 'test' and lane and lane.et and not lane.foul and not lane.dnf then
+                exports.srv1_oficina:addResult(
+                    entry.plate, entry.citizenid, won, lane.et, entry.vehicle)
+            end
+        end)
     end
-    applyWear(entryA)
-    applyWear(entryB)
+
+    applyResult(entryA, result.a, countsWin and result.winner == 'a')
+    applyResult(entryB, result.b, countsWin and result.winner == 'b')
 
     if ev.mode ~= 'test' then
         local function tryRecord(entry, lane)

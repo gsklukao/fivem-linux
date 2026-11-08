@@ -158,3 +158,16 @@ tr:last-child td { border-bottom: 0; }
 td.ok { color: var(--green); }
 td.warn { color: var(--amber); }
 td.bad { color: var(--red); }
+
+.rep { display: flex; flex-direction: column; gap: 6px; }
+.rep-tier {
+  font-size: 20px; font-weight: 800; letter-spacing: .5px;
+  color: var(--amber);
+}
+.rep-score { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.rep-line { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+.rep-line:last-child { border-bottom: 0; }
+.rep-line span { color: var(--muted); }
+.history { display: flex; flex-direction: column; gap: 8px; }
+.history-line { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.history-line small { margin-left: auto; color: var(--muted); }

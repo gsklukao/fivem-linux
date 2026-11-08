@@ -217,6 +217,30 @@ async function shopAction(kind, part) {
   toast(res.msg || "Feito.");
 }
 
+function repCard(rep, extra) {
+  return `<div class="rep-tier">${esc(rep.tier || "Novato")}</div>
+    <div class="rep-score">${rep.score || 0} pts</div>
+    <div class="rep-line"><span>Corridas</span><b>${rep.races || 0}</b></div>
+    <div class="rep-line"><span>Vitórias</span><b>${rep.wins || 0}</b></div>
+    <div class="rep-line"><span>Recordes</span><b>${rep.records || 0}</b></div>
+    <div class="rep-line"><span>Melhor ET</span><b>${fmt(rep.bestEt, 3)}</b></div>
+    ${extra || ""}`;
+}
+
+function renderReputation(d) {
+  $("#driver-rep").innerHTML = repCard(d.driver || {}, "");
+  $("#car-rep").innerHTML = repCard(d.car || {}, `<div class="rep-line"><span>Donos</span><b>${(d.car && d.car.owners) || 1}</b></div>`);
+
+  const history = d.history || [];
+  $("#history").innerHTML = history.length
+    ? history.map((h) => `<div class="history-line">
+        <span class="tag ${h.kind === "record" ? "warn" : "ok"}">${esc(h.kind)}</span>
+        <span>${esc(h.detail || "")}</span>
+        <small>${esc(String(h.created_at || "").slice(0, 10))}</small>
+      </div>`).join("")
+    : `<div class="sub">Sem vitórias ou recordes registrados.</div>`;
+}
+
 function renderTips(d) {
   $("#tips").innerHTML = (d.suggestions || []).map((s) =>
     `<div class="tip ${s.level}"><i></i><span>${esc(s.text)}</span></div>`
@@ -233,6 +257,7 @@ function render(d) {
   drawDyno(d.dyno || []);
   renderInjection(d);
   renderParts(d);
+  renderReputation(d);
   renderTips(d);
 }
 
@@ -328,6 +353,13 @@ window.addEventListener("message", (ev) => {
         { id: "race", label: "Corrida" },
       ],
     },
+    driver: { races: 14, wins: 5, records: 2, bestEt: 12.181, score: 114, tier: "Veterano" },
+    car: { races: 9, wins: 4, records: 1, bestEt: 12.181, score: 74, tier: "Veterano", owners: 2 },
+    history: [
+      { kind: "record", detail: "12.181s", created_at: "2026-11-07 22:14:00" },
+      { kind: "win", detail: "12.402s", created_at: "2026-11-07 21:58:00" },
+      { kind: "win", detail: "12.511s", created_at: "2026-11-06 20:12:00" },
+    ],
     suggestions: [
       { text: "Pneu street limita a tração nessa potência. Radial ou slick ganham largada.", level: "info" },
       { text: "Sem turbo: o ganho de potência é o maior salto por custo nessa faixa.", level: "info" },
