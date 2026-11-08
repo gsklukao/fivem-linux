@@ -5,8 +5,21 @@ lua54 'yes'
 name 'srv1_arrancada'
 author 'servidor-de-teste'
 description 'Nucleo da arrancada: evento, bateria, tree, tempo, pontos e ranking'
-version '0.1.0'
+version '0.2.0'
 license 'MIT'
+
+ui_page 'web/index.html'
+
+files {
+    'web/index.html',
+    'web/style.css',
+    'web/app.js',
+    'web/assets/track-lsia.svg',
+    'web/assets/track-sandy.svg',
+    'web/assets/flag.svg',
+    'web/assets/car.svg',
+    'web/assets/trophy.svg',
+}
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -15,6 +28,7 @@ shared_scripts {
 
 client_scripts {
     'client/main.lua',
+    'client/panel.lua',
 }
 
 server_scripts {

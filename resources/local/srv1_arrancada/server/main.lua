@@ -506,6 +506,9 @@ RegisterCommand('arr', function(src, args)
     elseif sub == 'chave' then cmdBracket(src)
     elseif sub == 'ranking' then cmdRanking(src)
     elseif sub == 'recordes' then cmdRecords(src, args)
+    elseif sub == 'painel' then
+        if not isStaff(src) then reply(src, 'sem permissao', 'error'); return end
+        if src ~= 0 then TriggerClientEvent('srv1_arrancada:panel', src) end
     elseif sub == 'menu' then
         if src ~= 0 then TriggerClientEvent('srv1_arrancada:menu', src) else cmdInfo(src) end
     else
@@ -595,6 +598,122 @@ end)
 
 lib.callback.register('srv1_arrancada:records', function(_, track, class)
     return DB.records(track or 'lsia', class or 'livre', 10)
+end)
+
+-- ---------------------------------------------------------------- painel NUI
+
+local function panelSnapshot(src)
+    local data = {
+        ok = true,
+        isStaff = isStaff(src),
+        entries = {},
+        runs = {},
+        ranking = DB.ranking(10) or {},
+        records = {},
+    }
+
+    if active then
+        data.event = {
+            id = active.id,
+            track = active.track,
+            mode = active.mode,
+            class = active.class,
+            status = active.status,
+            round = active.round,
+        }
+
+        for _, e in ipairs(entryList(active)) do
+            data.entries[#data.entries + 1] = {
+                id = e.id,
+                name = e.name,
+                vehicle = e.vehicle,
+                status = e.status,
+            }
+        end
+
+        local runs = {}
+        for _, r in pairs(active.runs) do
+            local a = r.entry_a and active.entries[tonumber(r.entry_a)]
+            local b = r.entry_b and active.entries[tonumber(r.entry_b)]
+
+            runs[#runs + 1] = {
+                id = r.id,
+                round = tonumber(r.round_no),
+                status = r.status,
+                a = a and a.name or nil,
+                b = b and b.name or nil,
+                aId = a and a.id or nil,
+                bId = b and b.id or nil,
+                winner = r.winner and tonumber(r.winner) or nil,
+                etA = tonumber(r.et_a),
+                etB = tonumber(r.et_b),
+                rtA = tonumber(r.rt_a),
+                rtB = tonumber(r.rt_b),
+            }
+        end
+
+        table.sort(runs, function(x, y)
+            if x.round == y.round then return x.id < y.id end
+            return x.round < y.round
+        end)
+        data.runs = runs
+
+        data.records = DB.records(active.track, active.class, 10) or {}
+
+        local ok, track = pcall(function()
+            return exports.srv1_arrancada_maps:getTrack(active.track)
+        end)
+        if ok and track then data.track = track end
+    else
+        data.records = DB.records('lsia', 'livre', 10) or {}
+    end
+
+    return data
+end
+
+lib.callback.register('srv1_arrancada:panel', function(src)
+    return panelSnapshot(src)
+end)
+
+lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
+    if not isStaff(src) then return { ok = false, msg = 'sem permissao' } end
+    args = args or {}
+
+    if name == 'create' then
+        local beforeId = active and active.id or nil
+        cmdCreate(src, { 'criar', args.track, args.mode, args.class or 'livre' })
+        local ok = active ~= nil and active.status == 'draft' and active.id ~= beforeId
+        return { ok = ok, msg = ok and ('Evento #%d criado'):format(active.id) or 'nao criou o evento' }
+    elseif name == 'open' then
+        local before = active and active.status or nil
+        cmdOpen(src)
+        local ok = before ~= 'entries_open' and active ~= nil and active.status == 'entries_open'
+        return { ok = ok, msg = ok and 'Inscricoes abertas' or 'falhou' }
+    elseif name == 'close' then
+        local before = active and active.status or nil
+        cmdClose(src)
+        local ok = before == 'entries_open' and active ~= nil and active.status == 'entries_closed'
+        return { ok = ok, msg = ok and 'Inscricoes fechadas' or 'falhou' }
+    elseif name == 'pair' then
+        local before = active and active.status or nil
+        cmdPair(src)
+        local ok = before == 'entries_closed' and active ~= nil and next(active.runs) ~= nil
+        return { ok = ok, msg = ok and 'Chave sorteada' or 'falhou' }
+    elseif name == 'call' then
+        local hasRun = active ~= nil and currentRun(active) ~= nil
+        cmdCall(src)
+        return { ok = hasRun, msg = hasRun and 'Par chamado' or 'sem bateria pendente' }
+    elseif name == 'start' then
+        cmdStart(src)
+        local ok = Timing.isActive()
+        return { ok = ok, msg = ok and 'Bateria iniciada' or 'falhou' }
+    elseif name == 'cancel' then
+        cmdCancel(src)
+        local ok = not Timing.isActive()
+        return { ok = ok, msg = ok and 'Bateria cancelada' or 'falhou' }
+    end
+
+    return { ok = false, msg = 'acao desconhecida' }
 end)
 
 -- ---------------------------------------------------------------- boot
