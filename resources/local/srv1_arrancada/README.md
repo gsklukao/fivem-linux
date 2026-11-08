@@ -151,6 +151,17 @@ Aplicar em ordem: `mariadb qbox < scripts/migrations/006-arrancada-core.sql` …
 - O painel abre por comando e pelo monitor do posto; o MLO dedicado ainda não existe.
 - Categorias são só rótulo (`livre`, `street`, `pro`), sem vistoria de build.
 
+## Teste em jogo (2 pilotos)
+
+1. Calibrar a pista: `/pista` → `origem`, `rumo`, `testar`, `salvar`; restart.
+2. `/arr criar lsia duel livre` → `/arr abrir` → pilotos entram pelo `/arr`.
+3. `/arr fechar` → `/arr parear` → `/arr chamar` → `/arr iniciar`.
+4. Conferir árvore, ET/RT no chat, pontos e recorde no painel (`/arr painel`).
+5. Apostar no NPC bookie antes do verde; conferir pool e extrato no painel.
+6. Campeonato: `/arr serie criar Copa LSIA lsia livre` e repetir os eventos.
+7. Dupla: `/arr criar lsia dupla livre` e conferir WB/LB/FINAL.
+8. `/arr diag` a qualquer momento para ver o estado.
+
 ## Próximo
 
 - Semáforo gráfico e abertura do painel pelo monitor do MLO.

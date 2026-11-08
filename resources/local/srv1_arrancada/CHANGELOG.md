@@ -1,5 +1,12 @@
 # Changelog — srv1_arrancada
 
+## 0.8.0 — 2026-11-08
+
+- Teste de runtime do client (`tests/client_runtime_spec.lua`): menu, árvore, teleporte e
+  callbacks NUI.
+- Checklist de teste em jogo no README.
+- Release de entrega do sistema (mapa, núcleo, painel, NPCs, apostas, campeonato, dupla).
+
 ## 0.7.0 — 2026-11-08
 
 - `/arr diag` para staff: pistas, contagens, evento ativo, timing e campeonato.

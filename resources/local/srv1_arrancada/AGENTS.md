@@ -1,7 +1,7 @@
 # AGENTS.md — srv1_arrancada
 
 ## O que é
-- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.7.0.
+- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.8.0.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_arrancada`.
 - Depende de `srv1_arrancada_maps` (geometria da pista) e `oxmysql`.
 
@@ -30,6 +30,7 @@ srv1_arrancada/
 - Ao fechar mudança: subir `version` no fxmanifest e no CHANGELOG.
 - Teste offline do motor de chave: `lua tests/double_spec.lua`.
 - Teste de carga do client: `lua tests/client_load_spec.lua`.
+- Teste de runtime do client: `lua tests/client_runtime_spec.lua`.
 
 ## Onde mais olhar
 - `docs/_lab/f5b-arrancada-core.md`
