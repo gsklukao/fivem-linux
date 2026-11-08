@@ -1,7 +1,7 @@
 # srv1_arrancada
 
 Núcleo da arrancada para Qbox: evento, inscrição, chave, árvore, medição de tempo, pontos e
-recordes. Versão **0.3.0**.
+recordes. Versão **0.4.0**.
 
 A pista (props, blips, markers) vem do [srv1_arrancada_maps](../srv1_arrancada_maps). Este
 resource cuida da corrida em si e do banco.
@@ -66,6 +66,14 @@ Permissão de staff: `add_ace group.admin srv1.arrancada allow`.
 Prévia das telas: `docs/img/panel-dashboard.png`, `panel-staff.png`, `panel-bracket.png`,
 `panel-ranking.png`.
 
+## Campeonato
+
+- `/arr serie criar <nome> <pista> <classe>` abre um campeonato.
+- Eventos criados para a mesma pista/classe entram como etapas (`stage_no`).
+- `/arr serie info` mostra o campeonato; `/arr serie encerrar` fecha.
+- A aba **Campeonato** do painel mostra classificação e etapas.
+- Os pontos são os mesmos do evento (`srv1_drag_points`), somados por série.
+
 ## NPCs
 
 Cada pista tem quatro NPCs locais, posicionados em relação ao eixo da pista (`config.npcs`):
@@ -119,12 +127,13 @@ O cliente só desenha a contagem e o "GO". Ele não informa tempo nem reação.
 | `srv1_drag_points` | pontos por evento |
 | `srv1_drag_records` | recorde por pista/classe |
 | `srv1_drag_bets` | apostas, status e payout |
+| `srv1_drag_series` | campeonato e etapas |
 
 Aplicar: `mariadb qbox < scripts/migrations/006-arrancada-core.sql`.
 
 ## Limitações desta versão
 
-- `dupla` e `campeonato` ainda não (só `solo`, `duel` e `test`).
+- `dupla` (equipe/dupla eliminação) ainda não; `solo`, `duel`, `test` e campeonato por etapas sim.
 - Árvore é texto (PREPARE/GO), não semáforo gráfico.
 - O painel abre por comando; o monitor físico no MLO entra na etapa do interior.
 - Sem aposta, sem dupla, sem campeonato.
@@ -133,5 +142,5 @@ Aplicar: `mariadb qbox < scripts/migrations/006-arrancada-core.sql`.
 ## Próximo
 
 - Semáforo gráfico e abertura do painel pelo monitor do MLO.
-- Dupla (equipe/dupla eliminação) e campeonato com etapas.
+- Dupla (equipe de 2 e dupla eliminação).
 - Vistoria real por build/classe.

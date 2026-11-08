@@ -1,5 +1,12 @@
 # Changelog — srv1_arrancada
 
+## 0.4.0 — 2026-11-08
+
+- Campeonato por etapas: `srv1_drag_series`, `series_id`/`stage_no` no evento.
+- `/arr serie criar|info|encerrar`; evento criado para a mesma pista/classe vira etapa.
+- Aba **Campeonato** no painel com classificação e etapas.
+- Migration `008-arrancada-series.sql`.
+
 ## 0.3.0 — 2026-11-08
 
 - NPCs locais por pista: bilheteria, bookie, caixa e vistoria, com `ox_target`.

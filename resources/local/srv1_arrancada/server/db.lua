@@ -2,11 +2,11 @@
 
 DB = {}
 
-function DB.createEvent(track, mode, class, createdBy)
-    return MySQL.insert.await(
-        'INSERT INTO srv1_drag_events (track, mode, class, created_by, status) VALUES (?, ?, ?, ?, ?)',
-        { track, mode, class, createdBy, 'draft' }
-    )
+function DB.createEvent(track, mode, class, createdBy, seriesId, stageNo)
+    return MySQL.insert.await([[
+        INSERT INTO srv1_drag_events (track, mode, class, created_by, status, series_id, stage_no)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    ]], { track, mode, class, createdBy, 'draft', seriesId, stageNo or 0 })
 end
 
 function DB.getEvent(id)
@@ -229,4 +229,74 @@ function DB.payClaim(id)
         "UPDATE srv1_drag_bets SET status = 'paid' WHERE id = ? AND status = 'claim'",
         { id }
     )
+end
+
+
+-- ---------------------------------------------------------------- campeonato
+
+function DB.createSeries(name, track, class, createdBy)
+    return MySQL.insert.await(
+        'INSERT INTO srv1_drag_series (name, track, class, created_by, status) VALUES (?, ?, ?, ?, ?)',
+        { name, track, class, createdBy, 'open' }
+    )
+end
+
+function DB.getSeries(id)
+    return MySQL.single.await('SELECT * FROM srv1_drag_series WHERE id = ?', { id })
+end
+
+function DB.getOpenSeries()
+    return MySQL.single.await(
+        "SELECT * FROM srv1_drag_series WHERE status = 'open' ORDER BY id DESC LIMIT 1"
+    )
+end
+
+function DB.getLastSeries()
+    return MySQL.single.await('SELECT * FROM srv1_drag_series ORDER BY id DESC LIMIT 1')
+end
+
+function DB.listSeries(limit)
+    return MySQL.query.await(
+        'SELECT * FROM srv1_drag_series ORDER BY id DESC LIMIT ?',
+        { limit or 10 }
+    )
+end
+
+function DB.finishSeries(id)
+    return MySQL.update.await(
+        "UPDATE srv1_drag_series SET status = 'finished', finished_at = NOW() WHERE id = ?",
+        { id }
+    )
+end
+
+function DB.nextStageNo(seriesId)
+    return MySQL.scalar.await(
+        'SELECT COALESCE(MAX(stage_no), 0) + 1 FROM srv1_drag_events WHERE series_id = ?',
+        { seriesId }
+    )
+end
+
+function DB.seriesStages(seriesId)
+    return MySQL.query.await([[
+        SELECT id, stage_no, status, created_at
+        FROM srv1_drag_events
+        WHERE series_id = ?
+        ORDER BY stage_no ASC
+    ]], { seriesId })
+end
+
+function DB.seriesStandings(seriesId, limit)
+    return MySQL.query.await([[
+        SELECT p.citizenid,
+               COALESCE(MAX(e.name), p.citizenid) AS name,
+               SUM(p.points) AS points,
+               COUNT(DISTINCT p.event_id) AS events
+        FROM srv1_drag_points p
+        JOIN srv1_drag_events ev ON ev.id = p.event_id
+        LEFT JOIN srv1_drag_entries e ON e.citizenid = p.citizenid AND e.event_id = p.event_id
+        WHERE ev.series_id = ?
+        GROUP BY p.citizenid
+        ORDER BY points DESC
+        LIMIT ?
+    ]], { seriesId, limit or 20 })
 end

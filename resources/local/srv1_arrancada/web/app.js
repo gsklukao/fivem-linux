@@ -40,6 +40,7 @@ const ICONS = {
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>',
   chip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>',
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v6c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>',
 };
 
 const TABS = [
@@ -47,6 +48,7 @@ const TABS = [
   { id: "entries", label: "Inscritos", icon: "users", count: (s) => s.entries.length },
   { id: "bracket", label: "Chave", icon: "tree", count: (s) => s.runs.length },
   { id: "ranking", label: "Ranking", icon: "trophy" },
+  { id: "series", label: "Campeonato", icon: "calendar" },
   { id: "records", label: "Recordes", icon: "clock" },
   { id: "bets", label: "Apostas", icon: "chip" },
   { id: "staff", label: "Gestão", icon: "shield", staff: true },
@@ -126,6 +128,7 @@ function renderHead() {
     entries: "Inscritos",
     bracket: "Chave",
     ranking: "Ranking",
+    series: "Campeonato",
     records: "Recordes",
     bets: "Apostas",
     staff: "Gestão do evento",
@@ -158,6 +161,7 @@ function render() {
     entries: renderEntries,
     bracket: renderBracket,
     ranking: renderRanking,
+    series: renderSeries,
     records: renderRecords,
     bets: renderBets,
     staff: renderStaff,
@@ -332,6 +336,53 @@ function renderRanking() {
       <tbody>${html}</tbody>
     </table>
   </div>`;
+}
+
+/* ---------------------------------------------------------------- series */
+
+function renderSeries() {
+  const s = state.series;
+  if (!s) {
+    return `<div class="empty"><img src="assets/trophy.svg" alt="">
+      <h3>Nenhum campeonato</h3>
+      <p>Crie com <b>/arr serie criar &lt;nome&gt; &lt;pista&gt; &lt;classe&gt;</b> e os eventos
+      criados para a mesma pista/classe entram como etapas automaticamente.</p></div>`;
+  }
+
+  const stages = (s.stages || []).map((st) => `
+    <tr>
+      <td class="mono">${st.stage_no}</td>
+      <td class="mono">#${st.id}</td>
+      <td><span class="tag ${st.status === "finished" ? "" : "warn"}">${esc(STATUS_LABEL[st.status] || st.status)}</span></td>
+      <td>${esc(dateOnly(st.created_at))}</td>
+    </tr>`).join("");
+
+  const standings = (s.standings || []).map((r, i) => `
+    <tr>
+      <td><span class="pos g${i + 1}">${i + 1}</span></td>
+      <td>${esc(r.name || r.citizenid)}</td>
+      <td class="mono">${Number(r.points) || 0}</td>
+      <td class="mono">${Number(r.events) || 0}</td>
+    </tr>`).join("");
+
+  return `<div class="card">
+      <h3>${esc(s.name)} — ${esc(trackLabel(s.track))} / ${esc(CLASS_LABEL[s.class] || s.class)}</h3>
+      <div class="actions" style="margin-bottom:12px">
+        <span class="tag ${s.status === "open" ? "ok" : ""}">${s.status === "open" ? "aberto" : "encerrado"}</span>
+        <span class="tag">${(s.stages || []).length} etapa(s)</span>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Piloto</th><th>Pontos</th><th>Etapas</th></tr></thead>
+        <tbody>${standings || '<tr><td colspan="4" class="sub">sem pontos ainda</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Etapas</h3>
+      <table>
+        <thead><tr><th>Etapa</th><th>Evento</th><th>Status</th><th>Data</th></tr></thead>
+        <tbody>${stages || '<tr><td colspan="4" class="sub">nenhuma etapa</td></tr>'}</tbody>
+      </table>
+    </div>`;
 }
 
 /* ---------------------------------------------------------------- records */
@@ -605,6 +656,20 @@ window.addEventListener("message", (ev) => {
       { name: "Kelvin", et: 12.442, trap: 181.9, rt: 0.141, created_at: "2026-11-06 21:38:00" },
     ],
     track: { label: "LSIA — Arrancada Sul", distance: 402.34 },
+    series: {
+      id: 3, name: "Copa LSIA", track: "lsia", class: "livre", status: "open",
+      stages: [
+        { id: 10, stage_no: 1, status: "finished", created_at: "2026-10-18 20:00:00" },
+        { id: 11, stage_no: 2, status: "finished", created_at: "2026-10-25 20:00:00" },
+        { id: 12, stage_no: 3, status: "running", created_at: "2026-11-08 20:00:00" },
+      ],
+      standings: [
+        { name: "Vini DR", points: 260, events: 3 },
+        { name: "Nando", points: 225, events: 3 },
+        { name: "Kelvin", points: 180, events: 3 },
+        { name: "Bia", points: 140, events: 2 },
+      ],
+    },
     bets: {
       a: "Vini DR",
       b: "Nando",
