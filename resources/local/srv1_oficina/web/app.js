@@ -48,6 +48,7 @@ function renderBadges(d) {
     { text: `Lataria ${wear.body}%`, cls: wear.body >= 30 ? "warn" : "" },
     { text: `Combustível ${wear.fuel}%`, cls: wear.fuel < 25 ? "bad" : "" },
     { text: `Banco ${brl(d.money)}`, cls: "" },
+    ...(d.classTarget ? [{ text: `Alvo ${d.classTarget.label} ${d.classTarget.min}–${d.classTarget.max}s`, cls: "" }] : []),
   ];
 
   $("#badges").innerHTML = badges.map((b) =>
@@ -217,6 +218,50 @@ async function shopAction(kind) {
   toast(res.msg || "Feito.");
 }
 
+function renderTune(d) {
+  const tuning = d.tuning;
+  if (!tuning) return;
+
+  $("#tune-budget").textContent = `${tuning.used}/${tuning.budget}`;
+
+  $("#tune").innerHTML = (tuning.keys || []).map((k) => {
+    const canMinus = k.value > k.min;
+    const canPlus = k.value < k.max && tuning.used < tuning.budget;
+
+    return `<div class="tune-row">
+      <div class="tune-info"><b>${esc(k.label)}</b><small>${esc(k.desc || "")}</small></div>
+      <div class="tune-ctl">
+        <button class="btn sm" data-tune="${k.key}" data-delta="-1" ${canMinus ? "" : "disabled"}>−</button>
+        <span class="mono">${k.value > 0 ? "+" : ""}${k.value}</span>
+        <button class="btn sm" data-tune="${k.key}" data-delta="1" ${canPlus ? "" : "disabled"}>+</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  $("#tune").querySelectorAll("[data-tune]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.tune;
+      const delta = Number(btn.dataset.delta);
+      const entry = (tuning.keys || []).find((k) => k.key === key);
+      if (!entry) return;
+      tuneAction(key, entry.value + delta);
+    });
+  });
+}
+
+async function tuneAction(key, value) {
+  const res = await nui("setTune", { key, value });
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha no ajuste.");
+    return;
+  }
+
+  state = res;
+  render(res);
+  toast(res.msg || "Ajuste aplicado.");
+}
+
 function renderParts(d) {
   const rows = (d.parts || []).map((p) => {
     const cls = p.wear >= 50 ? "bad" : p.wear >= 25 ? "warn" : "ok";
@@ -303,6 +348,7 @@ function render(d) {
   drawDyno(d.dyno || []);
   renderInjection(d);
   renderParts(d);
+  renderTune(d);
   renderReputation(d);
   renderTips(d);
 }
@@ -493,6 +539,23 @@ window.addEventListener("message", (ev) => {
     build: { engine: 2, turbo: 0, transmission: 2, brakes: 1, suspension: 2, weightReduction: 1, injection: "normal" },
     wear: { engine: 8, body: 12, fuel: 72 },
     money: 12500,
+    classTarget: { label: "Street", min: 12.5, max: 14.5 },
+    tuning: {
+      budget: 8,
+      used: 3,
+      keys: [
+        { key: "ignition", label: "Ignição", value: 1, min: -3, max: 3, desc: "Avanço de ignição: potência x calor." },
+        { key: "mixture", label: "Mistura", value: 1, min: -3, max: 3, desc: "Mistura ar/combustível: potência x consumo." },
+        { key: "boost", label: "Boost", value: 0, min: -3, max: 3, desc: "Pressão do turbo: potência x confiabilidade." },
+        { key: "aeroFront", label: "Aero dianteira", value: 0, min: -3, max: 3, desc: "Downforce x arrasto." },
+        { key: "aeroRear", label: "Aero traseira", value: 0, min: -3, max: 3, desc: "Downforce x arrasto." },
+        { key: "rideHeight", label: "Altura", value: 0, min: -3, max: 3, desc: "Altura do carro: centro de gravidade x arrasto." },
+        { key: "camber", label: "Cambagem", value: 1, min: -3, max: 3, desc: "Cambagem: curva x reta." },
+        { key: "tirePressure", label: "Pressão pneu", value: 0, min: -3, max: 3, desc: "Pressão: grip x resistência de rolagem." },
+        { key: "gearRatio", label: "Relação", value: 0, min: -3, max: 3, desc: "Relação de câmbio: retomada x final." },
+        { key: "finalDrive", label: "Diferencial", value: 0, min: -3, max: 3, desc: "Diferencial: aceleração x velocidade final." },
+      ],
+    },
     shop: { id: "lsia", label: "Oficina SRV1 — LSIA", price: 250000, cut: 0.6, ownerName: "Vini DR", owned: true, mine: true, balance: 18400 },
     parts: [
       { key: "engine", label: "Motor", level: 2, max: 4, wear: 18, repairCost: 2160, upgradeCost: 20000 },
@@ -532,6 +595,23 @@ window.addEventListener("message", (ev) => {
   window.__MOCK_MARKET__ = {
     ok: true,
     money: 12500,
+    classTarget: { label: "Street", min: 12.5, max: 14.5 },
+    tuning: {
+      budget: 8,
+      used: 3,
+      keys: [
+        { key: "ignition", label: "Ignição", value: 1, min: -3, max: 3, desc: "Avanço de ignição: potência x calor." },
+        { key: "mixture", label: "Mistura", value: 1, min: -3, max: 3, desc: "Mistura ar/combustível: potência x consumo." },
+        { key: "boost", label: "Boost", value: 0, min: -3, max: 3, desc: "Pressão do turbo: potência x confiabilidade." },
+        { key: "aeroFront", label: "Aero dianteira", value: 0, min: -3, max: 3, desc: "Downforce x arrasto." },
+        { key: "aeroRear", label: "Aero traseira", value: 0, min: -3, max: 3, desc: "Downforce x arrasto." },
+        { key: "rideHeight", label: "Altura", value: 0, min: -3, max: 3, desc: "Altura do carro: centro de gravidade x arrasto." },
+        { key: "camber", label: "Cambagem", value: 1, min: -3, max: 3, desc: "Cambagem: curva x reta." },
+        { key: "tirePressure", label: "Pressão pneu", value: 0, min: -3, max: 3, desc: "Pressão: grip x resistência de rolagem." },
+        { key: "gearRatio", label: "Relação", value: 0, min: -3, max: 3, desc: "Relação de câmbio: retomada x final." },
+        { key: "finalDrive", label: "Diferencial", value: 0, min: -3, max: 3, desc: "Diferencial: aceleração x velocidade final." },
+      ],
+    },
     shop: { id: "lsia", label: "Oficina SRV1 — LSIA", price: 250000, cut: 0.6, ownerName: "Vini DR", owned: true, mine: true, balance: 18400 },
     fee: 0.05,
     minPrice: 1000,

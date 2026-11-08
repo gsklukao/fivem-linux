@@ -185,3 +185,11 @@ td.bad { color: var(--red); }
   border-radius: 9px; padding: 9px 10px; font-size: 12px; min-width: 160px; outline: none;
 }
 .market-form input:focus { border-color: #3a4458; }
+
+.tune { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+.tune-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+.tune-info { display: flex; flex-direction: column; }
+.tune-info b { font-size: 12px; }
+.tune-info small { font-size: 10px; color: var(--muted); }
+.tune-ctl { display: flex; align-items: center; gap: 8px; }
+.tune-ctl span { min-width: 30px; text-align: center; font-size: 12px; }

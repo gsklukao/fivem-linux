@@ -33,6 +33,29 @@ Oficina = {
         tailgater = { label = 'Obey Tailgater', power = 250, weight = 1600, drive = 'RWD', class = 'street' },
     },
 
+    -- Faixas de ET por classe (referencia para sugestao/balanceamento).
+    classTargets = {
+        street = { label = 'Street', min = 12.5, max = 14.5 },
+        pro    = { label = 'Pro',    min = 10.5, max = 12.5 },
+    },
+
+    -- Ajuste fino: cada ponto custa 1 do orcamento; efeitos no calculo.
+    tuning = {
+        budget = 8,
+        keys = {
+            ignition     = { label = 'Ignicao',       min = -3, max = 3, power = 0.020, heat = 0.08, desc = 'Avanco de ignicao: potencia x calor.' },
+            mixture      = { label = 'Mistura',       min = -3, max = 3, power = 0.015, heat = 0.05, desc = 'Mistura ar/combustivel: potencia x consumo.' },
+            boost        = { label = 'Boost',         min = -3, max = 3, power = 0.040, heat = 0.12, desc = 'Pressao do turbo: potencia x confiabilidade.', requiresTurbo = true },
+            aeroFront    = { label = 'Aero dianteira', min = -3, max = 3, grip = 0.004, drag = 0.003, desc = 'Downforce x arrasto.' },
+            aeroRear     = { label = 'Aero traseira',  min = -3, max = 3, grip = 0.004, drag = 0.003, desc = 'Downforce x arrasto.' },
+            rideHeight   = { label = 'Altura',        min = -3, max = 3, grip = 0.002, drag = 0.002, desc = 'Altura do carro: centro de gravidade x arrasto.' },
+            camber       = { label = 'Cambagem',      min = -3, max = 3, grip = 0.003, desc = 'Cambagem: curva x reta.' },
+            tirePressure = { label = 'Pressao pneu',  min = -3, max = 3, grip = 0.004, desc = 'Pressao: grip x resistencia de rolagem.' },
+            gearRatio    = { label = 'Relacao',       min = -3, max = 3, et = 0.003, desc = 'Relacao de cambio: retomada x final.' },
+            finalDrive   = { label = 'Diferencial',   min = -3, max = 3, et = 0.003, desc = 'Diferencial: aceleracao x velocidade final.' },
+        },
+    },
+
     fallback = { label = 'Veiculo', power = 220, weight = 1500, drive = 'RWD', class = 'street' },
 
     -- Pecas: preco base + passo por nivel; reparo por % de desgaste.

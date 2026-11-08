@@ -8,6 +8,11 @@ end)
 
 local PART_ORDER = { 'engine', 'turbo', 'transmission', 'brakes', 'suspension', 'tires' }
 
+local TUNE_ORDER = {
+    'ignition', 'mixture', 'boost', 'aeroFront', 'aeroRear',
+    'rideHeight', 'camber', 'tirePressure', 'gearRatio', 'finalDrive',
+}
+
 local LEVEL_COLUMN = {
     engine = 'engine_level',
     turbo = 'turbo',
@@ -63,6 +68,27 @@ local function loadWear(build)
     return wear
 end
 
+local function loadTune(build)
+    local tune = {}
+    local data = decodeJson(build and build.tune, nil)
+
+    for _, key in ipairs(TUNE_ORDER) do
+        local cfg = Oficina.tuning.keys[key]
+        tune[key] = 0
+        if data and data[key] ~= nil then
+            tune[key] = clamp(math.floor(tonumber(data[key]) or 0), cfg.min, cfg.max)
+        end
+    end
+
+    return tune
+end
+
+local function tuneUsed(tune)
+    local total = 0
+    for _, value in pairs(tune) do total = total + math.abs(value) end
+    return total
+end
+
 local function saveWear(plate, wear)
     return MySQL.update.await(
         'UPDATE srv1_shop_builds SET wear = ? WHERE plate = ?',
@@ -86,7 +112,11 @@ local function ensureBuild(plate)
 end
 
 local function buildSpecs(row, build)
-    local base = Oficina.vehicles[row.vehicle] or Oficina.fallback
+    local base = Oficina.vehicles[row.vehicle]
+    if not base then
+        return nil, 'modelo nao homologado para a arrancada'
+    end
+
     local mods = decodeJson(row.mods, {})
 
     local engine = tonumber(build and build.engine_level) or tonumber(mods.modEngine) or 0
@@ -99,8 +129,24 @@ local function buildSpecs(row, build)
     local injection = (build and build.injection_map) or 'normal'
 
     local wear = loadWear(build)
+    local tune = loadTune(build)
+    local tuneSpent = tuneUsed(tune)
+
     local inj = Oficina.injection[injection] or Oficina.injection.normal
     local grip = Oficina.tireGrip[tires] or 1.0
+
+    local ignition = tune.ignition or 0
+    local mixture = tune.mixture or 0
+    local boost = turbo > 0 and (tune.boost or 0) or 0
+    local aero = (tune.aeroFront or 0) + (tune.aeroRear or 0)
+
+    local powerMult = 1.0 + ignition * 0.020 + mixture * 0.015 + boost * 0.040
+    local gripMult = 1.0 + aero * 0.004 + (tune.camber or 0) * 0.003
+        - math.abs(tune.tirePressure or 0) * 0.004
+        - math.abs(tune.rideHeight or 0) * 0.002
+    local dragMult = 1.0 - aero * 0.0025 - math.abs(tune.rideHeight or 0) * 0.001
+    local etMult = 1.0 - ((tune.gearRatio or 0) + (tune.finalDrive or 0)) * 0.003
+        + aero * 0.002
 
     local healthEngine = clamp(math.floor((1000.0 - (tonumber(mods.engineHealth) or 1000.0)) / 10.0), 0, 100)
     local healthBody = clamp(math.floor((1000.0 - (tonumber(mods.bodyHealth) or 1000.0)) / 10.0), 0, 100)
@@ -113,12 +159,12 @@ local function buildSpecs(row, build)
     local power = base.power * (1.0 + engine * 0.07 + turbo * 0.32 + inj.power)
     local weight = base.weight * (1.0 - weightReduction * 0.04)
 
-    power = power * (1.0 - engineWear * 0.0025)
-    grip = grip * (1.0 - tireWear * 0.003)
+    power = power * (1.0 - engineWear * 0.0025) * powerMult
+    grip = grip * (1.0 - tireWear * 0.003) * math.max(0.5, gripMult)
 
     local pwr = power / (weight / 1000.0)
-    local et = (13.2 * (250.0 / pwr) ^ 0.45 / grip) * (1.0 + transWear * 0.001)
-    local trap = 100.0 + pwr * 0.28
+    local et = (13.2 * (250.0 / pwr) ^ 0.45 / grip) * (1.0 + transWear * 0.001) * etMult
+    local trap = (100.0 + pwr * 0.28) * dragMult
 
     local suggestions = {}
 
@@ -210,6 +256,7 @@ local function buildSpecs(row, build)
             class = base.class,
             drive = base.drive,
         },
+        classTarget = Oficina.classTargets[base.class],
         specs = {
             power = math.floor(power + 0.5),
             weight = math.floor(weight + 0.5),
@@ -234,6 +281,25 @@ local function buildSpecs(row, build)
             fuel = math.floor(fuel + 0.5),
         },
         parts = parts,
+        tuning = {
+            budget = Oficina.tuning.budget,
+            used = tuneSpent,
+            keys = (function()
+                local list = {}
+                for _, key in ipairs(TUNE_ORDER) do
+                    local cfg = Oficina.tuning.keys[key]
+                    list[#list + 1] = {
+                        key = key,
+                        label = cfg.label,
+                        value = tune[key] or 0,
+                        min = cfg.min,
+                        max = cfg.max,
+                        desc = cfg.desc,
+                    }
+                end
+                return list
+            end)(),
+        },
         apply = {
             engine = engine,
             transmission = transmission,
@@ -358,7 +424,8 @@ local function loadVehicle(src, plate, shopId)
     if not row then return nil, 'esse veiculo nao e seu' end
 
     local build = MySQL.single.await('SELECT * FROM srv1_shop_builds WHERE plate = ?', { plate })
-    local data = buildSpecs(row, build)
+    local data, buildErr = buildSpecs(row, build)
+    if not data then return nil, buildErr end
 
     local driverRow = MySQL.single.await(
         'SELECT * FROM srv1_driver_stats WHERE citizenid = ?', { p.citizenid })
@@ -904,5 +971,51 @@ lib.callback.register('srv1_oficina:shopWithdraw', function(src, shopId, plate)
     local data = loadVehicle(src, plate, shop.id)
     if not data then return { ok = false, msg = 'erro ao recarregar' } end
     data.msg = ('R$ %d sacados do caixa'):format(balance)
+    return data
+end)
+
+
+lib.callback.register('srv1_oficina:setTune', function(src, plate, key, value, shopId)
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local cfg = Oficina.tuning.keys[key]
+    if not cfg then return { ok = false, msg = 'ajuste invalido' } end
+
+    value = math.floor(tonumber(value) or 0)
+    if value < cfg.min or value > cfg.max then
+        return { ok = false, msg = 'valor fora da faixa' }
+    end
+
+    plate = tostring(plate or ''):gsub('%s+$', ''):upper()
+    local row = MySQL.single.await(
+        'SELECT * FROM player_vehicles WHERE plate = ? AND citizenid = ? LIMIT 1',
+        { plate, p.citizenid }
+    )
+    if not row then return { ok = false, msg = 'esse veiculo nao e seu' } end
+
+    local build = ensureBuild(plate)
+    if not build then return { ok = false, msg = 'veiculo sem build' } end
+
+    if cfg.requiresTurbo and (tonumber(build.turbo) or 0) == 0 then
+        return { ok = false, msg = 'precisa de turbo instalado' }
+    end
+
+    local tune = loadTune(build)
+    tune[key] = value
+
+    if tuneUsed(tune) > Oficina.tuning.budget then
+        return { ok = false, msg = ('orcamento de ajuste estourado (%d/%d)'):format(
+            tuneUsed(tune), Oficina.tuning.budget) }
+    end
+
+    MySQL.update.await(
+        'UPDATE srv1_shop_builds SET tune = ? WHERE plate = ?',
+        { json.encode(tune), plate }
+    )
+
+    local data, err = loadVehicle(src, plate, shopId)
+    if not data then return { ok = false, msg = err or 'erro' } end
+    data.msg = ('%s = %+d'):format(cfg.label, value)
     return data
 end)

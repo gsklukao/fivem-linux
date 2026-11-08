@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.7.1**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.8.0**.
 
 ## Instalação
 
@@ -23,6 +23,19 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 - **Aplicar build**: o botão aplica motor, câmbio, freio, suspensão e turbo no veículo atual e
   ajusta o multiplicador de potência conforme o mapa de injeção.
 
+## Carros homologados
+
+Só estes modelos abrem o painel (whitelist); os demais são recusados com "modelo não
+homologado". `/oficina carros` mostra a lista no jogo.
+
+**Street**: Karin Sultan (sultan), Annis Elegy RH8 (elegy2), Bravado Banshee (banshee),
+Dinka Jester (jester), Pfister Comet (comet2), Karin Futo (futo), Vapid Dominator (dominator),
+Bravado Buffalo (buffalo), Obey Tailgater (tailgater).
+
+**Pro**: Karin Sultan RS (sultanrs), Dinka Jester RR (jester3).
+
+Cada classe tem uma faixa de ET alvo (`config.classTargets`) para orientar o balanceamento.
+
 ## O que mostra
 
 - **Potência, peso, relação hp/t, ET estimado e trap** — calculados a partir da base do modelo
@@ -32,6 +45,16 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 - **Injeção**: economia, normal ou corrida; salva em `srv1_shop_builds`.
 - **Sugestões** por regra (pneu, turbo, peso, desgaste, combustível, mapa).
 - **Desgaste** de motor/lataria e combustível, lidos do estado do veículo.
+
+## Ajuste fino
+
+Dez atributos com faixa **−3…+3** e **orçamento de 8 pontos** por carro:
+
+ignição, mistura, boost (exige turbo), aero dianteira, aero traseira, altura, cambagem,
+pressão de pneu, relação de câmbio e diferencial.
+
+Cada ponto altera potência, grip, arrasto, ET e trap no cálculo. O servidor valida faixa,
+orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estouraria.
 
 ## Peças, desgaste e reparo
 
