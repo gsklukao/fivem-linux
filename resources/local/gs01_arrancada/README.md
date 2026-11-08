@@ -1,7 +1,7 @@
 # srv1_arrancada
 
 Núcleo da arrancada para Qbox: evento, inscrição, chave, árvore, medição de tempo, pontos e
-recordes. Versão **0.1.0**.
+recordes. Versão **0.2.0**.
 
 A pista (props, blips, markers) vem do [srv1_arrancada_maps](../srv1_arrancada_maps). Este
 resource cuida da corrida em si e do banco.
@@ -52,6 +52,20 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 
 Permissão de staff: `add_ace group.admin srv1.arrancada allow`.
 
+## Painel (NUI)
+
+`/arr painel` (staff) abre o painel com imagens:
+
+- **Visão geral** — banner da pista, distância, inscritos, baterias, recorde, próxima bateria e top 3.
+- **Inscritos** — piloto, veículo e status.
+- **Chave** — rodadas em colunas, vencedor destacado e ET de cada faixa.
+- **Ranking** e **Recordes** — pontos e melhores tempos.
+- **Apostas** — placeholder da próxima versão.
+- **Gestão** — criar evento, abrir/fechar inscrições, sortear, chamar, iniciar e cancelar.
+
+Prévia das telas: `docs/img/panel-dashboard.png`, `panel-staff.png`, `panel-bracket.png`,
+`panel-ranking.png`.
+
 ## Modos
 
 - `solo` — cada inscrito corre sozinho; ranking por ET.
@@ -86,13 +100,14 @@ Aplicar: `mariadb qbox < scripts/migrations/006-arrancada-core.sql`.
 
 ## Limitações desta versão
 
-- Painel NUI e NPCs ainda não (próxima etapa).
+- NPCs e apostas ainda não.
 - Árvore é texto (PREPARE/GO), não semáforo gráfico.
+- O painel abre por comando; o monitor físico no MLO entra na etapa do mapa/interior.
 - Sem aposta, sem dupla, sem campeonato.
 - Categorias são só rótulo (`livre`, `street`, `pro`), sem vistoria de build.
 
 ## Próximo
 
-- NUI do painel com imagens e o semáforo.
-- NPC de bilheteria/vistoria.
-- Apostas com escrow e ranking de temporada.
+- Semáforo gráfico e abertura do painel pelo monitor do MLO.
+- NPC de bilheteria/vistoria/aposta.
+- Apostas com escrow, dupla e campeonato.

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+  <title>SRV1 — Arrancada</title>
+</head>
+<body>
+  <div id="app" class="app hidden">
+    <aside class="side">
+      <div class="brand">
+        <img src="assets/flag.svg" alt="Bandeira">
+        <div class="brand-txt">
+          <strong>SRV1</strong>
+          <span>DRAG RACING</span>
+        </div>
+      </div>
+
+      <nav id="nav" class="nav"></nav>
+
+      <div class="side-foot">
+        <span id="foot-track">—</span>
+        <small>painel v0.2.0</small>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="head">
+        <div class="head-left">
+          <h1 id="head-title">Painel</h1>
+          <p id="head-sub">Carregando…</p>
+        </div>
+        <div class="head-right">
+          <span id="pill" class="pill">—</span>
+          <button id="btn-close" class="icon-btn" title="Fechar (ESC)">✕</button>
+        </div>
+      </header>
+
+      <section id="content" class="content"></section>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <h3 id="modal-title">Confirmar</h3>
+      <p id="modal-text"></p>
+      <div class="modal-actions">
+        <button id="modal-no" class="btn ghost">Cancelar</button>
+        <button id="modal-yes" class="btn danger">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

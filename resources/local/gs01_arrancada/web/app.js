@@ -1,0 +1,569 @@
+/* srv1_arrancada — painel NUI (vanilla, sem build). */
+
+const $ = (sel) => document.querySelector(sel);
+const content = $("#content");
+
+let state = null;
+let tab = "dashboard";
+let actionLog = [];
+
+const STATUS_LABEL = {
+  draft: "rascunho",
+  entries_open: "inscrições abertas",
+  entries_closed: "inscrições fechadas",
+  running: "em andamento",
+  finished: "encerrado",
+};
+
+const MODE_LABEL = { solo: "Solo", duel: "1x1", test: "Test & tune" };
+const CLASS_LABEL = { livre: "Livre", street: "Street", pro: "Pro" };
+const RUN_LABEL = {
+  scheduled: "pendente",
+  running: "em andamento",
+  finished: "encerrada",
+  aborted: "cancelada",
+};
+
+const ICONS = {
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 4.5a3 3 0 0 1 0 6"/><path d="M18 14.5c2 .6 3 2.2 3 4.5"/></svg>',
+  tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 4v16"/><path d="M5 6h6l2 2h6"/><path d="M5 12h6l2 2h6"/><path d="M5 18h6l2 2h6"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3"/><path d="M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4"/><path d="M8 20h8"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>',
+  chip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v6c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+};
+
+const TABS = [
+  { id: "dashboard", label: "Visão geral", icon: "grid" },
+  { id: "entries", label: "Inscritos", icon: "users", count: (s) => s.entries.length },
+  { id: "bracket", label: "Chave", icon: "tree", count: (s) => s.runs.length },
+  { id: "ranking", label: "Ranking", icon: "trophy" },
+  { id: "records", label: "Recordes", icon: "clock" },
+  { id: "bets", label: "Apostas", icon: "chip", soon: true },
+  { id: "staff", label: "Gestão", icon: "shield", staff: true },
+];
+
+/* ---------------------------------------------------------------- utils */
+
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+function nui(name, data) {
+  return fetch(`https://srv1_arrancada/${name}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data || {}),
+  }).then((r) => r.json()).catch(() => null);
+}
+
+function toast(text, kind) {
+  const el = document.createElement("div");
+  el.className = `toast ${kind === "ok" ? "ok" : kind === "err" ? "err" : ""}`;
+  el.textContent = text;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+function t3(v) { return v == null || v === "" ? "—" : Number(v).toFixed(3); }
+function t2(v) { return v == null || v === "" ? "—" : Number(v).toFixed(2); }
+function dateOnly(v) { return v ? String(v).slice(0, 10) : "—"; }
+
+function trackLabel(id) {
+  if (!id) return "—";
+  if (state && state.track && state.track.label) return state.track.label;
+  return id === "lsia" ? "LSIA — Sul" : id === "sandy" ? "Sandy Shores — Norte" : id;
+}
+
+function trackDistance() {
+  if (state && state.track && state.track.distance) return Number(state.track.distance).toFixed(2).replace(".", ",");
+  return state && state.event && state.event.track === "sandy" ? "201,17" : "402,34";
+}
+
+function statusPill(st) {
+  const cls = st || "draft";
+  return `<span class="pill ${esc(cls)}">${esc(STATUS_LABEL[cls] || cls)}</span>`;
+}
+
+/* ---------------------------------------------------------------- nav + head */
+
+function renderNav() {
+  const nav = $("#nav");
+  nav.innerHTML = TABS.map((t) => {
+    if (t.staff && state && !state.isStaff) return "";
+    const count = t.count && state ? t.count(state) : null;
+    return `
+      <button class="nav-item ${tab === t.id ? "active" : ""} ${t.soon ? "soon" : ""}" data-tab="${t.id}">
+        ${ICONS[t.icon]}
+        <span>${t.label}</span>
+        ${count != null ? `<span class="count">${count}</span>` : t.soon ? '<span class="count">breve</span>' : ""}
+      </button>`;
+  }).join("");
+
+  nav.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      tab = btn.dataset.tab;
+      render();
+    });
+  });
+}
+
+function renderHead() {
+  const titles = {
+    dashboard: "Visão geral",
+    entries: "Inscritos",
+    bracket: "Chave",
+    ranking: "Ranking",
+    records: "Recordes",
+    bets: "Apostas",
+    staff: "Gestão do evento",
+  };
+
+  $("#head-title").textContent = titles[tab] || "Painel";
+
+  if (!state || !state.event) {
+    $("#head-sub").textContent = "Nenhum evento ativo";
+    $("#pill").outerHTML = '<span id="pill" class="pill">sem evento</span>';
+    $("#foot-track").textContent = "—";
+    return;
+  }
+
+  const e = state.event;
+  $("#head-sub").textContent = `Evento #${e.id} · ${trackLabel(e.track)} · ${MODE_LABEL[e.mode] || e.mode} · ${CLASS_LABEL[e.class] || e.class}`;
+  $("#pill").outerHTML = statusPill(e.status);
+  $("#foot-track").textContent = trackLabel(e.track);
+}
+
+/* ---------------------------------------------------------------- render */
+
+function render() {
+  if (!state) return;
+  renderNav();
+  renderHead();
+
+  const views = {
+    dashboard: renderDashboard,
+    entries: renderEntries,
+    bracket: renderBracket,
+    ranking: renderRanking,
+    records: renderRecords,
+    bets: renderBets,
+    staff: renderStaff,
+  };
+
+  content.innerHTML = (views[tab] || renderDashboard)();
+}
+
+/* ---------------------------------------------------------------- dashboard */
+
+function renderDashboard() {
+  const e = state.event;
+
+  if (!e) {
+    return `
+      <div class="empty">
+        <img src="assets/flag.svg" alt="">
+        <h3>Nenhum evento ativo</h3>
+        <p>Abra a aba <b>Gestão</b> e crie um evento para começar. A pista precisa estar
+        calibrada no resource do mapa.</p>
+        ${state.isStaff ? '<button class="btn primary" data-act="goto-staff">Criar evento</button>' : ""}
+      </div>`;
+  }
+
+  const next = (state.runs || []).find((r) => r.status === "scheduled");
+  const top = (state.ranking || []).slice(0, 3);
+  const rec = (state.records || [])[0];
+
+  const nextHtml = next
+    ? `<div class="next-run"><span class="name">${esc(next.a || "bye")}</span>
+         <span class="vs">VS</span>
+         <span class="name">${esc(next.b || "bye")}</span></div>
+       <div class="sub">Rodada ${next.round} · bateria #${next.id}</div>`
+    : `<div class="big">—</div><div class="sub">chave ainda não sorteada</div>`;
+
+  const topHtml = top.length
+    ? top.map((r, i) => `
+        <div class="rank-line">
+          <span class="pos g${i + 1}">${i + 1}</span>
+          <span class="nm">${esc(r.name || r.citizenid)}</span>
+          <span class="pt">${Number(r.points) || 0} pts</span>
+        </div>`).join("")
+    : `<div class="sub">sem pontos ainda</div>`;
+
+  const recHtml = rec
+    ? `<div class="big mono">${t3(rec.et)}s</div>
+       <div class="sub">${esc(rec.name)} · ${t2(rec.trap)} km/h</div>`
+    : `<div class="big">—</div><div class="sub">sem recorde ainda</div>`;
+
+  const actions = state.isStaff
+    ? `<div class="card" style="margin-top:14px">
+         <h3>Ações rápidas</h3>
+         <div class="actions">
+           <button class="btn" data-act="open" ${e.status === "draft" ? "" : "disabled"}>Abrir inscrições</button>
+           <button class="btn" data-act="close" ${e.status === "entries_open" ? "" : "disabled"}>Fechar</button>
+           <button class="btn" data-act="pair" ${e.status === "entries_closed" ? "" : "disabled"}>Sortear chave</button>
+           <button class="btn primary" data-act="start" ${e.status === "running" ? "" : "disabled"}>Iniciar bateria</button>
+         </div>
+       </div>`
+    : "";
+
+  return `
+    <div class="hero">
+      <img src="assets/track-${e.track === "sandy" ? "sandy" : "lsia"}.svg" alt="Pista">
+      <div class="hero-overlay">
+        <div class="hero-stats">
+          <div><b>${trackDistance()} m</b><span>distância</span></div>
+          <div><b>${state.entries.length}</b><span>inscritos</span></div>
+          <div><b>${state.runs.length}</b><span>baterias</span></div>
+          <div><b>${rec ? t3(rec.et) + "s" : "—"}</b><span>recorde</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card"><h3>Próxima bateria</h3>${nextHtml}</div>
+      <div class="card"><h3>Top 3</h3>${topHtml}</div>
+      <div class="card"><h3>Último recorde</h3>${recHtml}</div>
+    </div>
+
+    ${actions}
+  `;
+}
+
+/* ---------------------------------------------------------------- entries */
+
+function renderEntries() {
+  const list = state.entries || [];
+  if (!list.length) {
+    return `<div class="empty"><img src="assets/car.svg" alt="">
+      <h3>Ninguém inscrito</h3>
+      <p>Abra as inscrições e peça para os pilotos entrarem pelo <b>/arr</b>.</p></div>`;
+  }
+
+  const rows = list.map((e, i) => `
+    <tr>
+      <td class="mono">${i + 1}</td>
+      <td><img class="car-icon" src="assets/car.svg" alt="">${esc(e.name)}</td>
+      <td>${esc(e.vehicle || "—")}</td>
+      <td><span class="tag ${e.status === "confirmed" ? "ok" : "warn"}">${esc(e.status)}</span></td>
+    </tr>`).join("");
+
+  return `<div class="card">
+    <h3>${list.length} inscrito(s)</h3>
+    <table>
+      <thead><tr><th>#</th><th>Piloto</th><th>Veículo</th><th>Status</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
+/* ---------------------------------------------------------------- bracket */
+
+function renderBracket() {
+  const runs = state.runs || [];
+  if (!runs.length) {
+    return `<div class="empty"><img src="assets/flag.svg" alt="">
+      <h3>Chave vazia</h3>
+      <p>Feche as inscrições e use <b>Sortear chave</b> na aba Gestão.</p></div>`;
+  }
+
+  const rounds = {};
+  runs.forEach((r) => {
+    rounds[r.round] = rounds[r.round] || [];
+    rounds[r.round].push(r);
+  });
+
+  const cols = Object.keys(rounds).sort((a, b) => a - b).map((round) => {
+    const cards = rounds[round].map((r) => {
+      const winA = r.winner && r.aId === r.winner;
+      const winB = r.winner && r.bId === r.winner;
+      return `
+        <div class="run">
+          <div class="head-run"><span>Bateria #${r.id}</span><span>${esc(RUN_LABEL[r.status] || r.status)}</span></div>
+          <div class="lane ${winA ? "win" : winB ? "lose" : ""}">
+            <span>${esc(r.a || "bye")}</span><span class="t mono">${t3(r.etA)}</span>
+          </div>
+          <div class="lane ${winB ? "win" : winA ? "lose" : ""}">
+            <span>${esc(r.b || "bye")}</span><span class="t mono">${t3(r.etB)}</span>
+          </div>
+        </div>`;
+    }).join("");
+
+    return `<div class="round"><h4>Rodada ${round}</h4>${cards}</div>`;
+  }).join("");
+
+  return `<div class="card"><h3>Chave — ${esc(trackLabel(state.event && state.event.track))}</h3>
+    <div class="rounds">${cols}</div></div>`;
+}
+
+/* ---------------------------------------------------------------- ranking */
+
+function renderRanking() {
+  const rows = state.ranking || [];
+  if (!rows.length) {
+    return `<div class="empty"><img src="assets/trophy.svg" alt="">
+      <h3>Ranking vazio</h3><p>Os pontos entram quando o primeiro evento for encerrado.</p></div>`;
+  }
+
+  const html = rows.map((r, i) => `
+    <tr>
+      <td><span class="pos g${i + 1}">${i + 1}</span></td>
+      <td>${esc(r.name || r.citizenid)}</td>
+      <td class="mono">${Number(r.points) || 0}</td>
+      <td class="mono">${Number(r.events) || 0}</td>
+    </tr>`).join("");
+
+  return `<div class="card">
+    <h3>Ranking geral</h3>
+    <table>
+      <thead><tr><th>#</th><th>Piloto</th><th>Pontos</th><th>Eventos</th></tr></thead>
+      <tbody>${html}</tbody>
+    </table>
+  </div>`;
+}
+
+/* ---------------------------------------------------------------- records */
+
+function renderRecords() {
+  const rows = state.records || [];
+  if (!rows.length) {
+    return `<div class="empty"><img src="assets/clock.svg" alt="">
+      <h3>Sem recorde</h3>
+      <p>O primeiro tempo limpo da pista vira recorde automaticamente.</p></div>`;
+  }
+
+  const html = rows.map((r, i) => `
+    <tr>
+      <td class="mono">${i + 1}</td>
+      <td>${esc(r.name)}</td>
+      <td class="mono">${t3(r.et)}s</td>
+      <td class="mono">${t2(r.trap)} km/h</td>
+      <td class="mono">${t3(r.rt)}s</td>
+      <td>${esc(dateOnly(r.created_at))}</td>
+    </tr>`).join("");
+
+  const track = state.event ? state.event.track : "lsia";
+  const klass = state.event ? state.event.class : "livre";
+
+  return `<div class="card">
+    <h3>Recordes — ${esc(trackLabel(track))} / ${esc(CLASS_LABEL[klass] || klass)}</h3>
+    <table>
+      <thead><tr><th>#</th><th>Piloto</th><th>ET</th><th>Trap</th><th>RT</th><th>Data</th></tr></thead>
+      <tbody>${html}</tbody>
+    </table>
+  </div>`;
+}
+
+/* ---------------------------------------------------------------- bets */
+
+function renderBets() {
+  return `<div class="empty">
+    <img src="assets/chip.svg" alt="">
+    <h3>Apostas na próxima versão</h3>
+    <p>O desenho já está fechado: escrow no servidor, trava no verde, taxa da casa e extrato
+    auditável. Falta ligar o NPC bookie e a transação de dinheiro.</p>
+  </div>`;
+}
+
+/* ---------------------------------------------------------------- staff */
+
+function renderStaff() {
+  if (!state.isStaff) {
+    return `<div class="empty"><img src="assets/flag.svg" alt="">
+      <h3>Área do staff</h3><p>Você não tem a permissão <b>srv1.arrancada</b>.</p></div>`;
+  }
+
+  const e = state.event;
+  const st = e ? e.status : null;
+
+  const createForm = `
+    <div class="card">
+      <h3>Novo evento</h3>
+      <div class="form-row">
+        <label class="field">Pista
+          <select id="f-track">
+            <option value="lsia">LSIA — Sul (1/4)</option>
+            <option value="sandy">Sandy — Norte (1/8)</option>
+          </select>
+        </label>
+        <label class="field">Modo
+          <select id="f-mode">
+            <option value="solo">Solo</option>
+            <option value="duel" selected>1x1</option>
+            <option value="test">Test &amp; tune</option>
+          </select>
+        </label>
+        <label class="field">Classe
+          <select id="f-class">
+            <option value="livre">Livre</option>
+            <option value="street">Street</option>
+            <option value="pro">Pro</option>
+          </select>
+        </label>
+        <label class="field">&nbsp;
+          <button class="btn primary" data-act="create" ${e && e.status !== "finished" ? "disabled" : ""}>Criar evento</button>
+        </label>
+      </div>
+      ${e ? `<p class="sub">Já existe evento #${e.id} (${esc(STATUS_LABEL[e.status] || e.status)}). Finalize-o antes de criar outro.</p>` : ""}
+    </div>`;
+
+  const disabled = (cond) => (cond ? "disabled" : "");
+
+  const actions = `
+    <div class="card" style="margin-top:14px">
+      <h3>Operação</h3>
+      <div class="actions">
+        <button class="btn" data-act="open" ${disabled(st !== "draft")}>Abrir inscrições</button>
+        <button class="btn" data-act="close" ${disabled(st !== "entries_open")}>Fechar inscrições</button>
+        <button class="btn" data-act="pair" ${disabled(st !== "entries_closed")}>Sortear chave</button>
+        <button class="btn" data-act="call" ${disabled(st !== "running")}>Chamar par</button>
+        <button class="btn primary" data-act="start" ${disabled(st !== "running")}>Iniciar bateria</button>
+        <button class="btn danger" data-act="cancel" ${disabled(st !== "running")}>Cancelar bateria</button>
+      </div>
+      <p class="sub" style="margin-top:10px">O tempo é medido no servidor; o painel só dispara a operação.</p>
+    </div>`;
+
+  const log = actionLog.length
+    ? `<div class="log">${actionLog.map((l) =>
+        `<div>[${l.t}] <b>${esc(l.name)}</b> — ${esc(l.msg)}</div>`).join("")}</div>`
+    : "";
+
+  return createForm + actions + (log ? `<div class="card" style="margin-top:14px"><h3>Últimas ações</h3>${log}</div>` : "");
+}
+
+/* ---------------------------------------------------------------- actions */
+
+async function load() {
+  const data = await nui("load", {});
+  if (!data || data.ok === false) {
+    toast("Falha ao carregar o painel", "err");
+    return;
+  }
+  state = data;
+  render();
+}
+
+function confirmAction(text) {
+  return new Promise((resolve) => {
+    $("#modal-text").textContent = text;
+    $("#modal").classList.remove("hidden");
+
+    const done = (v) => {
+      $("#modal").classList.add("hidden");
+      $("#modal-yes").onclick = null;
+      $("#modal-no").onclick = null;
+      resolve(v);
+    };
+
+    $("#modal-yes").onclick = () => done(true);
+    $("#modal-no").onclick = () => done(false);
+  });
+}
+
+async function runAction(name, args) {
+  const res = await nui("action", { name, args: args || {} });
+  const ok = res && res.ok;
+  const msg = (res && res.msg) || (ok ? "ok" : "falhou");
+
+  toast(msg, ok ? "ok" : "err");
+  actionLog.unshift({ t: new Date().toLocaleTimeString("pt-BR"), name, msg, ok });
+  actionLog = actionLog.slice(0, 8);
+
+  await load();
+}
+
+/* ---------------------------------------------------------------- events */
+
+content.addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("[data-act]");
+  if (!btn) return;
+
+  const act = btn.dataset.act;
+
+  if (act === "goto-staff") {
+    tab = "staff";
+    render();
+    return;
+  }
+
+  if (act === "create") {
+    const track = ($("#f-track") || {}).value;
+    const mode = ($("#f-mode") || {}).value;
+    const klass = ($("#f-class") || {}).value;
+    if (!track || !mode || !klass) return;
+    await runAction("create", { track, mode, class: klass });
+    return;
+  }
+
+  if (act === "cancel") {
+    const ok = await confirmAction("Cancelar a bateria em andamento? O par volta para a fila.");
+    if (!ok) return;
+  }
+
+  await runAction(act, {});
+});
+
+$("#btn-close").addEventListener("click", () => nui("close", {}));
+
+window.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") nui("close", {});
+});
+
+window.addEventListener("message", (ev) => {
+  const data = ev.data || {};
+
+  if (data.type === "open") {
+    $("#app").classList.remove("hidden");
+    tab = "dashboard";
+    load();
+  }
+
+  if (data.type === "close") {
+    $("#app").classList.add("hidden");
+  }
+});
+
+/* ---------------------------------------------------------------- preview (dev)
+   Abre o painel fora do jogo com dados de exemplo:
+   index.html?mock=1&tab=staff
+*/
+(function previewMode() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has("mock")) return;
+
+  state = {
+    ok: true,
+    isStaff: true,
+    event: { id: 12, track: "lsia", mode: "duel", class: "livre", status: "running", round: 2 },
+    entries: [
+      { id: 1, name: "Vini DR", vehicle: "Sultan RS", status: "confirmed" },
+      { id: 2, name: "Kelvin", vehicle: "Banshee", status: "confirmed" },
+      { id: 3, name: "Nando", vehicle: "Elegy RH8", status: "confirmed" },
+      { id: 4, name: "Bia", vehicle: "Jester RR", status: "confirmed" },
+    ],
+    runs: [
+      { id: 1, round: 1, status: "finished", a: "Vini DR", b: "Bia", aId: 1, bId: 4, winner: 1, etA: 12.412, etB: 13.088 },
+      { id: 2, round: 1, status: "finished", a: "Kelvin", b: "Nando", aId: 2, bId: 3, winner: 3, etA: 12.905, etB: 12.771 },
+      { id: 3, round: 2, status: "scheduled", a: "Vini DR", b: "Nando", aId: 1, bId: 3, winner: null, etA: null, etB: null },
+    ],
+    ranking: [
+      { name: "Vini DR", points: 185, events: 6 },
+      { name: "Nando", points: 160, events: 5 },
+      { name: "Kelvin", points: 120, events: 5 },
+      { name: "Bia", points: 95, events: 4 },
+    ],
+    records: [
+      { name: "Vini DR", et: 12.181, trap: 187.4, rt: 0.092, created_at: "2026-11-07 22:14:00" },
+      { name: "Nando", et: 12.301, trap: 184.1, rt: 0.115, created_at: "2026-11-06 21:50:00" },
+      { name: "Kelvin", et: 12.442, trap: 181.9, rt: 0.141, created_at: "2026-11-06 21:38:00" },
+    ],
+    track: { label: "LSIA — Arrancada Sul", distance: 402.34 },
+  };
+
+  tab = params.get("tab") || "dashboard";
+  document.getElementById("app").classList.remove("hidden");
+  render();
+})();
