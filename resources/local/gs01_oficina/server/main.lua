@@ -153,6 +153,14 @@ local function buildSpecs(row, build)
             body = bodyWear,
             fuel = math.floor(fuel + 0.5),
         },
+        apply = {
+            engine = engine,
+            transmission = transmission,
+            brakes = brakes,
+            suspension = suspension,
+            turbo = turbo,
+            powerMultiplier = 1.0 + inj.power,
+        },
         injection = {
             current = injection,
             options = {
@@ -184,6 +192,13 @@ local function loadVehicle(src, plate)
 end
 
 lib.callback.register('srv1_oficina:data', function(src, plate)
+    local data, err = loadVehicle(src, plate)
+    if not data then return { ok = false, msg = err or 'erro' } end
+    data.ok = true
+    return data
+end)
+
+lib.callback.register('srv1_oficina:apply', function(src, plate)
     local data, err = loadVehicle(src, plate)
     if not data then return { ok = false, msg = err or 'erro' } end
     data.ok = true
