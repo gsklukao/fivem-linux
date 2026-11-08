@@ -93,7 +93,7 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 | F4o | Tela de morte NUI (`srv1_deathscreen`): trava controles, telefone, voz e interação; **E** = desistir (parada) / adiantar o IML | **aplicado** (patch `f4o`; falta teste em jogo) |
 | F4p | HUD compacto no canto inferior direito (ponteiro + cinto), dinheiro nativo oculto, tela de morte em tela cheia com ECG e animação do IML (`srv1_seatbelt`) | **no ar** (restart 07/11/2026, selftest 79/79; falta teste visual do jogador) |
 | F4q | **Interação única** celular × inventário × HUD (patches `ox_inventory`/`npwd`) + **rádio de música do carro desligado** (`srv1_noradio`) | **no ar** (restart 08/11/2026, selftest 79/79, 0 `Access denied`; falta teste em jogo — ver `docs/_lab/f4q-ui-exclusiva-e-radio.md`) |
-| F4r | **Arremesso pelo para-brisa** sem cinto (ped atravessa o vidro e voa) + **sons** de cinto (engate/solta) e de mochila (zíper), áudios CC0 | **no ar** (restart 08/11/2026, selftest 79/79; falta teste em jogo — ver `docs/_lab/f4r-arremesso-e-sons.md`) |
+| F4r | **Arremesso pelo para-brisa** sem cinto (ped atravessa o vidro e voa) + **sons por família** (cinto, mochila, baú, porta-malas, porta-luvas, clique), áudios CC0 | **no ar** (restart 08/11/2026, selftest 79/79; falta teste em jogo — ver `docs/_lab/f4r-arremesso-e-sons.md`) |
 | F5 | Hardening, backup, monitoramento, auditoria | pendente |
 | F6 | Documentação e publicação | pendente |
 | A1 | RAG local (`fivemkb`) + Ollama (`localai`) para desenvolvimento | **concluído** (corpus fase 1) |

@@ -1,0 +1,50 @@
+servidor-de-teste - ox_inventory: publicar o tipo do inventario aberto (invType)
+resource: ox_inventory 2.48.1
+aplicar depois de ox_inventory-f4q-ui-exclusiva.patch
+
+O srv1_hud escolhe o som de interface pela familia do inventario aberto (ziper
+da mochila, bau, porta-malas, porta-luvas...). O ox_inventory nao expunha o
+`currentInventory.type`; aqui ele vai para o statebag local `invType` junto do
+`invOpen` que ja existia, e volta para "none" no close.
+
+Sem isso o HUD so teria como tocar um som unico para tudo.
+
+---------------------------------------------------------------------------
+
+--- a/client.lua
++++ b/client.lua
+@@ -295,6 +295,8 @@
+         end
+     end
+ 
++	-- servidor-de-teste: tipo do inventario aberto (o srv1_hud escolhe o som: ziper, bau...)
++	client.player:set('invType', tostring(inv or 'player'))
+ 	client.player:set('invOpen', true)
+ 
+     SetInterval(client.interval, 100)
+@@ -353,6 +355,8 @@
+ RegisterNetEvent('ox_inventory:forceOpenInventory', function(left, right)
+ 	if source == '' then return end
+ 
++	-- servidor-de-teste: tipo do inventario aberto (som de interface no servidor_hud)
++	client.player:set('invType', tostring(right and right.type or 'player'))
+ 	client.player:set('invOpen', true)
+ 
+ 	SetInterval(client.interval, 100)
+@@ -918,6 +922,7 @@
+ 
+ 	if invOpen then
+ 		invOpen = nil
++		client.player:set('invType', 'none')
+ 		SetNuiFocus(false, false)
+ 		SetNuiFocusKeepInput(false)
+ 		-- servidor-de-teste: devolve o celular (so continua desabilitado se nao tem o item)
+@@ -1620,6 +1625,8 @@
+ RegisterNetEvent('ox_inventory:viewInventory', function(left, right)
+ 	if source == '' then return end
+ 
++	-- servidor-de-teste: inspecao de outro inventario (som de interface)
++	client.player:set('invType', 'inspect')
+ 	client.player:set('invOpen', true)
+ 	SetInterval(client.interval, 100)
+ 	SetNuiFocus(true, true)

@@ -63,10 +63,14 @@ Config.Menu = {
 }
 
 -- Sons de interface (NUI, arquivos em html/audio — ver LICENSE.md).
--- `volume` e o multiplicador final (0..1); ligar/desligar por som.
+-- `volume` e o multiplicador final (0..1); ligar/desligar por familia.
 Config.Sound = {
     enabled = true,
     volume = 0.55,
-    buckle = true, -- afivelar/soltar o cinto (srv1_seatbelt)
-    zipper = true, -- abrir/fechar o inventario
+    buckle = true,    -- afivelar/soltar o cinto (srv1_seatbelt)
+    zipper = true,    -- mochila/sacola (inventario do jogador, drop)
+    chest = true,     -- bau/caixa (stash, container, prova policial)
+    trunk = true,     -- porta-malas/cacamba
+    glovebox = true,  -- porta-luvas
+    click = true,     -- loja, bancada, inspecao
 }
