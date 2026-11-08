@@ -20,7 +20,8 @@
 ## Estado
 
 - `luac -p`, `node --check` e `tests/double_spec.lua` OK.
-- Instalado; **restart pendente** (sem teste em jogo ainda).
+- Instalado e **carregado em servidor** em 2026-11-08: boot limpo, `[SELFTEST] 89/89`.
+- Falta teste com jogador (client/NUI/árvore/NPC).
 
 ## Próximo
 

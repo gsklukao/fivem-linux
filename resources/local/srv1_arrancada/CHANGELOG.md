@@ -1,5 +1,11 @@
 # Changelog — srv1_arrancada
 
+## 0.6.1 — 2026-11-08
+
+- `server/state.lua` (log de versão) incluído no fxmanifest — corrige o warning de boot.
+- Autoteste cobre `srv1_arrancada`, `srv1_arrancada_maps`, export `getTrack` e as 7 tabelas
+  `srv1_drag_*` (89/89 no boot).
+
 ## 0.6.0 — 2026-11-08
 
 - Semáforo gráfico na NUI (3 âmbares + verde + GO), dirigido pelo timestamp do servidor.
