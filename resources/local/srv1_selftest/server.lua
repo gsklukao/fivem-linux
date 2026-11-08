@@ -138,6 +138,8 @@ add('banco: tabela srv1_drag_records', function() return tableExists('srv1_drag_
 add('banco: tabela srv1_drag_bets', function() return tableExists('srv1_drag_bets') end)
 add('banco: tabela srv1_drag_series', function() return tableExists('srv1_drag_series') end)
 add('banco: tabela srv1_drag_traces', function() return tableExists('srv1_drag_traces') end)
+add('recurso srv1_oficina', function() return started('srv1_oficina') end)
+add('banco: tabela srv1_shop_builds', function() return tableExists('srv1_shop_builds') end)
 add('banco: players.phone_number (npwd)', function()
     local ok, count = pcall(function()
         return MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.columns
