@@ -146,6 +146,7 @@ add('export srv1_oficina:addResult', function() return hasExport('srv1_oficina',
 add('banco: tabela srv1_driver_stats', function() return tableExists('srv1_driver_stats') end)
 add('banco: tabela srv1_car_stats', function() return tableExists('srv1_car_stats') end)
 add('banco: tabela srv1_car_history', function() return tableExists('srv1_car_history') end)
+add('banco: tabela srv1_car_market', function() return tableExists('srv1_car_market') end)
 add('banco: players.phone_number (npwd)', function()
     local ok, count = pcall(function()
         return MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.columns

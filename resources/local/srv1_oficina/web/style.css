@@ -171,3 +171,17 @@ td.bad { color: var(--red); }
 .history { display: flex; flex-direction: column; gap: 8px; }
 .history-line { display: flex; align-items: center; gap: 10px; font-size: 12px; }
 .history-line small { margin-left: auto; color: var(--muted); }
+
+.tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.tabs button {
+  border: 0; background: transparent; color: var(--muted);
+  font-size: 12px; font-weight: 700; padding: 7px 12px; border-radius: 7px; cursor: pointer;
+}
+.tabs button.active { background: var(--card2); color: var(--txt); }
+
+.market-form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.market-form input {
+  background: var(--panel); border: 1px solid var(--line); color: var(--txt);
+  border-radius: 9px; padding: 9px 10px; font-size: 12px; min-width: 160px; outline: none;
+}
+.market-form input:focus { border-color: #3a4458; }

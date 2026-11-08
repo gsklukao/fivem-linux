@@ -18,10 +18,15 @@
           <h1 id="v-name">—</h1>
           <p id="v-sub">—</p>
         </div>
+        <nav class="tabs">
+          <button data-view="shop" class="active">Oficina</button>
+          <button data-view="market">Mercado</button>
+        </nav>
         <button id="btn-close" class="icon-btn" title="Fechar (ESC)">✕</button>
       </header>
 
       <main class="content">
+        <div id="view-shop">
         <section class="hero">
           <img src="assets/car.svg" alt="Carro">
           <div id="badges" class="badges"></div>
@@ -71,6 +76,35 @@
           <h3>Histórico do carro</h3>
           <div id="history" class="history"></div>
         </section>
+        </div>
+
+        <div id="view-market" class="hidden">
+          <section class="card">
+            <div class="row-between">
+              <h3>Mercado de carros</h3>
+              <span class="tag" id="mk-money">Banco: R$ 0</span>
+            </div>
+
+            <div class="market-form">
+              <input id="mk-price" type="number" placeholder="Preço (R$)" min="1000" step="1000">
+              <input id="mk-desc" type="text" placeholder="Descrição (opcional)" maxlength="120">
+              <button id="mk-list" class="btn primary">Anunciar carro atual</button>
+            </div>
+
+            <table>
+              <thead><tr><th>Carro</th><th>Vendedor</th><th>Preço</th><th>Reputação</th><th></th></tr></thead>
+              <tbody id="market-list"></tbody>
+            </table>
+          </section>
+
+          <section class="card" style="margin-top:14px">
+            <h3>Meus anúncios</h3>
+            <table>
+              <thead><tr><th>Carro</th><th>Placa</th><th>Preço</th><th></th></tr></thead>
+              <tbody id="market-mine"></tbody>
+            </table>
+          </section>
+        </div>
       </main>
     </div>
   </div>

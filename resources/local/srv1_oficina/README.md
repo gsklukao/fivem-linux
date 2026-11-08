@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.4.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.5.0**.
 
 ## Instalação
 
@@ -51,6 +51,15 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 - **Histórico** (`srv1_car_history`): vitórias e recordes do carro.
 - A arrancada chama `addResult(placa, citizenid, venceu, et, veiculo)` ao fim de cada bateria;
   test & tune não conta.
+
+## Mercado de carros
+
+- Aba **Mercado** no painel: anúncios ativos, "Anunciar carro atual" (preço + descrição) e
+  "Meus anúncios" com cancelamento.
+- **Compra**: valida vendedor online, saldo no banco e dono da placa; transfere
+  `player_vehicles.citizenid`, o build e incrementa donos; cobra 5% de taxa.
+- Histórico ganha a entrada `sale`.
+- A reputação do carro (vitórias/recordes) acompanha a placa.
 
 ## Dados
 
