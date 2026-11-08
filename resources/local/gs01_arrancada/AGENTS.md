@@ -1,7 +1,7 @@
 # AGENTS.md — srv1_arrancada
 
 ## O que é
-- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.4.0.
+- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.5.0.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_arrancada`.
 - Depende de `srv1_arrancada_maps` (geometria da pista) e `oxmysql`.
 
@@ -13,6 +13,7 @@ srv1_arrancada/
 ├── server/timing.lua     amostragem + interpolação (autoridade do tempo)
 ├── server/bets.lua       escrow, liquidação e caixa
 ├── server/bracket.lua    pareamento
+├── server/double.lua     dupla eliminação (WB/LB + final com reset)
 ├── server/main.lua       ciclo do evento, comandos, callbacks
 ├── client/main.lua       menu /arr, árvore visual, teleporte
 ├── client/panel.lua      ponte NUI (load/action/close)
@@ -26,6 +27,7 @@ srv1_arrancada/
 - Toda escrita de dinheiro/ponto em transação SQL (quando entrarem apostas).
 - Migration nova = arquivo novo em `scripts/migrations/`; nunca editar migration aplicada.
 - Ao fechar mudança: subir `version` no fxmanifest e no CHANGELOG.
+- Teste offline do motor de chave: `lua tests/double_spec.lua`.
 
 ## Onde mais olhar
 - `docs/_lab/f5b-arrancada-core.md`

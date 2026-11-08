@@ -9,6 +9,7 @@ Arrancada = {
     modes = {
         solo = { label = 'Solo (time attack)', bracket = false, points = true },
         duel = { label = '1x1 (eliminatória)', bracket = true,  points = true },
+        dupla = { label = 'Dupla eliminação', bracket = true,  points = true },
         test = { label = 'Test & tune',        bracket = false, points = false },
     },
 

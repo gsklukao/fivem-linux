@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_arrancada'
 author 'servidor-de-teste'
 description 'Nucleo da arrancada: evento, bateria, tree, tempo, pontos e ranking'
-version '0.4.0'
+version '0.5.0'
 license 'MIT'
 
 ui_page 'web/index.html'
@@ -38,6 +38,7 @@ server_scripts {
     'server/timing.lua',
     'server/bets.lua',
     'server/bracket.lua',
+    'server/double.lua',
     'server/main.lua',
 }
 

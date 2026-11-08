@@ -1,5 +1,12 @@
 # Changelog — srv1_arrancada
 
+## 0.5.0 — 2026-11-08
+
+- Modo `dupla`: dupla eliminação (WB/LB) com grande final e reset.
+- Baterias guardam `bracket` (`wb`/`lb`/`gf`/`gf_reset`) e `is_reset` (migration 009).
+- Teste offline `tests/double_spec.lua` para 2–16 inscritos, incluindo reset da final.
+- Painel marca WB/LB/FINAL em cada bateria e aceita criar evento `dupla`.
+
 ## 0.4.0 — 2026-11-08
 
 - Campeonato por etapas: `srv1_drag_series`, `series_id`/`stage_no` no evento.
