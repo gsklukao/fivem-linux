@@ -128,6 +128,49 @@ openMenu = function()
         }
     end
 
+    if s.status == 'running' and s.canWager then
+        local w = s.wager
+        local title = 'Apostar o carro'
+        local desc = 'Os dois colocam o carro na mesa; o vencedor leva o do perdedor.'
+
+        if w then
+            if w.status == 'ready' then
+                title = 'Aposta de carro fechada'
+                desc = 'Os dois carros estao na mesa.'
+            elseif w.myAccepted then
+                title = 'Aguardando o adversario'
+                desc = 'Seu carro esta na mesa.'
+            end
+        end
+
+        options[#options + 1] = {
+            title = title,
+            description = desc,
+            icon = 'car',
+            readOnly = w and w.status == 'ready' or false,
+            onSelect = function()
+                CreateThread(function()
+                    if w and w.myAccepted then
+                        notify('Voce ja aceitou. Aguarde o adversario.', 'inform')
+                        return
+                    end
+
+                    local confirm = lib.alertDialog({
+                        header = 'Apostar o carro',
+                        content = 'Se perder, o seu carro vai para o vencedor. Confirmar?',
+                        centered = true,
+                        cancel = true,
+                    })
+                    if confirm ~= 'confirm' then return end
+
+                    local ok, msg = lib.callback.await('srv1_arrancada:wager', false)
+                    notify(msg or (ok and 'ok' or 'falhou'), ok and 'success' or 'error')
+                    if ok then openMenu() end
+                end)
+            end,
+        }
+    end
+
     if s.runs and #s.runs > 0 then
         options[#options + 1] = {
             title = 'Ver chave',

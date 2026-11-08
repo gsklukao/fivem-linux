@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.5.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.6.0**.
 
 ## Instalação
 
@@ -60,6 +60,13 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
   `player_vehicles.citizenid`, o build e incrementa donos; cobra 5% de taxa.
 - Histórico ganha a entrada `sale`.
 - A reputação do carro (vitórias/recordes) acompanha a placa.
+
+## Transferência de carro
+
+- Export `transferCar(placa, novoCitizenid, motivo)` transfere o dono, o build e incrementa
+  `owners`; registra `transfer` no histórico.
+- Usado pela **aposta de carro** da arrancada (pink slip) e disponível para outros sistemas.
+- Bloqueia carro com anúncio ativo no mercado.
 
 ## Dados
 

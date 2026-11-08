@@ -107,6 +107,12 @@ servidor.
 - `test` — test & tune; sem pontos e sem recorde.
 - Campeonato — `/arr serie ...`, várias etapas somando pontos.
 
+## Aposta de carro
+
+Em uma bateria 1x1, cada piloto pode colocar o carro na mesa pelo menu `/arr`. Os dois precisam
+aceitar; no verde a aposta trava. Quem vence leva o carro do perdedor (transferência de dono).
+Aborto cancela sem transferir.
+
 ## Análise e replay
 
 Cada bateria grava um trace por faixa (posição a cada 25 ms) em `srv1_drag_traces`.

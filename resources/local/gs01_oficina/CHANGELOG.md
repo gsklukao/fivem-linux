@@ -1,5 +1,10 @@
 # Changelog — srv1_oficina
 
+## 0.6.0 — 2026-11-08
+
+- Export `transferCar` para transferir dono/build/estatísticas com segurança.
+- Bloqueio de transferência de carro anunciado no mercado.
+
 ## 0.5.0 — 2026-11-08
 
 - Mercado de carros: anúncio, cancelamento e compra com transferência de dono.

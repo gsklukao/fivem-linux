@@ -712,3 +712,47 @@ lib.callback.register('srv1_oficina:marketBuy', function(src, id)
     data.msg = ('%s comprado por R$ %d'):format(vehicleLabelOf(listing.vehicle), price)
     return data
 end)
+
+-- Transferencia de dono (mercado/aposta). Nao mexe em dinheiro.
+exports('transferCar', function(plate, newCitizenid, reason)
+    plate = tostring(plate or ''):gsub('%s+$', ''):upper()
+    newCitizenid = tostring(newCitizenid or '')
+
+    if plate == '' or newCitizenid == '' then return false, 'dados invalidos' end
+
+    local row = MySQL.single.await('SELECT * FROM player_vehicles WHERE plate = ?', { plate })
+    if not row then return false, 'carro nao encontrado' end
+    if row.citizenid == newCitizenid then return false, 'ja e o dono' end
+
+    local listed = MySQL.scalar.await(
+        "SELECT COUNT(*) FROM srv1_car_market WHERE plate = ? AND status = 'active'",
+        { plate }
+    )
+    if tonumber(listed) and tonumber(listed) > 0 then
+        return false, 'carro anunciado no mercado'
+    end
+
+    local moved = MySQL.update.await(
+        'UPDATE player_vehicles SET citizenid = ? WHERE plate = ? AND citizenid = ?',
+        { newCitizenid, plate, row.citizenid }
+    )
+    if tonumber(moved) ~= 1 then return false, 'falha ao transferir' end
+
+    MySQL.update.await(
+        'UPDATE srv1_shop_builds SET citizenid = ? WHERE plate = ?',
+        { newCitizenid, plate }
+    )
+
+    MySQL.insert.await([[
+        INSERT INTO srv1_car_stats (plate, races, wins, records, owners)
+        VALUES (?, 0, 0, 0, 2)
+        ON DUPLICATE KEY UPDATE owners = owners + 1
+    ]], { plate })
+
+    MySQL.insert.await([[
+        INSERT INTO srv1_car_history (plate, citizenid, kind, detail)
+        VALUES (?, ?, 'transfer', ?)
+    ]], { plate, newCitizenid, tostring(reason or 'transferencia') })
+
+    return true
+end)

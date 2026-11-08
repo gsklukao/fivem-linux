@@ -197,11 +197,59 @@ local function nextRound(ev)
     nextRound(ev)
 end
 
+local function settleWager(ev, run, result)
+    local wager = DB.wagerForRun(run.id)
+    if not wager then return end
+
+    if wager.status ~= 'ready' then
+        DB.markWager(run.id, 'canceled', nil)
+        return
+    end
+
+    local winnerEntry = nil
+    if result.winner == 'a' then
+        winnerEntry = ev.entries[tonumber(run.entry_a)]
+    elseif result.winner == 'b' then
+        winnerEntry = ev.entries[tonumber(run.entry_b)]
+    end
+
+    local loserPlate = result.winner == 'a' and wager.plate_b or wager.plate_a
+
+    if not winnerEntry or not loserPlate then
+        DB.markWager(run.id, 'canceled', nil)
+        return
+    end
+
+    local ok, transferred, msg = pcall(function()
+        return exports.srv1_oficina:transferCar(loserPlate, winnerEntry.citizenid, 'wager')
+    end)
+
+    if ok and transferred then
+        DB.markWager(run.id, 'settled', loserPlate)
+        notifyEntry(ev, winnerEntry,
+            ('Aposta de carro: voce levou a placa %s.'):format(loserPlate), 'success')
+
+        local loserEntry = winnerEntry == ev.entries[tonumber(run.entry_a)]
+            and ev.entries[tonumber(run.entry_b)]
+            or ev.entries[tonumber(run.entry_a)]
+
+        notifyEntry(ev, loserEntry,
+            ('Aposta de carro: a placa %s agora e do vencedor.'):format(loserPlate), 'error')
+    else
+        DB.markWager(run.id, 'failed', nil)
+        notifyEntry(ev, winnerEntry,
+            ('Aposta de carro falhou: %s'):format(tostring(msg or 'erro')), 'error')
+    end
+end
+
 onRunDone = function(ev, run, result)
     if result.status == 'aborted' then
         run.status = 'scheduled'
         DB.resetRun(run.id)
         Bets.refund(run.id)
+
+        local wager = DB.wagerForRun(run.id)
+        if wager then DB.markWager(run.id, 'canceled', nil) end
         if run.entry_a then
             notifyEntry(ev, ev.entries[tonumber(run.entry_a)], 'Bateria cancelada; pode ser chamada de novo.', 'warning')
         end
@@ -246,6 +294,8 @@ onRunDone = function(ev, run, result)
             DB.saveTrace(run.id, ev.id, run.entry_b, 'b', result.traces.b)
         end
     end
+
+    settleWager(ev, run, result)
 
     if result.winner then
         Bets.settle(run.id, result.winner)
@@ -531,6 +581,9 @@ local function cmdStart(src)
         run.status = 'scheduled'
         DB.resetRun(run.id)
         Bets.refund(run.id)
+
+        local wager = DB.wagerForRun(run.id)
+        if wager then DB.markWager(run.id, 'canceled', nil) end
         reply(src, err or 'erro ao iniciar', 'error')
     end
 end
@@ -719,6 +772,31 @@ lib.callback.register('srv1_arrancada:state', function(src)
     local p = playerData(src)
     local mine = p and active.byCitizen[p.citizenid] or nil
 
+    local run = currentRun(active)
+    local canWager = false
+    local wager = nil
+
+    if run then
+        local ea = run.entry_a and active.entries[tonumber(run.entry_a)]
+        local eb = run.entry_b and active.entries[tonumber(run.entry_b)]
+
+        local side = nil
+        if p and ea and ea.citizenid == p.citizenid then side = 'a' end
+        if p and eb and eb.citizenid == p.citizenid then side = 'b' end
+
+        canWager = side ~= nil and ea and eb
+            and ea.plate and ea.plate ~= '' and eb.plate and eb.plate ~= ''
+
+        local w = DB.wagerForRun(run.id)
+        if w then
+            wager = {
+                status = w.status,
+                myAccepted = side and w['plate_' .. side] ~= nil or false,
+                otherAccepted = side and w[(side == 'a' and 'plate_b' or 'plate_a')] ~= nil or false,
+            }
+        end
+    end
+
     return {
         id = active.id,
         track = active.track,
@@ -729,6 +807,8 @@ lib.callback.register('srv1_arrancada:state', function(src)
         mine = mine and { id = mine.id, name = mine.name, vehicle = mine.vehicle } or nil,
         runs = runs,
         isStaff = isStaff(src),
+        canWager = canWager,
+        wager = wager,
     }
 end)
 
@@ -1040,6 +1120,49 @@ lib.callback.register('srv1_arrancada:analysis', function(src, runId)
         traces = traces,
         runs = list,
     }
+end)
+
+lib.callback.register('srv1_arrancada:wager', function(src)
+    if not active or active.status ~= 'running' then
+        return false, 'evento nao esta em andamento'
+    end
+    if Timing.isActive() then return false, 'bateria ja comecou' end
+
+    local run = currentRun(active)
+    if not run or not run.entry_b then return false, 'sem bateria 1x1 na fila' end
+
+    local p = playerData(src)
+    if not p then return false, 'jogador invalido' end
+
+    local ea = run.entry_a and active.entries[tonumber(run.entry_a)]
+    local eb = run.entry_b and active.entries[tonumber(run.entry_b)]
+
+    local side, entry = nil, nil
+    if ea and ea.citizenid == p.citizenid then side, entry = 'a', ea end
+    if eb and eb.citizenid == p.citizenid then side, entry = 'b', eb end
+
+    if not side or not entry then return false, 'voce nao esta nessa bateria' end
+    if not entry.plate or entry.plate == '' then
+        return false, 'seu carro nao tem placa registrada'
+    end
+
+    local wager = DB.wagerForRun(run.id)
+    if not wager then
+        DB.createWager(run.id, active.id, run.entry_a, run.entry_b, side, entry.plate)
+    else
+        if wager['plate_' .. side] then return false, 'voce ja aceitou a aposta' end
+        if wager.status ~= 'pending' then return false, 'aposta ja fechada' end
+        DB.setWagerSide(run.id, side, entry.plate)
+    end
+
+    local updated = DB.wagerForRun(run.id)
+    if updated and updated.status == 'ready' then
+        notifyEntry(active, ea, 'Aposta de carro fechada: quem vencer leva o carro do outro.', 'success')
+        notifyEntry(active, eb, 'Aposta de carro fechada: quem vencer leva o carro do outro.', 'success')
+        return true, 'aposta de carro fechada'
+    end
+
+    return true, 'carro na mesa; aguardando o adversario'
 end)
 
 -- ---------------------------------------------------------------- boot
