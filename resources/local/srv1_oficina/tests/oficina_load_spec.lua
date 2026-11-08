@@ -28,5 +28,6 @@ dofile('client/shop.lua')
 dofile('client/dyno.lua')
 dofile('client/props.lua')
 dofile('client/showcase.lua')
+dofile('client/office.lua')
 
 print('OK — client da oficina carregado (main, panel, shop)')

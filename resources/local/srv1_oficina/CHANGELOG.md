@@ -1,5 +1,11 @@
 # Changelog — srv1_oficina
 
+## 0.15.0 — 2026-11-08
+
+- Sala do dono com mesa, monitor, cadeira e barreira para não-donos.
+- Alvo "Painel do dono" no monitor.
+- `srv1_oficina:shopStatus` para o cliente saber se é dono.
+
 ## 0.14.0 — 2026-11-08
 
 - Ofertas no mercado de carros (negociação abaixo do preço).
