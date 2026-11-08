@@ -380,6 +380,43 @@ async function tuneAction(key, value) {
   toast(res.msg || "Ajuste aplicado.");
 }
 
+function renderWorkshop(d) {
+  const w = d.workshop;
+  if (!w) return;
+
+  $("#workshop-count").textContent = `${w.count || 0}/${w.max || 40}`;
+
+  if (!w.catalog) {
+    $("#workshop").innerHTML = `<tr><td colspan="4" class="sub">Só o dono constrói.</td></tr>`;
+    return;
+  }
+
+  $("#workshop").innerHTML = w.catalog.map((p) => `
+    <tr>
+      <td>${esc(p.label)}</td>
+      <td class="mono">${brl(p.price)}</td>
+      <td class="mono">${p.count || 0}/${p.limit}</td>
+      <td><button class="btn sm" data-prop="${p.kind}" ${p.count >= p.limit ? "disabled" : ""}>Colocar aqui</button></td>
+    </tr>`).join("");
+
+  $("#workshop").querySelectorAll("[data-prop]").forEach((btn) => {
+    btn.addEventListener("click", () => workshopBuy(btn.dataset.prop));
+  });
+}
+
+async function workshopBuy(kind) {
+  const res = await nui("workshopBuy", { kind });
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha ao colocar.");
+    return;
+  }
+
+  state = res;
+  render(res);
+  toast(res.msg || "Prop colocado.");
+}
+
 function renderStock(d) {
   const stock = d.stock;
   if (!stock) return;
@@ -507,6 +544,7 @@ function render(d) {
   renderInjection(d);
   renderParts(d);
   renderStock(d);
+  renderWorkshop(d);
   renderTune(d);
   renderReputation(d);
   renderTips(d);
@@ -764,6 +802,19 @@ window.addEventListener("message", (ev) => {
     money: 12500,
     dyno: { hp: 291, rpm: 4250, at: "2026-11-08 21:00:00" },
     classTarget: { label: "Street", min: 12.5, max: 14.5 },
+    workshop: {
+      count: 5, max: 40, radius: 35,
+      props: [],
+      catalog: [
+        { kind: "cone", label: "Cone", price: 300, limit: 20, count: 3 },
+        { kind: "barrier", label: "Barreira", price: 1500, limit: 8, count: 1 },
+        { kind: "light", label: "Luz de pista", price: 1200, limit: 10, count: 0 },
+        { kind: "table", label: "Bancada", price: 3000, limit: 4, count: 1 },
+        { kind: "monitor", label: "Monitor", price: 2500, limit: 4, count: 0 },
+        { kind: "toolbox", label: "Caixa de ferramentas", price: 5000, limit: 4, count: 0 },
+        { kind: "sign", label: "Placa da oficina", price: 8000, limit: 1, count: 0 },
+      ],
+    },
     stock: [
       { key: "engine", label: "Motor", qty: 4, max: 16 },
       { key: "turbo", label: "Turbo", qty: 2, max: 12 },
@@ -833,6 +884,19 @@ window.addEventListener("message", (ev) => {
     money: 12500,
     dyno: { hp: 291, rpm: 4250, at: "2026-11-08 21:00:00" },
     classTarget: { label: "Street", min: 12.5, max: 14.5 },
+    workshop: {
+      count: 5, max: 40, radius: 35,
+      props: [],
+      catalog: [
+        { kind: "cone", label: "Cone", price: 300, limit: 20, count: 3 },
+        { kind: "barrier", label: "Barreira", price: 1500, limit: 8, count: 1 },
+        { kind: "light", label: "Luz de pista", price: 1200, limit: 10, count: 0 },
+        { kind: "table", label: "Bancada", price: 3000, limit: 4, count: 1 },
+        { kind: "monitor", label: "Monitor", price: 2500, limit: 4, count: 0 },
+        { kind: "toolbox", label: "Caixa de ferramentas", price: 5000, limit: 4, count: 0 },
+        { kind: "sign", label: "Placa da oficina", price: 8000, limit: 1, count: 0 },
+      ],
+    },
     stock: [
       { key: "engine", label: "Motor", qty: 4, max: 16 },
       { key: "turbo", label: "Turbo", qty: 2, max: 12 },

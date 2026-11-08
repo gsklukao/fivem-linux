@@ -90,6 +90,15 @@ RegisterNUICallback('shopBuy', function(_, cb)
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
+RegisterNUICallback('workshopBuy', function(data, cb)
+    service('Colocando prop', 1500)
+    local res = lib.callback.await('srv1_oficina:workshopBuy', false, currentShop, data and data.kind, currentPlate)
+    if res and res.ok then
+        TriggerEvent('srv1_oficina:workshopRefresh', currentShop)
+    end
+    cb(res or { ok = false, msg = 'sem resposta do servidor' })
+end)
+
 RegisterNUICallback('shopRestock', function(data, cb)
     service('Repondo estoque', 3000)
     local res = lib.callback.await('srv1_oficina:shopRestock', false, currentShop, data and data.part, currentPlate)
