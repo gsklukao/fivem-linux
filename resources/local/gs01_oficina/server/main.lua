@@ -1385,3 +1385,8 @@ exports('transferCar', function(plate, newCitizenid, reason)
 
     return true
 end)
+
+
+lib.callback.register('srv1_oficina:shopStatus', function(src, shopId)
+    return shopState(shopId, src)
+end)

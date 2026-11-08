@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_oficina'
 author 'servidor-de-teste'
 description 'Painel da oficina: dados do carro, dinamometro simulado, injecao e sugestoes'
-version '0.14.0'
+version '0.15.0'
 license 'MIT'
 
 ui_page 'web/index.html'
@@ -29,6 +29,7 @@ client_scripts {
     'client/dyno.lua',
     'client/props.lua',
     'client/showcase.lua',
+    'client/office.lua',
 }
 
 server_scripts {

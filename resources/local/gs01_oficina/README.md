@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.14.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.15.0**.
 
 ## Instalação
 
@@ -67,6 +67,14 @@ orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estour
 - Botão **"Ver em 3D"** no painel: fecha a NUI e abre uma câmera orbitando o carro por 8 s
   (ESC sai antes). Ao terminar, o painel volta.
 - O carro fica travado durante o showroom.
+
+## Sala do dono
+
+- Cada oficina ganha uma área do dono com mesa, monitor e cadeira; quem **não é dono** vê uma
+  barreira no acesso.
+- Dono tem alvo **"Painel do dono"** no monitor.
+- **Não é um MLO**: é uma área privada com props, não um cômodo fechado. Um interior de verdade
+  exige MLO de arte.
 
 ## Box físico e tempo de serviço
 
