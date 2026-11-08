@@ -1,0 +1,164 @@
+-- server/db.lua — acesso ao banco (oxmysql). Nenhuma decisão de dinheiro/tempo aqui.
+
+DB = {}
+
+function DB.createEvent(track, mode, class, createdBy)
+    return MySQL.insert.await(
+        'INSERT INTO srv1_drag_events (track, mode, class, created_by, status) VALUES (?, ?, ?, ?, ?)',
+        { track, mode, class, createdBy, 'draft' }
+    )
+end
+
+function DB.getEvent(id)
+    return MySQL.single.await('SELECT * FROM srv1_drag_events WHERE id = ?', { id })
+end
+
+function DB.getOpenEvent()
+    return MySQL.single.await([[
+        SELECT * FROM srv1_drag_events
+        WHERE status IN ('draft', 'entries_open', 'entries_closed', 'running')
+        ORDER BY id DESC LIMIT 1
+    ]])
+end
+
+function DB.setEventStatus(id, status)
+    if status == 'running' then
+        return MySQL.update.await(
+            'UPDATE srv1_drag_events SET status = ?, started_at = COALESCE(started_at, NOW()) WHERE id = ?',
+            { status, id }
+        )
+    elseif status == 'finished' then
+        return MySQL.update.await(
+            'UPDATE srv1_drag_events SET status = ?, finished_at = NOW() WHERE id = ?',
+            { status, id }
+        )
+    end
+
+    return MySQL.update.await('UPDATE srv1_drag_events SET status = ? WHERE id = ?', { status, id })
+end
+
+function DB.addEntry(eventId, citizenid, name, vehicle)
+    local ok, id = pcall(function()
+        return MySQL.insert.await(
+            'INSERT INTO srv1_drag_entries (event_id, citizenid, name, vehicle) VALUES (?, ?, ?, ?)',
+            { eventId, citizenid, name, vehicle }
+        )
+    end)
+    if not ok then return nil end
+    return id
+end
+
+function DB.removeEntry(entryId)
+    return MySQL.update.await('DELETE FROM srv1_drag_entries WHERE id = ?', { entryId })
+end
+
+function DB.getEntries(eventId)
+    return MySQL.query.await('SELECT * FROM srv1_drag_entries WHERE event_id = ? ORDER BY id ASC', { eventId })
+end
+
+function DB.createRun(eventId, roundNo, entryA, entryB)
+    return MySQL.insert.await(
+        'INSERT INTO srv1_drag_runs (event_id, round_no, entry_a, entry_b, status) VALUES (?, ?, ?, ?, ?)',
+        { eventId, roundNo, entryA, entryB, 'scheduled' }
+    )
+end
+
+function DB.getRuns(eventId)
+    return MySQL.query.await('SELECT * FROM srv1_drag_runs WHERE event_id = ? ORDER BY round_no ASC, id ASC', { eventId })
+end
+
+function DB.startRun(runId)
+    return MySQL.update.await(
+        "UPDATE srv1_drag_runs SET status = 'running', started_at = NOW() WHERE id = ?",
+        { runId }
+    )
+end
+
+function DB.finishRun(runId, d)
+    return MySQL.update.await([[
+        UPDATE srv1_drag_runs
+        SET winner = ?, et_a = ?, et_b = ?, rt_a = ?, rt_b = ?, trap_a = ?, trap_b = ?,
+            status = ?, finished_at = NOW()
+        WHERE id = ?
+    ]], {
+        d.winner, d.etA, d.etB, d.rtA, d.rtB, d.trapA, d.trapB,
+        d.status or 'finished', runId,
+    })
+end
+
+function DB.abortRun(runId)
+    return MySQL.update.await(
+        "UPDATE srv1_drag_runs SET status = 'aborted', finished_at = NOW() WHERE id = ?",
+        { runId }
+    )
+end
+
+function DB.resetRun(runId)
+    return MySQL.update.await(
+        "UPDATE srv1_drag_runs SET status = 'scheduled', started_at = NULL, finished_at = NULL WHERE id = ?",
+        { runId }
+    )
+end
+
+function DB.addPoints(eventId, citizenid, points, reason)
+    return MySQL.insert.await(
+        'INSERT INTO srv1_drag_points (event_id, citizenid, points, reason) VALUES (?, ?, ?, ?)',
+        { eventId, citizenid, points, reason }
+    )
+end
+
+function DB.ranking(limit)
+    return MySQL.query.await([[
+        SELECT p.citizenid,
+               COALESCE(MAX(e.name), p.citizenid) AS name,
+               SUM(p.points) AS points,
+               COUNT(DISTINCT p.event_id) AS events
+        FROM srv1_drag_points p
+        LEFT JOIN srv1_drag_entries e ON e.citizenid = p.citizenid
+        GROUP BY p.citizenid
+        ORDER BY points DESC
+        LIMIT ?
+    ]], { limit or 20 })
+end
+
+function DB.eventPoints(eventId)
+    return MySQL.query.await([[
+        SELECT citizenid, SUM(points) AS points
+        FROM srv1_drag_points WHERE event_id = ?
+        GROUP BY citizenid ORDER BY points DESC
+    ]], { eventId })
+end
+
+function DB.bestRecord(track, class)
+    return MySQL.scalar.await(
+        'SELECT MIN(et) FROM srv1_drag_records WHERE track = ? AND class = ?',
+        { track, class }
+    )
+end
+
+function DB.addRecord(track, class, entry, et, trap, rt, runId)
+    return MySQL.insert.await([[
+        INSERT INTO srv1_drag_records (track, class, citizenid, name, vehicle, et, trap, rt, run_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ]], { track, class, entry.citizenid, entry.name, entry.vehicle, et, trap, rt, runId })
+end
+
+function DB.records(track, class, limit)
+    return MySQL.query.await([[
+        SELECT citizenid, name, vehicle, et, trap, rt, created_at
+        FROM srv1_drag_records
+        WHERE track = ? AND class = ?
+        ORDER BY et ASC
+        LIMIT ?
+    ]], { track, class, limit or 10 })
+end
+
+function DB.recentRecords(track, limit)
+    return MySQL.query.await([[
+        SELECT class, citizenid, name, vehicle, et, trap, rt, created_at
+        FROM srv1_drag_records
+        WHERE track = ?
+        ORDER BY et ASC
+        LIMIT ?
+    ]], { track, limit or 20 })
+end

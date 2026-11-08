@@ -171,7 +171,9 @@ exports('getTrack', function(id)
 end)
 
 exports('getPoint', function(id, d, l, dz)
-    return Geometry.trackPoint(id, d, l, dz)
+    local p = Geometry.trackPoint(id, d, l, dz)
+    if not p then return nil end
+    return { x = p.x, y = p.y, z = p.z }
 end)
 
 exports('getRotation', function(id)
