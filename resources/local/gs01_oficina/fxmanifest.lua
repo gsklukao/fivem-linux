@@ -30,6 +30,7 @@ client_scripts {
     'client/props.lua',
     'client/showcase.lua',
     'client/office.lua',
+    'client/workshop.lua',
 }
 
 server_scripts {

@@ -492,6 +492,43 @@ local function creditShop(shopId, amount)
     ]], { shop.id, owner.citizenid, cut })
 end
 
+local function workshopData(shop, mine)
+    local props = MySQL.query.await([[
+        SELECT id, kind, model, x, y, z, heading
+        FROM srv1_workshop_props
+        WHERE shop_id = ?
+        ORDER BY id ASC
+    ]], { shop.id }) or {}
+
+    local counts = {}
+    for _, row in ipairs(props) do
+        counts[row.kind] = (counts[row.kind] or 0) + 1
+    end
+
+    local catalog = nil
+    if mine then
+        catalog = {}
+        for kind, cfg in pairs(Oficina.workshop.catalog) do
+            catalog[#catalog + 1] = {
+                kind = kind,
+                label = cfg.label,
+                price = cfg.price,
+                limit = cfg.limit,
+                count = counts[kind] or 0,
+            }
+        end
+        table.sort(catalog, function(a, b) return a.price < b.price end)
+    end
+
+    return {
+        props = props,
+        count = #props,
+        max = Oficina.workshop.maxProps,
+        radius = Oficina.workshop.radius,
+        catalog = catalog,
+    }
+end
+
 local function loadVehicle(src, plate, shopId)
     local p = playerData(src)
     if not p then return nil, 'jogador invalido' end
@@ -547,6 +584,10 @@ local function loadVehicle(src, plate, shopId)
                 max = (data.shop and data.shop.maxStock) or Oficina.stock.max,
             }
         end
+    end
+
+    if shop then
+        data.workshop = workshopData(shop, data.shop and data.shop.mine)
     end
 
     data.money = p.bank
@@ -1389,4 +1430,120 @@ end)
 
 lib.callback.register('srv1_oficina:shopStatus', function(src, shopId)
     return shopState(shopId, src)
+end)
+
+
+-- ---------------------------------------------------------------- construcao da oficina
+
+lib.callback.register('srv1_oficina:workshopProps', function(src, shopId)
+    local shop = findShop(shopId)
+    if not shop then return { ok = false, msg = 'oficina invalida' } end
+
+    local p = playerData(src)
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
+    local mine = (owner and p and owner.citizenid == p.citizenid) or false
+
+    local data = workshopData(shop, mine)
+    data.ok = true
+    data.mine = mine
+    data.shopId = shop.id
+    data.label = shop.label
+    return data
+end)
+
+lib.callback.register('srv1_oficina:workshopBuy', function(src, shopId, kind, plate)
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local shop = findShop(shopId)
+    if not shop then return { ok = false, msg = 'oficina invalida' } end
+    if not nearShop(src, shop) then return { ok = false, msg = 'va ate a oficina' } end
+
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
+    if not owner or owner.citizenid ~= p.citizenid then
+        return { ok = false, msg = 'so o dono constroi' }
+    end
+
+    local cfg = Oficina.workshop.catalog[kind]
+    if not cfg then return { ok = false, msg = 'prop invalido' } end
+
+    local total = tonumber(MySQL.scalar.await(
+        'SELECT COUNT(*) FROM srv1_workshop_props WHERE shop_id = ?', { shop.id })) or 0
+    if total >= Oficina.workshop.maxProps then
+        return { ok = false, msg = ('limite de %d props'):format(Oficina.workshop.maxProps) }
+    end
+
+    local same = tonumber(MySQL.scalar.await(
+        'SELECT COUNT(*) FROM srv1_workshop_props WHERE shop_id = ? AND kind = ?',
+        { shop.id, kind })) or 0
+    if same >= cfg.limit then
+        return { ok = false, msg = ('limite de %d %s'):format(cfg.limit, cfg.label) }
+    end
+
+    local coords = GetEntityCoords(GetPlayerPed(src))
+    local c = shop.coords
+    if #(coords - vec3(c.x, c.y, c.z)) > Oficina.workshop.radius then
+        return { ok = false, msg = 'coloque dentro do terreno da oficina' }
+    end
+
+    if p.bank < cfg.price then
+        return { ok = false, msg = ('faltam R$ %d no banco'):format(cfg.price - p.bank) }
+    end
+
+    local player = getPlayer(src)
+    if not player then return { ok = false, msg = 'jogador invalido' } end
+    if player.Functions.RemoveMoney('bank', cfg.price, 'oficina-prop') == false then
+        return { ok = false, msg = 'falha ao cobrar' }
+    end
+
+    local ok, err = pcall(function()
+        return MySQL.insert.await([[
+            INSERT INTO srv1_workshop_props (shop_id, owner_citizenid, kind, model, x, y, z, heading)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ]], { shop.id, p.citizenid, kind, cfg.model, coords.x, coords.y, coords.z, 0.0 })
+    end)
+
+    if not ok then
+        player.Functions.AddMoney('bank', cfg.price, 'oficina-prop-estorno')
+        return { ok = false, msg = 'falha ao colocar o prop; valor estornado' }
+    end
+
+    local data = loadVehicle(src, plate, shop.id)
+    if not data then return { ok = false, msg = 'erro ao recarregar' } end
+    data.msg = ('%s colocado por R$ %d'):format(cfg.label, cfg.price)
+    return data
+end)
+
+lib.callback.register('srv1_oficina:workshopRemove', function(src, shopId, id, plate)
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local shop = findShop(shopId)
+    if not shop then return { ok = false, msg = 'oficina invalida' } end
+    if not nearShop(src, shop) then return { ok = false, msg = 'va ate a oficina' } end
+
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
+    if not owner or owner.citizenid ~= p.citizenid then
+        return { ok = false, msg = 'so o dono remove' }
+    end
+
+    local row = MySQL.single.await(
+        'SELECT * FROM srv1_workshop_props WHERE id = ? AND shop_id = ?',
+        { tonumber(id), shop.id })
+    if not row then return { ok = false, msg = 'prop nao encontrado' } end
+
+    local cfg = Oficina.workshop.catalog[row.kind]
+    local refund = cfg and math.floor(cfg.price * Oficina.workshop.refund) or 0
+
+    MySQL.update.await('DELETE FROM srv1_workshop_props WHERE id = ?', { row.id })
+
+    local player = getPlayer(src)
+    if player and refund > 0 then
+        player.Functions.AddMoney('bank', refund, 'oficina-prop-venda')
+    end
+
+    return { ok = true, msg = ('prop removido; R$ %d devolvidos'):format(refund) }
 end)

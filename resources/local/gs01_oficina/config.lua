@@ -98,6 +98,22 @@ Oficina = {
         { min = 300, label = 'Lenda' },
     },
 
+    -- Construcao da oficina pelo dono (props no terreno).
+    workshop = {
+        radius = 35.0,
+        maxProps = 40,
+        refund = 0.5,
+        catalog = {
+            cone    = { label = 'Cone',              model = 'prop_mp_cone_01',    price = 300,  limit = 20 },
+            barrier = { label = 'Barreira',          model = 'prop_barrier_work05', price = 1500, limit = 8 },
+            light   = { label = 'Luz de pista',      model = 'prop_air_conelight',  price = 1200, limit = 10 },
+            table   = { label = 'Bancada',           model = 'prop_table_04',       price = 3000, limit = 4 },
+            monitor = { label = 'Monitor',           model = 'prop_monitor_01a',    price = 2500, limit = 4 },
+            toolbox = { label = 'Caixa de ferramentas', model = 'prop_toolchest_01', price = 5000, limit = 4 },
+            sign    = { label = 'Placa da oficina',  model = 'prop_sign_road_01a',  price = 8000, limit = 1 },
+        },
+    },
+
     -- Progressao da oficina: XP sobe com servico; nivel muda estoque e repasse.
     shopLevels = {
         { level = 1, label = 'Bronze',  xp = 0,    maxStock = 12, cut = 0.60 },
