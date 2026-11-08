@@ -7,6 +7,16 @@
   <title>SRV1 — Oficina</title>
 </head>
 <body>
+  <div id="dyno" class="dyno hidden">
+    <div class="dyno-box">
+      <h2>DINAMOMETRO</h2>
+      <div class="dyno-rpm"><span id="dyno-rpm">0</span> <small>rpm</small></div>
+      <div class="dyno-bar"><i id="dyno-bar"></i></div>
+      <canvas id="dyno-curve" width="720" height="230"></canvas>
+      <div id="dyno-peak" class="sub">—</div>
+    </div>
+  </div>
+
   <div id="app" class="app hidden">
     <div class="shell">
       <header class="head">

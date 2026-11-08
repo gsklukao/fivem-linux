@@ -86,6 +86,9 @@ Oficina = {
         { min = 300, label = 'Lenda' },
     },
 
+    -- Sessao de dinamometro.
+    dyno = { cost = 500 },
+
     -- Mercado de carros entre jogadores.
     market = {
         fee = 0.05,

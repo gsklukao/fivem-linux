@@ -1,5 +1,7 @@
 -- server/main.lua — dados do veiculo, build, desgaste, reparo e upgrade.
 
+math.randomseed(os.time())
+
 CreateThread(function()
     Wait(1500)
     local version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0) or '0.0.0'
@@ -436,6 +438,12 @@ local function loadVehicle(src, plate, shopId)
     data.driver = repOf(driverRow)
     data.car = repOf(carRow)
     data.car.owners = tonumber(carRow and carRow.owners) or 1
+
+    data.dyno = build and {
+        hp = tonumber(build.dyno_hp),
+        rpm = tonumber(build.dyno_rpm),
+        at = build.dyno_at,
+    } or nil
 
     data.history = MySQL.query.await([[
         SELECT kind, detail, created_at FROM srv1_car_history
@@ -1018,4 +1026,58 @@ lib.callback.register('srv1_oficina:setTune', function(src, plate, key, value, s
     if not data then return { ok = false, msg = err or 'erro' } end
     data.msg = ('%s = %+d'):format(cfg.label, value)
     return data
+end)
+
+
+lib.callback.register('srv1_oficina:dynoStart', function(src, plate, shopId)
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local shop = findShop(shopId)
+    if not shop then return { ok = false, msg = 'oficina invalida' } end
+    if not nearShop(src, shop) then return { ok = false, msg = 'va ate a oficina' } end
+
+    plate = tostring(plate or ''):gsub('%s+$', ''):upper()
+    local row = MySQL.single.await(
+        'SELECT * FROM player_vehicles WHERE plate = ? AND citizenid = ? LIMIT 1',
+        { plate, p.citizenid }
+    )
+    if not row then return { ok = false, msg = 'esse veiculo nao e seu' } end
+
+    local cost = Oficina.dyno.cost
+    if p.bank < cost then
+        return { ok = false, msg = ('faltam R$ %d no banco'):format(cost - p.bank) }
+    end
+
+    local player = getPlayer(src)
+    if not player then return { ok = false, msg = 'jogador invalido' } end
+    if player.Functions.RemoveMoney('bank', cost, 'oficina-dyno') == false then
+        return { ok = false, msg = 'falha ao cobrar' }
+    end
+
+    local build = ensureBuild(plate)
+    if not build then return { ok = false, msg = 'veiculo sem build' } end
+
+    local data, err = buildSpecs(row, build)
+    if not data then return { ok = false, msg = err or 'erro' } end
+
+    local hp = math.floor(data.specs.power * (0.97 + math.random() * 0.06) + 0.5)
+    local peakRpm = 4250 + math.random(-250, 250)
+
+    MySQL.update.await([[
+        UPDATE srv1_shop_builds
+        SET dyno_hp = ?, dyno_rpm = ?, dyno_at = NOW()
+        WHERE plate = ?
+    ]], { hp, peakRpm, plate })
+
+    creditShop(shop.id, cost)
+
+    return {
+        ok = true,
+        hp = hp,
+        rpm = peakRpm,
+        cost = cost,
+        power = data.specs.power,
+        msg = ('dinamometro: %d hp @ %d rpm'):format(hp, peakRpm),
+    }
 end)

@@ -193,3 +193,22 @@ td.bad { color: var(--red); }
 .tune-info small { font-size: 10px; color: var(--muted); }
 .tune-ctl { display: flex; align-items: center; gap: 8px; }
 .tune-ctl span { min-width: 30px; text-align: center; font-size: 12px; }
+
+.dyno {
+  position: fixed; inset: 0; z-index: 70;
+  display: grid; place-items: center;
+  background: rgba(4, 6, 10, .90);
+}
+.dyno-box {
+  width: min(780px, 90vw);
+  background: linear-gradient(180deg, var(--panel), #0a0d13);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 22px;
+  text-align: center;
+}
+.dyno-box h2 { font-size: 13px; letter-spacing: 4px; color: var(--muted); margin-bottom: 10px; }
+.dyno-rpm { font-size: 54px; font-weight: 800; line-height: 1; }
+.dyno-rpm small { font-size: 14px; color: var(--muted); font-weight: 600; }
+.dyno-bar { height: 10px; border-radius: 10px; background: #0b0e14; margin: 14px 0 18px; overflow: hidden; }
+.dyno-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2ecc71, #ffb020, #ff3b30); }

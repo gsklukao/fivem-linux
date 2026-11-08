@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.8.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.9.0**.
 
 ## Instalação
 
@@ -55,6 +55,14 @@ pressão de pneu, relação de câmbio e diferencial.
 
 Cada ponto altera potência, grip, arrasto, ET e trap no cálculo. O servidor valida faixa,
 orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estouraria.
+
+## Dinamômetro
+
+- NPC da oficina → **"Rodar dinamometro"** (ou `/oficina dyno`), com o carro no local.
+- Custa R$ 500 (50% vai para o caixa da oficina) e leva ~8 s.
+- O carro fica travado, sobe RPM e a NUI mostra conta-giros e curva de potência.
+- O resultado (hp e rpm de pico) fica salvo na build e aparece no painel.
+- A potência medida usa o build + ajuste fino + desgaste, com pequena variação de medição.
 
 ## Peças, desgaste e reparo
 
