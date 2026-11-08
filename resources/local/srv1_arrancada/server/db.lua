@@ -358,3 +358,47 @@ function DB.recentRuns(limit)
         ORDER BY id DESC LIMIT ?
     ]], { limit or 10 })
 end
+
+-- ---------------------------------------------------------------- aposta de carro
+
+function DB.wagerForRun(runId)
+    return MySQL.single.await('SELECT * FROM srv1_car_wagers WHERE run_id = ?', { runId })
+end
+
+function DB.createWager(runId, eventId, entryA, entryB, side, plate)
+    local plateA = side == 'a' and plate or nil
+    local plateB = side == 'b' and plate or nil
+
+    return MySQL.insert.await([[
+        INSERT INTO srv1_car_wagers (run_id, event_id, entry_a, entry_b, plate_a, plate_b, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'pending')
+    ]], { runId, eventId, entryA, entryB, plateA, plateB })
+end
+
+function DB.setWagerSide(runId, side, plate)
+    local column = side == 'a' and 'plate_a' or 'plate_b'
+
+    MySQL.update.await(
+        ('UPDATE srv1_car_wagers SET %s = ? WHERE run_id = ?'):format(column),
+        { plate, runId }
+    )
+
+    local wager = DB.wagerForRun(runId)
+    if wager and wager.plate_a and wager.plate_b and wager.status == 'pending' then
+        MySQL.update.await(
+            "UPDATE srv1_car_wagers SET status = 'ready' WHERE run_id = ?",
+            { runId }
+        )
+        wager.status = 'ready'
+    end
+
+    return wager
+end
+
+function DB.markWager(runId, status, winnerPlate)
+    return MySQL.update.await([[
+        UPDATE srv1_car_wagers
+        SET status = ?, winner_plate = ?, settled_at = NOW()
+        WHERE run_id = ?
+    ]], { status, winnerPlate, runId })
+end

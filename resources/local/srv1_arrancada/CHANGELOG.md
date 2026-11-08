@@ -1,5 +1,12 @@
 # Changelog — srv1_arrancada
 
+## 0.9.3 — 2026-11-08
+
+- Aposta de carro (pink slip) em bateria 1x1: os dois pilotos colocam o carro na mesa.
+- Consentimento duplo, trava antes da largada e transferência do carro do perdedor via
+  `srv1_oficina:transferCar`.
+- Aborto/cancelamento devolve a aposta sem transferir.
+
 ## 0.9.2 — 2026-11-08
 
 - Ao fim da bateria, além do desgaste, envia vitória/ET para a reputação da oficina
