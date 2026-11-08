@@ -1,5 +1,13 @@
 # Changelog — srv1_oficina
 
+## 0.5.0 — 2026-11-08
+
+- Mercado de carros: anúncio, cancelamento e compra com transferência de dono.
+- Taxa de 5% na venda; vendedor precisa estar online.
+- Build e reputação acompanham a placa; histórico registra `sale`.
+- Aba Mercado no painel.
+- Migration 014.
+
 ## 0.4.0 — 2026-11-08
 
 - Reputação de piloto e de carro (corridas, vitórias, recordes, melhor ET, score e faixa).

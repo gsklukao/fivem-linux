@@ -2,6 +2,8 @@ const $ = (sel) => document.querySelector(sel);
 
 let state = null;
 let plate = null;
+let marketState = null;
+let currentView = "shop";
 
 function esc(v) {
   return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({
@@ -25,6 +27,8 @@ function toast(text) {
   setTimeout(() => el.remove(), 3500);
 }
 
+function brl(v) { return "R$ " + (Number(v) || 0).toLocaleString("pt-BR"); }
+
 function fmt(v, d) {
   if (v == null || v === "") return "—";
   return Number(v).toFixed(d || 0);
@@ -43,7 +47,7 @@ function renderBadges(d) {
     { text: `Motor ${wear.engine}%`, cls: wear.engine >= 20 ? "warn" : "ok" },
     { text: `Lataria ${wear.body}%`, cls: wear.body >= 30 ? "warn" : "" },
     { text: `Combustível ${wear.fuel}%`, cls: wear.fuel < 25 ? "bad" : "" },
-    { text: `Banco R$ ${d.money || 0}`, cls: "" },
+    { text: `Banco ${brl(d.money)}`, cls: "" },
   ];
 
   $("#badges").innerHTML = badges.map((b) =>
@@ -193,7 +197,7 @@ function renderParts(d) {
   }).join("");
 
   $("#parts").innerHTML = rows;
-  $("#money").textContent = `Banco: R$ ${d.money || 0}`;
+  $("#money").textContent = `Banco: ${brl(d.money)}`;
 
   $("#parts").querySelectorAll("[data-repair]").forEach((btn) => {
     btn.addEventListener("click", () => shopAction("repair", btn.dataset.repair));
@@ -292,6 +296,114 @@ async function setInjection(map) {
   toast("Mapa de injeção atualizado.");
 }
 
+function setView(view) {
+  currentView = view;
+
+  const shop = $("#view-shop");
+  const market = $("#view-market");
+  if (shop) shop.classList.toggle("hidden", view !== "shop");
+  if (market) market.classList.toggle("hidden", view !== "market");
+
+  document.querySelectorAll("[data-view]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === view);
+  });
+
+  if (view === "market") loadMarket();
+}
+
+async function loadMarket() {
+  let data;
+
+  if (location.search.includes("mock") && window.__MOCK_MARKET__) {
+    data = window.__MOCK_MARKET__;
+  } else {
+    data = await nui("market", {});
+  }
+
+  if (!data || data.ok === false) {
+    toast((data && data.msg) || "Falha ao carregar o mercado.");
+    return;
+  }
+
+  marketState = data;
+  renderMarket(data);
+}
+
+function renderMarket(d) {
+  $("#mk-money").textContent = `Banco: ${brl(d.money)}`;
+
+  const listings = d.listings || [];
+  $("#market-list").innerHTML = listings.length
+    ? listings.map((l) => `<tr>
+        <td>${esc(l.label)}<div class="sub">${esc(l.plate)} · ${l.owners} dono(s)</div></td>
+        <td>${esc(l.seller)}</td>
+        <td class="mono">${brl(l.price)}</td>
+        <td class="sub">${l.carWins}V · ${l.carRecords}R</td>
+        <td>${l.mine
+          ? '<span class="tag">seu</span>'
+          : `<button class="btn sm" data-buy="${l.id}">Comprar</button>`}</td>
+      </tr>`).join("")
+    : `<tr><td colspan="5" class="sub">Nenhum carro anunciado.</td></tr>`;
+
+  const mine = d.mine || [];
+  $("#market-mine").innerHTML = mine.length
+    ? mine.map((l) => `<tr>
+        <td>${esc(l.label)}</td>
+        <td class="mono">${esc(l.plate)}</td>
+        <td class="mono">${brl(l.price)}</td>
+        <td><button class="btn sm" data-cancel="${l.id}">Cancelar</button></td>
+      </tr>`).join("")
+    : `<tr><td colspan="4" class="sub">Você não tem anúncios ativos.</td></tr>`;
+
+  $("#market-list").querySelectorAll("[data-buy]").forEach((btn) => {
+    btn.addEventListener("click", () => marketAction("marketBuy", { id: Number(btn.dataset.buy) }));
+  });
+
+  $("#market-mine").querySelectorAll("[data-cancel]").forEach((btn) => {
+    btn.addEventListener("click", () => marketAction("marketCancel", { id: Number(btn.dataset.cancel) }));
+  });
+}
+
+async function marketAction(name, payload) {
+  const res = await nui(name, payload);
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha na operação.");
+    return;
+  }
+
+  toast(res.msg || "Feito.");
+  marketState = res;
+  renderMarket(res);
+
+  if (name === "marketBuy") load();
+}
+
+$("#mk-list").addEventListener("click", async () => {
+  const price = Number($("#mk-price").value);
+  const description = $("#mk-desc").value;
+
+  if (!plate) {
+    toast("Entre em um carro para anunciar.");
+    return;
+  }
+
+  const res = await nui("marketList", { plate, price, description });
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha ao anunciar.");
+    return;
+  }
+
+  toast("Carro anunciado.");
+  marketState = res;
+  renderMarket(res);
+});
+
+document.querySelectorAll("[data-view]").forEach((btn) => {
+  btn.addEventListener("click", () => setView(btn.dataset.view));
+});
+
 async function applyBuild() {
   const res = await nui("apply", { plate });
   toast(res && res.ok ? "Build aplicada no carro." : (res && res.msg) || "Falha ao aplicar.");
@@ -311,6 +423,7 @@ window.addEventListener("message", (ev) => {
   if (data.type === "open") {
     plate = data.plate;
     $("#app").classList.remove("hidden");
+    setView("shop");
     load();
   }
 
@@ -321,7 +434,8 @@ window.addEventListener("message", (ev) => {
 
 /* preview fora do jogo: index.html?mock=1 */
 (function preview() {
-  if (!new URLSearchParams(location.search).has("mock")) return;
+  const params = new URLSearchParams(location.search);
+  if (!params.has("mock")) return;
 
   const dyno = [];
   for (let rpm = 1000; rpm <= 7500; rpm += 250) {
@@ -371,4 +485,22 @@ window.addEventListener("message", (ev) => {
   document.getElementById("app").classList.remove("hidden");
   state = mock;
   render(mock);
+
+  window.__MOCK_MARKET__ = {
+    ok: true,
+    money: 12500,
+    fee: 0.05,
+    minPrice: 1000,
+    maxPrice: 50000000,
+    listings: [
+      { id: 7, plate: "ELEGY01", vehicle: "elegy2", label: "Annis Elegy RH8", price: 85000, seller: "Nando", carWins: 4, carRecords: 1, owners: 2, mine: false },
+      { id: 8, plate: "BANSHEE2", vehicle: "banshee", label: "Bravado Banshee", price: 120000, seller: "Kelvin", carWins: 7, carRecords: 2, owners: 3, mine: false },
+      { id: 9, plate: "SULTANRS", vehicle: "sultanrs", label: "Karin Sultan RS", price: 210000, seller: "Vini DR", carWins: 12, carRecords: 5, owners: 1, mine: true },
+    ],
+    mine: [
+      { id: 9, plate: "SULTANRS", label: "Karin Sultan RS", price: 210000 },
+    ],
+  };
+
+  if (params.get("view") === "market") setView("market");
 })();

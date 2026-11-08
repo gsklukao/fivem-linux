@@ -63,6 +63,14 @@ Oficina = {
         { min = 300, label = 'Lenda' },
     },
 
+    -- Mercado de carros entre jogadores.
+    market = {
+        fee = 0.05,
+        minPrice = 1000,
+        maxPrice = 50000000,
+        limit = 20,
+    },
+
     -- Pontos fisicos da oficina (NPC + blip). Ajuste conforme o mapa.
     shops = {
         { id = 'lsia',  label = 'Oficina SRV1 — LSIA',  coords = vec3(-1025.34, -3017.00, 13.95), heading = 0.0 },
