@@ -40,6 +40,14 @@ local function spawnNpc(cfg)
                 TriggerEvent('srv1_oficina:open', GetVehicleNumberPlateText(veh), cfg.id)
             end,
         },
+        {
+            name = 'oficina_dyno_' .. cfg.id,
+            label = 'Rodar dinamometro',
+            icon = 'fa-gauge-high',
+            onSelect = function()
+                TriggerEvent('srv1_oficina:dyno', cfg.id)
+            end,
+        },
     })
 
     spawned[cfg.id] = ped

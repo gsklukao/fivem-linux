@@ -1,5 +1,12 @@
 # Changelog — srv1_oficina
 
+## 0.9.0 — 2026-11-08
+
+- Sessão de dinamômetro com animação (carro travado, RPM e curva na NUI).
+- Custo de R$ 500, repasse para o caixa da oficina e resultado salvo (hp/rpm).
+- Acesso pelo NPC e por `/oficina dyno`; badge de dyno no painel.
+- Migration 018.
+
 ## 0.8.0 — 2026-11-08
 
 - Whitelist de carros de arrancada por classe (Street/Pro); modelo fora da lista é recusado.

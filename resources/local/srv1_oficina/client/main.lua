@@ -53,6 +53,11 @@ RegisterCommand('oficina', function(_, args)
         return
     end
 
+    if sub == 'dyno' then
+        TriggerEvent('srv1_oficina:dyno', nearestShopId())
+        return
+    end
+
     local ped = PlayerPedId()
     local veh = GetVehiclePedIsIn(ped, false)
 

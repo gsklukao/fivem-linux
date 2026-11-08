@@ -48,6 +48,7 @@ function renderBadges(d) {
     { text: `Lataria ${wear.body}%`, cls: wear.body >= 30 ? "warn" : "" },
     { text: `Combustível ${wear.fuel}%`, cls: wear.fuel < 25 ? "bad" : "" },
     { text: `Banco ${brl(d.money)}`, cls: "" },
+    ...(d.dyno && d.dyno.hp ? [{ text: `Dyno ${d.dyno.hp} hp`, cls: "ok" }] : []),
     ...(d.classTarget ? [{ text: `Alvo ${d.classTarget.label} ${d.classTarget.min}–${d.classTarget.max}s`, cls: "" }] : []),
   ];
 
@@ -175,6 +176,96 @@ function renderInjection(d) {
   $("#injection").querySelectorAll("[data-map]").forEach((btn) => {
     btn.addEventListener("click", () => setInjection(btn.dataset.map));
   });
+}
+
+let dynoRaf = null;
+
+function drawDynoCurve(canvas, d) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const m = 44;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#07090d";
+  ctx.fillRect(0, 0, W, H);
+
+  const points = [];
+  for (let rpm = 1000; rpm <= 7500; rpm += 250) {
+    const x = (rpm - 1000) / 6500;
+    const curve = 0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, x * 0.95));
+    points.push({ rpm, hp: Math.max(6, d.hp * Math.max(0.25, curve)) });
+  }
+
+  const maxHp = Math.max(...points.map((p) => p.hp)) * 1.12;
+  const xOf = (rpm) => m + ((rpm - 1000) / 6500) * (W - m * 2);
+  const yOf = (hp) => H - m - (hp / maxHp) * (H - m * 2);
+
+  ctx.strokeStyle = "#1d2430";
+  ctx.fillStyle = "#8b93a7";
+  ctx.font = "10px Segoe UI";
+
+  for (let i = 0; i <= 4; i++) {
+    const y = m + (i / 4) * (H - m * 2);
+    ctx.beginPath();
+    ctx.moveTo(m, y);
+    ctx.lineTo(W - m, y);
+    ctx.stroke();
+    ctx.fillText(`${Math.round(maxHp * (1 - i / 4))}`, 8, y + 3);
+  }
+
+  for (let i = 0; i <= 4; i++) {
+    const rpm = 1000 + (i / 4) * 6500;
+    ctx.fillText(`${Math.round(rpm / 1000)}k`, xOf(rpm) - 8, H - m + 16);
+  }
+
+  ctx.beginPath();
+  points.forEach((p, i) => {
+    const x = xOf(p.rpm);
+    const y = yOf(p.hp);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = "#ff3b30";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.lineWidth = 1;
+
+  const px = xOf(d.rpm);
+  const py = yOf(d.hp);
+  ctx.fillStyle = "#ffb020";
+  ctx.beginPath();
+  ctx.arc(px, py, 4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function showDyno(d) {
+  const el = $("#dyno");
+  if (!el) return;
+
+  el.classList.remove("hidden");
+  $("#dyno-peak").textContent = `${d.hp} hp @ ${d.rpm} rpm`;
+  drawDynoCurve($("#dyno-curve"), d);
+
+  const duration = d.duration || 8000;
+  const start = performance.now();
+
+  const loop = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const rpm = 1000 + Math.sin(t * Math.PI) * 6500;
+    $("#dyno-rpm").textContent = String(Math.round(rpm));
+    $("#dyno-bar").style.width = `${((rpm - 1000) / 6500) * 100}%`;
+    if (t < 1) dynoRaf = requestAnimationFrame(loop);
+  };
+
+  dynoRaf = requestAnimationFrame(loop);
+}
+
+function hideDyno() {
+  if (dynoRaf) cancelAnimationFrame(dynoRaf);
+  dynoRaf = null;
+  const el = $("#dyno");
+  if (el) el.classList.add("hidden");
 }
 
 function renderShop(d) {
@@ -539,6 +630,7 @@ window.addEventListener("message", (ev) => {
     build: { engine: 2, turbo: 0, transmission: 2, brakes: 1, suspension: 2, weightReduction: 1, injection: "normal" },
     wear: { engine: 8, body: 12, fuel: 72 },
     money: 12500,
+    dyno: { hp: 291, rpm: 4250, at: "2026-11-08 21:00:00" },
     classTarget: { label: "Street", min: 12.5, max: 14.5 },
     tuning: {
       budget: 8,
@@ -595,6 +687,7 @@ window.addEventListener("message", (ev) => {
   window.__MOCK_MARKET__ = {
     ok: true,
     money: 12500,
+    dyno: { hp: 291, rpm: 4250, at: "2026-11-08 21:00:00" },
     classTarget: { label: "Street", min: 12.5, max: 14.5 },
     tuning: {
       budget: 8,
