@@ -589,6 +589,10 @@ function renderMarket(d) {
         <td>${l.mine
           ? '<span class="tag">seu</span>'
           : `<button class="btn sm" data-buy="${l.id}">Comprar</button>`}</td>
+        <td>${l.mine
+          ? "—"
+          : `<input class="offer-input" type="number" data-offer-input="${l.id}" placeholder="R$">
+             <button class="btn sm" data-offer="${l.id}">Ofertar</button>`}</td>
       </tr>`).join("")
     : `<tr><td colspan="5" class="sub">Nenhum carro anunciado.</td></tr>`;
 
@@ -606,9 +610,65 @@ function renderMarket(d) {
     btn.addEventListener("click", () => marketAction("marketBuy", { id: Number(btn.dataset.buy) }));
   });
 
+  const offers = d.offers || [];
+  $("#market-offers").innerHTML = offers.length
+    ? offers.map((o) => `<tr>
+        <td>${esc(o.label)}<div class="sub">${esc(o.plate)}</div></td>
+        <td>${esc(o.buyer)}</td>
+        <td class="mono">${brl(o.amount)}</td>
+        <td>
+          <button class="btn sm" data-accept="${o.id}">Aceitar</button>
+          <button class="btn sm" data-decline="${o.id}">Recusar</button>
+        </td>
+      </tr>`).join("")
+    : `<tr><td colspan="4" class="sub">Nenhuma oferta pendente.</td></tr>`;
+
+  $("#market-offers").querySelectorAll("[data-accept]").forEach((btn) => {
+    btn.addEventListener("click", () => marketRespond(Number(btn.dataset.accept), true));
+  });
+
+  $("#market-offers").querySelectorAll("[data-decline]").forEach((btn) => {
+    btn.addEventListener("click", () => marketRespond(Number(btn.dataset.decline), false));
+  });
+
+  $("#market-list").querySelectorAll("[data-offer]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = Number(btn.dataset.offer);
+      const input = document.querySelector(`[data-offer-input="${id}"]`);
+      marketOffer(id, input ? Number(input.value) : 0);
+    });
+  });
+
   $("#market-mine").querySelectorAll("[data-cancel]").forEach((btn) => {
     btn.addEventListener("click", () => marketAction("marketCancel", { id: Number(btn.dataset.cancel) }));
   });
+}
+
+async function marketOffer(id, amount) {
+  const res = await nui("marketOffer", { id, amount });
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha na oferta.");
+    return;
+  }
+
+  toast(res.msg || "Oferta enviada.");
+  marketState = res;
+  renderMarket(res);
+}
+
+async function marketRespond(id, accept) {
+  const res = await nui("marketRespond", { id, accept });
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha na resposta.");
+    return;
+  }
+
+  toast(res.msg || "Feito.");
+  marketState = res;
+  renderMarket(res);
+  if (accept) load();
 }
 
 async function marketAction(name, payload) {
@@ -812,6 +872,9 @@ window.addEventListener("message", (ev) => {
     ],
     mine: [
       { id: 9, plate: "SULTANRS", label: "Karin Sultan RS", price: 210000 },
+    ],
+    offers: [
+      { id: 4, listingId: 9, plate: "SULTANRS", label: "Karin Sultan RS", buyer: "Kelvin", amount: 185000 },
     ],
   };
 
