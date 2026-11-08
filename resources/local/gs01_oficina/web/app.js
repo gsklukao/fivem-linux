@@ -612,6 +612,10 @@ async function applyBuild() {
 
 $("#btn-apply").addEventListener("click", applyBuild);
 
+$("#btn-3d").addEventListener("click", () => {
+  nui("showcase", {});
+});
+
 $("#btn-close").addEventListener("click", () => nui("close", {}));
 
 window.addEventListener("keydown", (ev) => {

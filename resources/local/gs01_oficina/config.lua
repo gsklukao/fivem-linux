@@ -31,6 +31,18 @@ Oficina = {
         dominator = { label = 'Vapid Dominator', power = 350, weight = 1600, drive = 'RWD', class = 'street' },
         buffalo = { label = 'Bravado Buffalo', power = 300, weight = 1500, drive = 'RWD', class = 'street' },
         tailgater = { label = 'Obey Tailgater', power = 250, weight = 1600, drive = 'RWD', class = 'street' },
+
+        -- Potentes (Pro): estimativas para arrancada.
+        adder     = { label = 'Truffade Adder', power = 1000, weight = 1800, drive = 'AWD', class = 'pro' },
+        zentorno  = { label = 'Pegassi Zentorno', power = 750, weight = 1500, drive = 'AWD', class = 'pro' },
+        t20       = { label = 'Progen T20', power = 700, weight = 1400, drive = 'RWD', class = 'pro' },
+        osiris    = { label = 'Pegassi Osiris', power = 700, weight = 1350, drive = 'RWD', class = 'pro' },
+        entityxf  = { label = 'Overflod Entity XF', power = 700, weight = 1400, drive = 'AWD', class = 'pro' },
+        turismor  = { label = 'Grotti Turismo R', power = 650, weight = 1350, drive = 'RWD', class = 'pro' },
+        cheetah   = { label = 'Grotti Cheetah', power = 650, weight = 1300, drive = 'RWD', class = 'pro' },
+        infernus  = { label = 'Pegassi Infernus', power = 650, weight = 1400, drive = 'AWD', class = 'pro' },
+        vagner    = { label = 'Dewbauchee Vagner', power = 900, weight = 1400, drive = 'RWD', class = 'pro' },
+        xa21      = { label = 'Ocelot XA-21', power = 800, weight = 1300, drive = 'AWD', class = 'pro' },
     },
 
     -- Faixas de ET por classe (referencia para sugestao/balanceamento).
