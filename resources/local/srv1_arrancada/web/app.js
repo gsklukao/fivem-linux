@@ -23,6 +23,14 @@ const RUN_LABEL = {
   finished: "encerrada",
   aborted: "cancelada",
 };
+const BET_LABEL = {
+  pending: "pendente",
+  won: "ganhou",
+  lost: "perdeu",
+  claim: "a receber",
+  paid: "pago",
+  refunded: "estornada",
+};
 
 const ICONS = {
   grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
@@ -40,7 +48,7 @@ const TABS = [
   { id: "bracket", label: "Chave", icon: "tree", count: (s) => s.runs.length },
   { id: "ranking", label: "Ranking", icon: "trophy" },
   { id: "records", label: "Recordes", icon: "clock" },
-  { id: "bets", label: "Apostas", icon: "chip", soon: true },
+  { id: "bets", label: "Apostas", icon: "chip" },
   { id: "staff", label: "Gestão", icon: "shield", staff: true },
 ];
 
@@ -68,6 +76,7 @@ function toast(text, kind) {
   setTimeout(() => el.remove(), 4200);
 }
 
+function brl(v) { return "R$ " + (Number(v) || 0).toLocaleString("pt-BR"); }
 function t3(v) { return v == null || v === "" ? "—" : Number(v).toFixed(3); }
 function t2(v) { return v == null || v === "" ? "—" : Number(v).toFixed(2); }
 function dateOnly(v) { return v ? String(v).slice(0, 10) : "—"; }
@@ -360,12 +369,47 @@ function renderRecords() {
 /* ---------------------------------------------------------------- bets */
 
 function renderBets() {
-  return `<div class="empty">
-    <img src="assets/chip.svg" alt="">
-    <h3>Apostas na próxima versão</h3>
-    <p>O desenho já está fechado: escrow no servidor, trava no verde, taxa da casa e extrato
-    auditável. Falta ligar o NPC bookie e a transação de dinheiro.</p>
-  </div>`;
+  const b = state.bets;
+  if (!b || !b.list || !b.list.length) {
+    return `<div class="empty">
+      <img src="assets/chip.svg" alt="">
+      <h3>Sem apostas nesta bateria</h3>
+      <p>Abra uma bateria 1x1 e aposte pelo NPC de apostas. O dinheiro fica em escrow no
+      servidor até o resultado; ninguém aposta na própria bateria.</p>
+    </div>`;
+  }
+
+  const poolA = Number(b.pool.a) || 0;
+  const poolB = Number(b.pool.b) || 0;
+
+  const rows = b.list.map((x) => {
+    const cls = x.status === "won" || x.status === "paid" ? "ok"
+      : x.status === "lost" ? "bad"
+      : x.status === "refunded" ? "" : "warn";
+    return `<tr>
+      <td>${esc(x.name)}</td>
+      <td><span class="tag">${esc((x.lane || "").toUpperCase())}</span></td>
+      <td class="mono">${brl(x.amount)}</td>
+      <td><span class="tag ${cls}">${esc(BET_LABEL[x.status] || x.status)}</span></td>
+      <td class="mono">${x.payout ? brl(x.payout) : "—"}</td>
+    </tr>`;
+  }).join("");
+
+  return `<div class="grid-3">
+      <div class="card"><h3>Pool faixa A</h3><div class="big mono">${brl(poolA)}</div>
+        <div class="sub">${esc(b.a || "—")}</div></div>
+      <div class="card"><h3>Pool faixa B</h3><div class="big mono">${brl(poolB)}</div>
+        <div class="sub">${esc(b.b || "—")}</div></div>
+      <div class="card"><h3>Apostas</h3><div class="big mono">${b.pool.count || 0}</div>
+        <div class="sub">taxa da casa ${Math.round((state.bets.rake || 0.10) * 100)}%</div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Extrato da bateria</h3>
+      <table>
+        <thead><tr><th>Piloto</th><th>Faixa</th><th>Valor</th><th>Status</th><th>Retorno</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
 }
 
 /* ---------------------------------------------------------------- staff */
@@ -561,6 +605,20 @@ window.addEventListener("message", (ev) => {
       { name: "Kelvin", et: 12.442, trap: 181.9, rt: 0.141, created_at: "2026-11-06 21:38:00" },
     ],
     track: { label: "LSIA — Arrancada Sul", distance: 402.34 },
+    bets: {
+      a: "Vini DR",
+      b: "Nando",
+      rake: 0.10,
+      pool: { a: 4500, b: 3200, count: 6 },
+      list: [
+        { name: "Bia", lane: "a", amount: 1000, status: "pending", payout: null },
+        { name: "Kelvin", lane: "b", amount: 700, status: "pending", payout: null },
+        { name: "Rafa", lane: "a", amount: 2500, status: "pending", payout: null },
+        { name: "Duda", lane: "b", amount: 1500, status: "pending", payout: null },
+        { name: "Igor", lane: "a", amount: 1000, status: "pending", payout: null },
+        { name: "Léo", lane: "b", amount: 1000, status: "pending", payout: null },
+      ],
+    },
   };
 
   tab = params.get("tab") || "dashboard";

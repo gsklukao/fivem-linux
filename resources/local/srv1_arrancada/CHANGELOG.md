@@ -1,5 +1,13 @@
 # Changelog — srv1_arrancada
 
+## 0.3.0 — 2026-11-08
+
+- NPCs locais por pista: bilheteria, bookie, caixa e vistoria, com `ox_target`.
+- Apostas 1x1 com escrow: dinheiro sai no ato, trava no verde, liquidação no resultado,
+  estorno no cancelamento e retirada no caixa para quem estava offline.
+- Migration `007-arrancada-bets.sql` (`srv1_drag_bets`).
+- Aba **Apostas** do painel com pools e extrato.
+
 ## 0.2.0 — 2026-11-08
 
 - Painel NUI com imagens (SVG): visão geral com banner da pista, inscritos, chave, ranking,
