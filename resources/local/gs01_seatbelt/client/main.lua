@@ -46,7 +46,12 @@ local function setBelt(on, silent)
         notify('Cinto solto.', 'inform')
     end
 
-    PlaySoundFrontend(-1, 'NAV_UP_DOWN', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
+    -- Som proprio (srv1_hud) quando ele esta no ar; senao o clique nativo.
+    if GetResourceState('srv1_hud') == 'started' then
+        TriggerEvent('srv1_hud:sound', belt and 'buckle_on' or 'buckle_off')
+    else
+        PlaySoundFrontend(-1, 'NAV_UP_DOWN', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
+    end
 end
 
 local function toggle()
@@ -69,13 +74,24 @@ CreateThread(function()
 end)
 
 -- ------------------------------------------------------ batida
--- Sem cinto, perda brusca de velocidade = ejecao + dano leve.
+-- Sem cinto, perda brusca de velocidade = ejecao + dano.
 -- O `last` acompanha mesmo com cinto para nao ejetar ao desafivelar.
-local function eject(veh)
+--
+-- Atravessar o para-brisa e o caso "forte": quebra o vidro da frente, tira o
+-- ped do carro, joga ele na direcao do movimento e aplica ragdoll. Nos dois
+-- casos o dano e proporcional a velocidade (nunca mata com lethal = false).
+local ejectBusy = false
+
+local function damageFor(speed, cfg)
+    local damage = math.floor(math.min(math.max(speed * cfg.damagePerMs, cfg.minDamage), cfg.maxDamage))
+    return damage
+end
+
+---Sai pela porta (batida leve ou pepino desligado).
+local function ejectThroughDoor(veh, speed)
     local ped = PlayerPedId()
     local health = GetEntityHealth(ped)
 
-    setBelt(false, true)
     TaskLeaveVehicle(ped, veh, 4160)
 
     CreateThread(function()
@@ -87,8 +103,78 @@ local function eject(veh)
         local damage = math.random(Config.crash.minDamage, Config.crash.maxDamage)
         SetEntityHealth(ped, math.max(1, health - damage))
     end)
+end
 
-    notify('Sem cinto: voce foi arremessado na batida.', 'error')
+---Atravessa o para-brisa e voa na direcao do carro.
+local function ejectThroughWindscreen(veh, speed)
+    local ped = PlayerPedId()
+    local cfg = Config.crash.windshield
+
+    -- pontos calculados antes de sair: depois do TaskLeaveVehicle o carro ja
+    -- pode ter andado/rotacionado.
+    local fwd = GetEntityForwardVector(veh)
+    local target = GetOffsetFromEntityInWorldCoords(veh, 0.0, 1.2, 0.35)
+    local force = math.min(speed * cfg.force, cfg.maxForce)
+
+    -- eWindowId: VEH_EXT_WINDSCREEN = 6
+    SmashVehicleWindow(veh, 6)
+
+    -- Sem colisao com o proprio carro, senao o ragdoll trava no teto/capo.
+    SetEntityNoCollisionEntity(ped, veh, true)
+    TaskLeaveVehicle(ped, veh, 4160)
+
+    CreateThread(function()
+        -- espera o jogo tirar o ped do veiculo (ou desiste em 600 ms)
+        local deadline = GetGameTimer() + 600
+        while DoesEntityExist(ped) and IsPedInAnyVehicle(ped, false) and GetGameTimer() < deadline do
+            Wait(0)
+        end
+
+        if not DoesEntityExist(ped) then
+            ejectBusy = false
+            return
+        end
+
+        SetEntityCoordsNoOffset(ped, target.x, target.y, target.z, true, true, true)
+        SetEntityVelocity(ped, fwd.x * force, fwd.y * force, fwd.z * force + cfg.lift)
+        SetPedCanRagdoll(ped, true)
+        SetPedToRagdoll(ped, 5500, 5500, 0, true, true, false)
+        SetEntityNoCollisionEntity(ped, veh, false)
+
+        -- devolve a colisao mesmo que o ragdoll atrase
+        Wait(700)
+        if DoesEntityExist(ped) then SetEntityNoCollisionEntity(ped, veh, false) end
+
+        if speed >= 20.0 then
+            ShakeGameplayCam('SMALL_EXPLOSION_SHAKE', 0.35)
+        end
+
+        if DoesEntityExist(ped) then
+            local health = GetEntityHealth(ped)
+            local after = health - damageFor(speed, cfg)
+            if not cfg.lethal then after = math.max(1, after) end
+            SetEntityHealth(ped, after)
+        end
+
+        Wait(2000)
+        ejectBusy = false
+    end)
+end
+
+local function eject(veh, speed)
+    local ped = PlayerPedId()
+    if not DoesEntityExist(ped) or GetEntityHealth(ped) <= 0 then return end
+
+    setBelt(false, true)
+
+    local cfg = Config.crash.windshield
+    if cfg.enabled and speed >= cfg.minSpeed then
+        ejectThroughWindscreen(veh, speed)
+        notify('Sem cinto: voce atravessou o para-brisa.', 'error')
+    else
+        ejectThroughDoor(veh, speed)
+        notify('Sem cinto: voce foi arremessado na batida.', 'error')
+    end
 end
 
 CreateThread(function()
@@ -103,12 +189,15 @@ CreateThread(function()
         else
             local speed = GetEntitySpeed(veh)
 
-            if Config.crash.enabled
+            if not ejectBusy
+                and Config.crash.enabled
                 and not belt
                 and last >= Config.crash.minSpeed
                 and (last - speed) >= Config.crash.drop
             then
-                eject(veh)
+                ejectBusy = true
+                -- `last` = velocidade antes do impacto (define a forca)
+                eject(veh, last)
             end
 
             last = speed

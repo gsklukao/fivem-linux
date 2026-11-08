@@ -23,8 +23,11 @@ srv1_seatbelt/
 - Batida = perda de `Config.crash.drop` m/s dentro de `windowMs`, acima de
   `minSpeed`. Mexeu no limiar, teste freio de mão e meio-fio para não ejetar
   sem colisão.
-- A ejecao usa `TaskLeaveVehicle(..., 4160)` + ragdoll; o dano é aplicado
-  depois de 180 ms, nunca mata (mínimo 1 de vida).
+- A ejecao tem dois caminhos: **≥ `Config.crash.windshield.minSpeed`** quebra o
+  para-brisa (`SmashVehicleWindow(veh, 6)`), teleporta o ped à frente do vidro,
+  aplica `SetEntityVelocity` na direção do carro + ragdoll; abaixo disso sai
+  pela porta (`TaskLeaveVehicle(..., 4160)` + ragdoll). Dano é proporcional à
+  velocidade e nunca mata com `lethal = false`.
 - `exports('HasHarness')` existe para o `qbx_radialmenu` (patch `f4p`).
 
 ## Onde mais olhar

@@ -19,13 +19,17 @@ srv1_hud/
 │   ├── compass.lua      rumo 0=norte + rua/bairro (cache 1s)
 │   ├── minimap.lua      apply('square'|'circle') a quente
 │   ├── menu.lua         KVP srv1_hud:settings + callbacks
+│   ├── sound.lua        HUD.sound + zíper do inventário (invOpen)
 │   └── main.lua         thread única, dirty check, 1 msg/tick
-├── html/                NUI vanilla (index/style/app) + fonts locais
+├── html/                NUI vanilla (index/style/app/audio) + fonts e .ogg locais
 └── stream/              squaremap/circlemap/minimap .ytd (do qbx_hud, MIT)
 ```
 
 ## Regras locais
 - **Sem CDN.** Fonte, ícone e CSS são locais; não adicionar `<script src="http...">`.
+- **Som** só por `HUD.sound(nome)` (`html/audio.js` toca `html/audio/<nome>.ogg`).
+  Os áudios são CC0 e a origem fica em `html/audio/LICENSE.md`; por serem
+  event-driven, não entram no tick do `build()`.
 - Um `SendNUIMessage` por tick: quem adicionar bloco novo entra no `build()`
   de `client/main.lua`, não cria thread própria.
 - **Sem `backdrop-filter`** no HUD (o CEF recomputa o desfoque a cada frame e

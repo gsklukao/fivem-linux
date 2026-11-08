@@ -356,6 +356,10 @@
                 toggleMenu(!!payload.open);
                 if (payload.settings) mergeSettings(payload.settings);
                 break;
+
+            case 'sound':
+                if (window.srv1Audio) window.srv1Audio.play(payload.name, payload.volume);
+                break;
         }
     });
 
