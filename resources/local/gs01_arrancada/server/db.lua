@@ -300,3 +300,61 @@ function DB.seriesStandings(seriesId, limit)
         LIMIT ?
     ]], { seriesId, limit or 20 })
 end
+
+-- ---------------------------------------------------------------- telemetria
+
+function DB.saveTrace(runId, eventId, entryId, lane, trace)
+    local ok, data = pcall(function() return json.encode(trace) end)
+    if not ok or not data then return nil end
+
+    return MySQL.insert.await([[
+        INSERT INTO srv1_drag_traces (run_id, event_id, entry_id, lane, samples, data)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ]], { runId, eventId, entryId, lane, #trace, data })
+end
+
+function DB.getTraces(runId)
+    return MySQL.query.await(
+        'SELECT lane, entry_id, samples, data FROM srv1_drag_traces WHERE run_id = ?',
+        { runId }
+    )
+end
+
+function DB.getRun(id)
+    return MySQL.single.await('SELECT * FROM srv1_drag_runs WHERE id = ?', { id })
+end
+
+function DB.getEntry(id)
+    return MySQL.single.await('SELECT * FROM srv1_drag_entries WHERE id = ?', { id })
+end
+
+function DB.lastRunForCitizen(citizenid)
+    return MySQL.single.await([[
+        SELECT r.* FROM srv1_drag_runs r
+        JOIN srv1_drag_entries e ON (e.id = r.entry_a OR e.id = r.entry_b)
+        WHERE e.citizenid = ? AND r.status = 'finished'
+        ORDER BY r.id DESC LIMIT 1
+    ]], { citizenid })
+end
+
+function DB.recentRunsForCitizen(citizenid, limit)
+    return MySQL.query.await([[
+        SELECT r.id, r.event_id, r.round_no, r.bracket, r.entry_a, r.entry_b,
+               r.winner, r.et_a, r.et_b, r.rt_a, r.rt_b, r.trap_a, r.trap_b,
+               r.status, r.finished_at
+        FROM srv1_drag_runs r
+        JOIN srv1_drag_entries e ON (e.id = r.entry_a OR e.id = r.entry_b)
+        WHERE e.citizenid = ? AND r.status = 'finished'
+        ORDER BY r.id DESC LIMIT ?
+    ]], { citizenid, limit or 10 })
+end
+
+function DB.recentRuns(limit)
+    return MySQL.query.await([[
+        SELECT id, event_id, round_no, bracket, entry_a, entry_b, winner,
+               et_a, et_b, rt_a, rt_b, trap_a, trap_b, status, finished_at
+        FROM srv1_drag_runs
+        WHERE status = 'finished'
+        ORDER BY id DESC LIMIT ?
+    ]], { limit or 10 })
+end

@@ -42,12 +42,14 @@ const ICONS = {
   chip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>',
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v6c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
   calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
 };
 
 const TABS = [
   { id: "dashboard", label: "Visão geral", icon: "grid" },
   { id: "entries", label: "Inscritos", icon: "users", count: (s) => s.entries.length },
   { id: "bracket", label: "Chave", icon: "tree", count: (s) => s.runs.length },
+  { id: "analysis", label: "Análise", icon: "chart" },
   { id: "ranking", label: "Ranking", icon: "trophy" },
   { id: "series", label: "Campeonato", icon: "calendar" },
   { id: "records", label: "Recordes", icon: "clock" },
@@ -128,6 +130,7 @@ function renderHead() {
     dashboard: "Visão geral",
     entries: "Inscritos",
     bracket: "Chave",
+    analysis: "Análise da corrida",
     ranking: "Ranking",
     series: "Campeonato",
     records: "Recordes",
@@ -154,6 +157,7 @@ function renderHead() {
 
 function render() {
   if (!state) return;
+  stopAnalysis();
   renderNav();
   renderHead();
 
@@ -161,6 +165,7 @@ function render() {
     dashboard: renderDashboard,
     entries: renderEntries,
     bracket: renderBracket,
+    analysis: renderAnalysis,
     ranking: renderRanking,
     series: renderSeries,
     records: renderRecords,
@@ -384,6 +389,443 @@ function renderSeries() {
         <tbody>${stages || '<tr><td colspan="4" class="sub">nenhuma etapa</td></tr>'}</tbody>
       </table>
     </div>`;
+}
+
+
+/* ---------------------------------------------------------------- analysis */
+
+let analysisToken = 0;
+let analysisSelected = null;
+let analysisRaf = null;
+
+function stopAnalysis() {
+  if (analysisRaf) cancelAnimationFrame(analysisRaf);
+  analysisRaf = null;
+}
+
+function renderAnalysis() {
+  const token = ++analysisToken;
+  stopAnalysis();
+  setTimeout(() => {
+    if (token === analysisToken) loadAnalysis(analysisSelected);
+  }, 0);
+  return `<div class="card" id="analysis-root"><div class="sub">Carregando análise…</div></div>`;
+}
+
+function deltaText(a, b) {
+  if (a == null || b == null) return "—";
+  const d = a - b;
+  return `${d > 0 ? "+" : ""}${d.toFixed(3)} s`;
+}
+
+function traceAt(trace, ms) {
+  if (!trace || !trace.length) return null;
+  if (ms <= trace[0].t) return trace[0].d;
+  if (ms >= trace[trace.length - 1].t) return trace[trace.length - 1].d;
+
+  let lo = 0;
+  let hi = trace.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (trace[mid].t < ms) lo = mid + 1;
+    else hi = mid;
+  }
+
+  const b = trace[lo];
+  const a = trace[lo - 1] || b;
+  const span = b.t - a.t;
+  if (span <= 0) return b.d;
+  return a.d + (b.d - a.d) * ((ms - a.t) / span);
+}
+
+function splitAt(trace, distance) {
+  if (!trace || !trace.length) return null;
+
+  for (let i = 1; i < trace.length; i++) {
+    const a = trace[i - 1];
+    const b = trace[i];
+    if (b.d >= distance) {
+      const span = b.d - a.d;
+      const f = span > 0 ? (distance - a.d) / span : 0;
+      return (a.t + (b.t - a.t) * f) / 1000;
+    }
+  }
+
+  const last = trace[trace.length - 1];
+  if (last && last.d >= distance - 1.0) return last.t / 1000;
+  return null;
+}
+
+function drawCar(ctx, x, y, color, label, d) {
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "#e8ecf4";
+  ctx.font = "11px Segoe UI";
+  ctx.fillText(label, x - 10, y - 14);
+
+  ctx.fillStyle = "#8b93a7";
+  ctx.fillText(`${Math.round(d || 0)} m`, x - 12, y + 22);
+}
+
+function drawReplay(canvas, data, tSec) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const m = 56;
+  const x0 = m;
+  const x1 = W - m;
+  const dist = Number(data.track.distance) || 402.34;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#07090d";
+  ctx.fillRect(0, 0, W, H);
+
+  const top = H * 0.22;
+  const h = H * 0.56;
+
+  const grad = ctx.createLinearGradient(0, top, 0, top + h);
+  grad.addColorStop(0, "#2b303b");
+  grad.addColorStop(1, "#181d26");
+  ctx.fillStyle = grad;
+  ctx.fillRect(x0, top, x1 - x0, h);
+
+  ctx.strokeStyle = "rgba(232,232,232,.28)";
+  ctx.setLineDash([10, 10]);
+  ctx.beginPath();
+  ctx.moveTo(x0, top + h / 2);
+  ctx.lineTo(x1, top + h / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#8b93a7";
+  ctx.font = "11px Segoe UI";
+  const step = dist > 300 ? 50 : 25;
+  for (let d = 0; d <= dist; d += step) {
+    const x = x0 + (d / dist) * (x1 - x0);
+    ctx.fillRect(x, top - 6, 1, 6);
+    ctx.fillText(`${d}m`, x - 10, top - 10);
+  }
+
+  ctx.fillStyle = "#2ecc71";
+  ctx.fillRect(x0 - 2, top, 4, h);
+  ctx.fillStyle = "#ff3b30";
+  ctx.fillRect(x1 - 2, top, 4, h);
+
+  const ms = tSec * 1000;
+  const dA = traceAt(data.traces.a, ms);
+  const dB = traceAt(data.traces.b, ms);
+
+  drawCar(
+    ctx,
+    x0 + ((dA || 0) / dist) * (x1 - x0),
+    top + h * 0.30,
+    "#ff3b30",
+    (data.run.a && data.run.a.name) || "A",
+    dA
+  );
+
+  if (data.traces.b && data.run.b) {
+    drawCar(
+      ctx,
+      x0 + ((dB || 0) / dist) * (x1 - x0),
+      top + h * 0.72,
+      "#4aa3ff",
+      data.run.b.name || "B",
+      dB
+    );
+  }
+
+  ctx.fillStyle = "#e8ecf4";
+  ctx.font = "13px Segoe UI";
+  ctx.fillText(`${tSec.toFixed(2)} s`, x1 - 64, top - 18);
+}
+
+function drawDelta(canvas, data) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const m = 40;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#07090d";
+  ctx.fillRect(0, 0, W, H);
+
+  if (!data.traces.a || !data.traces.b) {
+    ctx.fillStyle = "#8b93a7";
+    ctx.font = "13px Segoe UI";
+    ctx.fillText("Sem adversário para comparar.", m, H / 2);
+    return;
+  }
+
+  const dist = Number(data.track.distance) || 402.34;
+  const pts = [];
+
+  for (let d = 0; d <= dist; d += 2) {
+    const ta = splitAt(data.traces.a, d);
+    const tb = splitAt(data.traces.b, d);
+    if (ta != null && tb != null) pts.push({ d, v: ta - tb });
+  }
+
+  if (!pts.length) return;
+
+  const maxAbs = Math.max(0.05, ...pts.map((p) => Math.abs(p.v)));
+  const zero = H / 2;
+  const xOf = (d) => m + (d / dist) * (W - m * 2);
+  const yOf = (v) => zero - (v / maxAbs) * (H / 2 - 18);
+
+  ctx.strokeStyle = "#2a3242";
+  ctx.beginPath();
+  ctx.moveTo(m, zero);
+  ctx.lineTo(W - m, zero);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(xOf(pts[0].d), zero);
+  pts.forEach((p) => ctx.lineTo(xOf(p.d), yOf(p.v)));
+  ctx.lineTo(xOf(pts[pts.length - 1].d), zero);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(74,163,255,.12)";
+  ctx.fill();
+
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = xOf(p.d);
+    const y = yOf(p.v);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = "#ffb020";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.lineWidth = 1;
+
+  ctx.fillStyle = "#8b93a7";
+  ctx.font = "11px Segoe UI";
+  ctx.fillText("A atrás", m, 14);
+  ctx.fillText("A na frente", m, H - 6);
+  ctx.fillText(`${maxAbs.toFixed(2)} s`, W - 70, 14);
+}
+
+function analysisSplits(data) {
+  const dist = Number(data.track.distance) || 402.34;
+  const marks = [
+    [18.288, "60 pés"],
+    [100.584, "330 pés"],
+    [201.168, "660 pés"],
+    [304.8, "1000 pés"],
+    [dist, "Chegada"],
+  ].filter(([d]) => d <= dist + 0.01);
+
+  const seen = new Set();
+  const unique = marks.filter(([d]) => {
+    const key = d.toFixed(2);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  const rtA = Number(data.run.rtA) || 0;
+  const rtB = Number(data.run.rtB) || 0;
+
+  return unique.map(([d, label]) => {
+    const finish = Math.abs(d - dist) < 0.01;
+
+    let a;
+    let b;
+
+    if (finish) {
+      a = Number(data.run.etA) || null;
+      b = Number(data.run.etB) || null;
+    } else {
+      a = splitAt(data.traces.a, d);
+      b = splitAt(data.traces.b, d);
+      if (a != null) a -= rtA;
+      if (b != null) b -= rtB;
+    }
+
+    return { label, a, b, delta: a != null && b != null ? a - b : null };
+  });
+}
+
+function analysisHtml(data) {
+  const run = data.run;
+  const nameA = run.a ? run.a.name : "—";
+  const nameB = run.b ? run.b.name : "—";
+  const dist = Number(data.track.distance) || 402.34;
+
+  const options = (data.runs || []).map((r) =>
+    `<option value="${r.id}" ${r.id === run.id ? "selected" : ""}>${esc(r.label)}</option>`
+  ).join("");
+
+  const splits = analysisSplits(data).map((s) => {
+    const cls = s.delta == null ? "" : s.delta < 0 ? "win" : "lose";
+    return `<tr>
+      <td>${esc(s.label)}</td>
+      <td class="mono">${t3(s.a)}</td>
+      <td class="mono">${t3(s.b)}</td>
+      <td class="mono ${cls}">${deltaText(s.a, s.b)}</td>
+    </tr>`;
+  }).join("");
+
+  return `<div class="card">
+      <div class="row-between">
+        <h3>Replay — corrida #${run.id} · ${esc(data.track.label)}</h3>
+        <select id="an-run">${options}</select>
+      </div>
+      <canvas id="an-canvas" class="analysis-canvas" width="1100" height="240"></canvas>
+      <div class="an-controls">
+        <button class="btn sm" id="an-play">Reproduzir</button>
+        <input type="range" id="an-seek" min="0" max="1000" value="0">
+        <span class="an-time mono" id="an-time">0.00 s</span>
+        <select id="an-speed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
+      </div>
+      <div class="legend" style="margin-top:10px">
+        <span><i style="background:#ff3b30"></i>${esc(nameA)}</span>
+        <span><i style="background:#4aa3ff"></i>${esc(nameB)}</span>
+        <span>${dist.toFixed(2)} m · ${esc(data.track.id)}</span>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-top:14px">
+      <div class="card"><h3>${esc(nameA)}</h3>
+        <div class="big mono">${t3(run.etA)}s</div>
+        <div class="sub">RT ${t3(run.rtA)} · trap ${t2(run.trapA)} km/h</div></div>
+      <div class="card"><h3>${esc(nameB)}</h3>
+        <div class="big mono">${t3(run.etB)}s</div>
+        <div class="sub">RT ${t3(run.rtB)} · trap ${t2(run.trapB)} km/h</div></div>
+      <div class="card"><h3>Delta final</h3>
+        <div class="big mono">${deltaText(run.etA, run.etB)}</div>
+        <div class="sub">negativo = faixa A na frente</div></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Onde ganhou / perdeu</h3>
+      <table>
+        <thead><tr><th>Trecho</th><th>${esc(nameA)}</th><th>${esc(nameB)}</th><th>Delta</th></tr></thead>
+        <tbody>${splits}</tbody>
+      </table>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Delta por distância</h3>
+      <canvas id="an-delta" class="analysis-canvas" width="1100" height="150"></canvas>
+    </div>`;
+}
+
+function bindAnalysis(data) {
+  const canvas = $("#an-canvas");
+  if (!canvas) return;
+
+  let maxT = 1;
+  ["a", "b"].forEach((k) => {
+    const tr = data.traces[k];
+    if (tr && tr.length) maxT = Math.max(maxT, tr[tr.length - 1].t / 1000);
+  });
+
+  let t = Number(data.__startT) || 0;
+  let playing = false;
+  let speed = 1;
+  let last = 0;
+
+  const seek = $("#an-seek");
+  const timeEl = $("#an-time");
+  const playBtn = $("#an-play");
+  const deltaCanvas = $("#an-delta");
+
+  const renderAt = () => {
+    drawReplay(canvas, data, t);
+    if (deltaCanvas) drawDelta(deltaCanvas, data);
+    if (seek) seek.value = String(Math.round((t / maxT) * 1000));
+    if (timeEl) timeEl.textContent = `${t.toFixed(2)} s`;
+  };
+
+  const loop = (ts) => {
+    if (!last) last = ts;
+    const dt = Math.min(0.05, (ts - last) / 1000);
+    last = ts;
+
+    if (playing) {
+      t += dt * speed;
+      if (t >= maxT) {
+        t = maxT;
+        playing = false;
+        if (playBtn) playBtn.textContent = "Replay";
+      }
+      renderAt();
+    }
+
+    analysisRaf = requestAnimationFrame(loop);
+  };
+
+  if (playBtn) {
+    playBtn.onclick = () => {
+      if (t >= maxT - 0.001) t = 0;
+      playing = !playing;
+      playBtn.textContent = playing ? "Pausar" : "Reproduzir";
+    };
+  }
+
+  if (seek) {
+    seek.oninput = () => {
+      t = (Number(seek.value) / 1000) * maxT;
+      renderAt();
+    };
+  }
+
+  const speedSel = $("#an-speed");
+  if (speedSel) speedSel.onchange = (e) => { speed = Number(e.target.value) || 1; };
+
+  const runSel = $("#an-run");
+  if (runSel) {
+    runSel.onchange = (e) => {
+      analysisSelected = Number(e.target.value);
+      loadAnalysis(analysisSelected);
+    };
+  }
+
+  renderAt();
+  analysisRaf = requestAnimationFrame(loop);
+}
+
+async function loadAnalysis(runId) {
+  const root = $("#analysis-root");
+
+  let data;
+  if (location.search.includes("mock") && window.__MOCK_ANALYSIS__) {
+    data = window.__MOCK_ANALYSIS__;
+  } else {
+    data = await nui("analysis", { runId: runId || null });
+  }
+
+  if (!data || data.ok === false) {
+    if (root) {
+      root.innerHTML = `<div class="empty">
+        <img src="assets/flag.svg" alt="">
+        <h3>Sem corrida para analisar</h3>
+        <p>${esc((data && data.msg) || "Rode uma bateria e volte aqui.")}</p>
+      </div>`;
+    }
+    return;
+  }
+
+  analysisSelected = data.run.id;
+  stopAnalysis();
+
+  if (root) {
+    root.outerHTML = analysisHtml(data);
+    bindAnalysis(data);
+  }
 }
 
 /* ---------------------------------------------------------------- records */
@@ -751,4 +1193,33 @@ window.addEventListener("message", (ev) => {
   if (params.has("tree")) {
     setTimeout(() => showTree(2500), 300);
   }
+
+  const mockTrace = (et, rt, exp) => {
+    const total = et + rt;
+    const out = [];
+    for (let ms = 0; ms <= total * 1000; ms += 40) {
+      const s = ms / 1000;
+      const f = Math.max(0, Math.min(1, (s - rt) / et));
+      const d = -6 + 408.34 * Math.pow(f, exp);
+      const prev = out[out.length - 1];
+      const v = prev ? ((d - prev.d) / ((ms - prev.t) / 1000)) * 3.6 : 0;
+      out.push({ t: ms, d: +d.toFixed(1), v: Math.round(v) });
+    }
+    return out;
+  };
+
+  window.__MOCK_ANALYSIS__ = {
+    ok: true,
+    isStaff: true,
+    __startT: 6.2,
+    run: {
+      id: 3, round: 2, bracket: "wb", status: "finished", winner: 1,
+      etA: 11.2, etB: 11.6, rtA: 0.112, rtB: 0.094, trapA: 187.4, trapB: 183.9,
+      a: { id: 1, name: "Vini DR", vehicle: "Sultan RS" },
+      b: { id: 3, name: "Nando", vehicle: "Elegy RH8" },
+    },
+    track: { id: "lsia", label: "LSIA — Arrancada Sul", distance: 402.34 },
+    traces: { a: mockTrace(11.2, 0.112, 1.45), b: mockTrace(11.6, 0.094, 1.65) },
+    runs: [{ id: 3, label: "#3 R2  11.200 x 11.600" }],
+  };
 })();

@@ -44,6 +44,7 @@ function Timing.begin(opts)
             finishAt = nil,
             trap = nil,
             dnf = false,
+            trace = {},
         }
     end
 
@@ -82,6 +83,23 @@ function Timing.begin(opts)
 end
 
 function Timing.sample(a, lane, cur)
+    local speed = 0.0
+    if lane.last then
+        local dt = (cur.t - lane.last.t) / 1000.0
+        if dt > 0 then
+            speed = ((cur.along - lane.last.along) / dt) * 3.6
+        end
+    end
+    cur.v = speed
+
+    if #lane.trace < 3000 then
+        lane.trace[#lane.trace + 1] = {
+            t = math.floor(cur.t - a.greenAt),
+            d = math.floor(cur.along * 10.0 + 0.5) / 10.0,
+            v = math.floor(speed + 0.5),
+        }
+    end
+
     if not lane.leftAt then
         if lane.last then
             local cross = interp(lane.last, cur, Arrancada.timing.startLine)
@@ -199,6 +217,10 @@ function Timing.finish()
         status = 'finished',
         a = laneResult(a.laneA),
         b = laneResult(a.laneB),
+        traces = {
+            a = a.laneA and a.laneA.trace or nil,
+            b = a.laneB and a.laneB.trace or nil,
+        },
     }
     result.winner = Timing.winner(result)
 

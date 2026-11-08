@@ -137,6 +137,7 @@ add('banco: tabela srv1_drag_points', function() return tableExists('srv1_drag_p
 add('banco: tabela srv1_drag_records', function() return tableExists('srv1_drag_records') end)
 add('banco: tabela srv1_drag_bets', function() return tableExists('srv1_drag_bets') end)
 add('banco: tabela srv1_drag_series', function() return tableExists('srv1_drag_series') end)
+add('banco: tabela srv1_drag_traces', function() return tableExists('srv1_drag_traces') end)
 add('banco: players.phone_number (npwd)', function()
     local ok, count = pcall(function()
         return MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.columns

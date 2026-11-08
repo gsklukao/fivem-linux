@@ -1,5 +1,12 @@
 # Changelog — srv1_arrancada
 
+## 0.9.0 — 2026-11-08
+
+- Telemetria por faixa: amostras de 25 ms gravadas em `srv1_drag_traces` (migration 010).
+- Aba **Análise**: replay 2D, splits 60/330/660/1000 pés, ET/RT/trap e delta por distância.
+- Callback `srv1_arrancada:analysis` com escopo por piloto/staff.
+- Teste de runtime cobre o callback de análise; selftest cobre a nova tabela.
+
 ## 0.8.0 — 2026-11-08
 
 - Teste de runtime do client (`tests/client_runtime_spec.lua`): menu, árvore, teleporte e

@@ -1,7 +1,7 @@
 # AGENTS.md — srv1_arrancada
 
 ## O que é
-- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.8.0.
+- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.9.0.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_arrancada`.
 - Depende de `srv1_arrancada_maps` (geometria da pista) e `oxmysql`.
 
@@ -14,7 +14,7 @@ srv1_arrancada/
 ├── server/bets.lua       escrow, liquidação e caixa
 ├── server/bracket.lua    pareamento
 ├── server/double.lua     dupla eliminação (WB/LB + final com reset)
-├── server/main.lua       ciclo do evento, comandos, callbacks
+├── server/main.lua       ciclo do evento, comandos, callbacks (inclui análise)
 ├── client/main.lua       menu /arr, árvore visual, teleporte
 ├── client/panel.lua      ponte NUI (load/action/close)
 ├── client/npc.lua        NPCs locais (bilheteria, bookie, caixa, vistoria)

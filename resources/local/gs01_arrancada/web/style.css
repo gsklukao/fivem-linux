@@ -473,3 +473,26 @@ select:focus, input:focus { border-color: #3a4458; }
 }
 
 .tree-label.go { color: var(--green); }
+
+/* ---------------------------------------------------------------- analise */
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.analysis-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #07090d;
+}
+
+.an-controls { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.an-controls input[type="range"] { flex: 1; accent-color: var(--red); }
+.an-time { min-width: 76px; text-align: right; color: var(--muted); font-size: 12px; }
+
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+
+td.win { color: var(--green); }
+td.lose { color: var(--red); }
