@@ -1,5 +1,12 @@
 # Changelog — srv1_arrancada
 
+## 0.6.0 — 2026-11-08
+
+- Semáforo gráfico na NUI (3 âmbares + verde + GO), dirigido pelo timestamp do servidor.
+- Aborto da bateria esconde a árvore (`treeAbort`).
+- Posto de controle por pista (mesa + monitor) com `ox_target` para abrir o painel.
+- Preview `?tree=1` para testar a árvore fora do jogo.
+
 ## 0.5.0 — 2026-11-08
 
 - Modo `dupla`: dupla eliminação (WB/LB) com grande final e reset.
