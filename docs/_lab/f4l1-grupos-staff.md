@@ -58,9 +58,11 @@ O que muda em cada degrau:
   `exec` é o mais crítico — carrega arquivo do disco no console.
 - **Admin não mexe em permissões** (`page.groups`, `page.permissions`,
   `manage_settings` ficam no Z5).
-- O dono é **master** por três caminhos: `Config.AceMaster = true` (ACE
-  `admin`/`god`), a linha em `mri_qadmin_masters` e o personagem no grupo
-  `god`.
+- O dono é **master** por dois caminhos que não dependem de config: a linha em
+  `mri_qadmin_masters` (vira ACE `qadmin.master`) e o personagem no grupo
+  `god`. O `Config.AceMaster` fica **`false`** — com `true`, todo mundo com ACE
+  `admin`/`god` vira master, e como `Admin_Z4` está ligado a `group.admin` um
+  admin Z4 poderia editar grupos e se promover. Ver §7.
 
 ## 4. Higiene das tabelas
 
@@ -95,7 +97,71 @@ restart mri_Qadmin        # relê grupos/permissões e re-sincroniza quem está 
 O `server.cfg` (ACEs de `group.coord`/`group.mod`/`group.support`) só vale no
 **restart do servidor**.
 
-## 7. Dar cargo
+O painel cria os ACEs `mri.group.*`/`qadmin.master` em runtime. O `lib.addAce`
+do ox_lib executa no resource **`ox_lib`** (não no chamador), então o
+`server.cfg` precisa destas quatro linhas, **antes** de `ensure ox_lib`:
+
+```cfg
+add_ace resource.ox_lib command.add_ace allow
+add_ace resource.ox_lib command.remove_ace allow
+add_ace resource.ox_lib command.add_principal allow
+add_ace resource.ox_lib command.remove_principal allow
+```
+
+Sem elas o boot imprime `Access denied for command add_ace/remove_ace` e nenhum
+grupo funciona. Ver `docs/BUGS/qadmin-add-ace-denied-ox-lib.md`.
+
+O FIFO `/run/fivem/stdin` vai para o txAdmin, não para o FXServer: comandos
+enviados por `fivem-send` não chegam ao console do jogo. Para valer tudo, use
+`systemctl restart fivem`.
+
+## 7. `AceMaster` e recuperação de acesso
+
+`Config.AceMaster` (aba **Config** do painel, gravado em `mri_qadmin_settings`)
+fica **`false`**. Ele é só uma conveniência: quando `true`, quem tem ACE
+`admin`/`god` vira master do painel. Como `Admin_Z4` está ligado a
+`group.admin`, deixar `true` transforma todo admin Z4 em master (bypass de
+grupos/permissões). O acesso total do dono vem de `mri_qadmin_masters`.
+
+O default no arquivo `shared/config.lua` continua `true`; o valor efetivo vem
+do banco — `LoadSettings` faz `Config[key] = val` para cada linha de
+`mri_qadmin_settings` (`server/settings.lua:25-45`). Ou seja: **quem manda é a
+tabela**, e nela está `false`.
+
+Três vias abrem o painel, em ordem de precedência (`server/utils.lua:92`):
+
+| Via | Depende de `AceMaster`? | Onde fica |
+|---|---|---|
+| `qadmin.master` | não | `mri_qadmin_masters` → `GrantMaster()` no start |
+| ACE `admin`/`god` | **sim** | `server.cfg` (`add_principal … group.admin`) |
+| grupo do painel (`qadmin.open`) | não | `mri_qadmin_character_groups` → `mri.group.<id>` |
+
+### Sintoma de bloqueio
+
+`/adm` não faz nada, sem erro no F8 e sem resource parado. O log do painel
+mostra a causa: `mri_qadmin_logs` com `Config AceMaster atualizada de 'true'
+para 'false'`. Detalhes em `docs/BUGS/qadmin-sem-acesso-acemaster-false.md`.
+
+### Recuperar (sem depender do painel)
+
+```bash
+# 1. quem é master hoje
+mysql -N -e "select * from mri_qadmin_masters;" qbox
+
+# 2. regravar o dono (idempotente)
+mysql qbox -e "INSERT IGNORE INTO mri_qadmin_masters (license)
+  VALUES ('license2:0123456789abcdef0123456789abcdef01234567');"
+
+# 3. vínculo do personagem ao Z5 (idempotente)
+mariadb qbox < $HOME/FIVEM/scripts/migrations/005-qadmin-niveis-z.sql
+```
+
+E no console do txAdmin: `restart mri_Qadmin` (o FIFO `/run/fivem/stdin` é do
+txAdmin, não do FXServer). Último recurso, se ainda assim não abrir:
+`UPDATE mri_qadmin_settings SET value='true' WHERE name='AceMaster';` +
+`restart mri_Qadmin` — e **voltar para `false`** logo depois.
+
+## 8. Dar cargo
 
 - Pelo painel: aba **Grupos** → escolher `support_Z1`/`mod_Z2`/`coord_Z3`/
   `admin_Z4` → adicionar o personagem.
@@ -103,11 +169,19 @@ O `server.cfg` (ACEs de `group.coord`/`group.mod`/`group.support`) só vale no
   grupo pelo `linked_principals` e remove os outros cargos de staff.
   (O cargo `coord` só existe no `/staff` por causa do patch `f4l2`.)
 
-## 8. Como testar
+## 9. Como testar
+
+Estado em 08/11/2026 (boot limpo, 0 `Access denied`, selftest 79/79): os ACEs
+`mri.group.god` → `qadmin.open`/`qadmin.page.groups`, `admin_Z4` →
+`qadmin.open` (sem `page.groups`), `coord_Z3`/`mod_Z2`/`support_Z1` →
+`qadmin.open` e `identifier.license2:…dc19` → `qadmin.master` já existem em
+memória. Falta o teste em jogo (os itens abaixo).
 
 1. `restart mri_Qadmin` e abrir `/adm` com o dono → aba **Grupos** mostra
    `Dono_Z5`, `Admin_Z4`, `Coordenacao_Z3`, `Moderador_Z2`, `Suporte_Z1` com
-   119/101/51/45/26 permissões.
+   119/101/51/45/26 permissões. Com `AceMaster = false`, confirmar que o dono
+   entra **assim mesmo** (via `mri_qadmin_masters`) e que a aba Config segue
+   mostrando `false`.
 2. Dar `mod_Z2` a um segundo personagem: vê Jogadores/Reports/Staff Chat/Mapa;
    não vê Grupos/Permissões/Resources/Settings/Dev Mode/Terminal; não dá
    dinheiro, não muda emprego, não bane; `/setjob` e `/car` negam.
@@ -116,7 +190,7 @@ O `server.cfg` (ACEs de `group.coord`/`group.mod`/`group.support`) só vale no
 5. Dar `admin_Z4`: ganha economia/emprego/veículo e os comandos do Qbox, mas
    continua sem grupos/permissões/resources.
 
-## 9. Pendências
+## 10. Pendências
 
 - `qadmin.page.logs` está em Z5/Z4/Z3; se moderação precisar auditar, liberar
   no editor de grupos.
