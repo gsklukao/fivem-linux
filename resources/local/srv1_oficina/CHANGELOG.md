@@ -1,5 +1,11 @@
 # Changelog — srv1_oficina
 
+## 0.11.0 — 2026-11-08
+
+- Showroom 3D: câmera orbitando o carro por 8 s, aberto pelo painel.
+- Whitelist Pro ampliada com 10 carros potentes (Adder, Zentorno, T20, Osiris, Entity XF,
+  Turismo R, Cheetah, Infernus, Vagner, XA-21).
+
 ## 0.10.0 — 2026-11-08
 
 - Box com props em cada oficina.

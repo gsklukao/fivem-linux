@@ -72,6 +72,19 @@ RegisterNUICallback('load', function(data, cb)
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
+RegisterNUICallback('showcase', function(_, cb)
+    SetNuiFocus(false, false)
+    SendNUIMessage({ type = 'close' })
+    TriggerEvent('srv1_oficina:showcase')
+    cb({ ok = true })
+end)
+
+RegisterNetEvent('srv1_oficina:showcaseDone', function()
+    isOpen = true
+    SetNuiFocus(true, true)
+    SendNUIMessage({ type = 'open', plate = currentPlate, shopId = currentShop })
+end)
+
 RegisterNUICallback('shopBuy', function(_, cb)
     local res = lib.callback.await('srv1_oficina:shopBuy', false, currentShop, currentPlate)
     cb(res or { ok = false, msg = 'sem resposta do servidor' })

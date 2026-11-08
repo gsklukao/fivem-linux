@@ -13,6 +13,9 @@ srv1_oficina/
 ├── client/main.lua     /oficina
 ├── client/panel.lua    ponte NUI + aplica build no veículo
 ├── client/shop.lua     NPC/blip da oficina
+├── client/dyno.lua     sessao de dinamometro
+├── client/props.lua    box da oficina
+├── client/showcase.lua showroom 3D
 └── web/                painel (oficina + mercado)
 └── web/                painel (HTML/CSS/JS/canvas)
 ```

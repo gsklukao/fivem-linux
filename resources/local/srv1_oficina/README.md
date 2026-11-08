@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.10.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.11.0**.
 
 ## Instalação
 
@@ -32,7 +32,13 @@ homologado". `/oficina carros` mostra a lista no jogo.
 Dinka Jester (jester), Pfister Comet (comet2), Karin Futo (futo), Vapid Dominator (dominator),
 Bravado Buffalo (buffalo), Obey Tailgater (tailgater).
 
-**Pro**: Karin Sultan RS (sultanrs), Dinka Jester RR (jester3).
+**Pro**: Sultan RS (sultanrs), Jester RR (jester3), Truffade Adder (adder), Pegassi Zentorno
+(zentorno), Progen T20 (t20), Pegassi Osiris (osiris), Overflod Entity XF (entityxf),
+Grotti Turismo R (turismor), Grotti Cheetah (cheetah), Pegassi Infernus (infernus),
+Dewbauchee Vagner (vagner), Ocelot XA-21 (xa21).
+
+As potências/pesos dos Pro são estimativas de config; a ideia é calibrar com os tempos de
+pista.
 
 Cada classe tem uma faixa de ET alvo (`config.classTargets`) para orientar o balanceamento.
 
@@ -55,6 +61,12 @@ pressão de pneu, relação de câmbio e diferencial.
 
 Cada ponto altera potência, grip, arrasto, ET e trap no cálculo. O servidor valida faixa,
 orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estouraria.
+
+## Showroom 3D
+
+- Botão **"Ver em 3D"** no painel: fecha a NUI e abre uma câmera orbitando o carro por 8 s
+  (ESC sai antes). Ao terminar, o painel volta.
+- O carro fica travado durante o showroom.
 
 ## Box físico e tempo de serviço
 
