@@ -10,12 +10,12 @@
 | Resource | Necessário? | Para quê | Fala com a internet? |
 |---|---|---|---|
 | `npwd` | sim | o celular | só o upload de foto (server) |
-| `screenshot-basic` | sim | captura de tela da câmera e do Instagram | não (grava em `.tmp` local) |
+| `screenshot-basic` | sim | captura de tela da câmera do npwd (o Instagram/WhatsApp usam essa câmera) | não (grava em `.tmp` local) |
 | `pma-voice` | sim | chamadas de voz do npwd (`dependency` no fxmanifest) | não (voz do jogo) |
 | `oxmysql` | sim | banco (`npwd_*`, `srv1_ig_*`) | MySQL em `127.0.0.1` |
 | `qbx_core` | sim | identidade (`citizenid`, `charinfo`) | não |
-| `srv1_instagram` | novo | feed/post/curtida/comentário local | upload de foto (Fivemanage) |
-| `srv1_whatsapp` | novo | conversas 1:1, texto/foto, leitura e chamada de voz | upload de foto (Fivemanage) |
+| `srv1_instagram` | novo | feed/post/curtida/comentário local | não (foto pela câmera do npwd) |
+| `srv1_whatsapp` | novo | conversas 1:1, texto/foto, leitura e chamada de voz | não (foto pela câmera do npwd) |
 
 Não existe outro resource de celular (`qbx_phone`, `np_phone`…): a busca por
 `*phone*`/`*npwd*` em `resources/` devolve só o `npwd`.

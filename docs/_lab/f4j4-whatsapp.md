@@ -3,6 +3,7 @@
 - Data: 2026-11-07
 - Resource: `resources/local/srv1_whatsapp` (server-only)
 - NUI + ponte: `patches/npwd-f4j4-whatsapp.patch`
+- Foto/galeria: `patches/npwd-f4j5-apps-foto-e-digitacao.patch` (câmera do npwd)
 
 Rede de mensagens **do servidor**: conversas 1:1, texto, foto, confirmação de
 leitura e **chamada de voz** pelo canal do `pma-voice` (o mesmo motor que o app
@@ -71,7 +72,6 @@ depender de default).
 | `read` | `chatId` | `{chatId}` (e avisa o autor) |
 | `search` | `phone` | `{name, phone, chatId?, online}` |
 | `newChat` | `phone` | `{chat}` |
-| `photo` | — | `{url}` (screenshot → Fivemanage) |
 | `call` | `chatId` | `{callId, state, peer}` |
 | `callAccept` | `callId` | `{callId, state, channel, at}` |
 | `callReject` | `callId` | `{callId}` |
@@ -98,11 +98,11 @@ Push do servidor (`srv1_whatsapp:push` → `SendNUIMessage`):
   flags `mine`/`seen`/`online`);
 - acesso à conversa é conferido no servidor (`WHERE ... AND (a = ? OR b = ?)`);
 - busca por número é exata em `players.phone_number` e recusa o próprio número;
-- limites: 900 caracteres por mensagem, 4 MB por foto;
-- throttle por personagem: envio 0,7 s, busca 0,7 s, chats 0,4 s, foto 5 s,
-  chamada 3 s;
+- limites: 900 caracteres por mensagem;
+- throttle por personagem: envio 0,7 s, busca 0,7 s, chats 0,4 s, chamada 3 s;
 - foto só é aceita se a URL começar com `https://r2.fivemanage.com/` ou
-  `https://i.fivemanage.com/` (o upload é feito pelo servidor);
+  `https://i.fivemanage.com/` (o upload é feito pela câmera do npwd, não pelo
+  resource);
 - texto renderizado com `textContent` (sem `innerHTML`);
 - chamada: só entre dois personagens online, um por vez, canal decidido no
   servidor e liberado no fim (inclusive em queda/desconexão).
@@ -125,7 +125,8 @@ Push do servidor (`srv1_whatsapp:push` → `SendNUIMessage`):
 2. A abre **Nova**, digita o número do B (só dígitos) → **Conversar**.
 3. A envia texto; B deve ver a mensagem, o badge e o aviso no topo.
 4. B abre a conversa → o tique de A fica azul (✅✅).
-5. **Câmera** no composer → foto anexada → enviar (upload Fivemanage).
+5. **Câmera** no composer → a câmera do npwd abre (fecha o celular, esconde
+   HUD/radar) → foto anexada → enviar. **Galeria** lista as fotos já tiradas.
 6. **Telefone** no topo da conversa → B recebe a chamada → atender → falar
    (voz do jogo, canal do pma-voice); mudo/desligar.
 7. Fechar o celular durante a chamada: a voz continua; reabrir (`F1`) volta na

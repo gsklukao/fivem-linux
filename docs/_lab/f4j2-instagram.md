@@ -61,22 +61,29 @@ start):
 | `comments` | `postId` | `{post, items[]}` |
 | `delete` | `postId` | feed atualizado |
 | `profile` | — | `{name, stats{posts,likes,comments}, items[]}` |
-| `photo` | — | `{url}` (screenshot → Fivemanage) |
 
 Resposta sempre `{ok: true, data}` ou `{ok: false, data: "mensagem"}`. A ponte
 tem timeout de 25 s para o servidor não deixar a tela presa.
 
 ## 4. Foto
 
-`photo` não vem do cliente: o servidor chama
-`exports['screenshot-basic'].requestClientScreenshot`, converte o data URI em
-binário (decoder base64 em Lua), monta o multipart e sobe para o Fivemanage com
-o mesmo `SCREENSHOT_BASIC_TOKEN` do npwd. A URL devolvida tem que começar com
-`https://r2.fivemanage.com/` (senão é recusada).
+A foto **não** passa pelo resource: a NUI usa a câmera e a galeria do próprio
+npwd pela ponte `window.srv1.photo` (`dist/html/srv1-fit.js`), que chama os
+canais NUI que o npwd já registra:
 
-O `srv1-instagram.js` esconde o `.Phone` por 350 ms antes de pedir a foto, para
-o caso do print incluir a NUI. Se o print não incluir (normal no
-screenshot-basic), não muda nada.
+- `photo.take()` → `npwd:TakePhoto` — fecha o celular, esconde HUD/radar, tira
+  o print, sobe no Fivemanage e grava em `npwd_phone_gallery`; devolve
+  `{ id, image }`.
+- `photo.list()` → `npwd:FetchPhotos` — lista as fotos do personagem (a mesma
+  galeria do app Câmera).
+
+O `post` recebe só a URL (`image`), validada contra
+`https://r2.fivemanage.com/` e `https://i.fivemanage.com/`. O resource não
+depende mais de `screenshot-basic` nem de `SCREENSHOT_BASIC_TOKEN`; não existe
+mais a ação `photo` no servidor.
+
+A ponte e o botão **Galeria** vêm do patch
+`patches/npwd-f4j5-apps-foto-e-digitacao.patch`.
 
 ## 5. Como testar no jogo
 
