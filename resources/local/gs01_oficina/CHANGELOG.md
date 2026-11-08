@@ -1,5 +1,13 @@
 # Changelog — srv1_oficina
 
+## 0.8.0 — 2026-11-08
+
+- Whitelist de carros de arrancada por classe (Street/Pro); modelo fora da lista é recusado.
+- Faixas de ET alvo por classe (`classTargets`).
+- Ajuste fino: 10 atributos −3…+3 com orçamento de 8 pontos e efeito em potência/grip/ET/trap.
+- `/oficina carros` lista os modelos homologados.
+- Coluna `tune` na build (migration 017).
+
 ## 0.7.1 — 2026-11-08
 
 - Compra de oficina: bloqueia quem já tem outra, estorna o valor se o registro falhar e

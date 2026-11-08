@@ -21,7 +21,38 @@ local function nearestShopId()
     return best or 'lsia'
 end
 
-RegisterCommand('oficina', function()
+local function showCars()
+    local street, pro = {}, {}
+
+    for model, cfg in pairs(Oficina.vehicles or {}) do
+        local line = ('• %s  (%s)'):format(cfg.label, model)
+        if cfg.class == 'pro' then
+            pro[#pro + 1] = line
+        else
+            street[#street + 1] = line
+        end
+    end
+
+    table.sort(street)
+    table.sort(pro)
+
+    lib.alertDialog({
+        header = 'Carros homologados para arrancada',
+        content = 'STREET\n' .. table.concat(street, '\n')
+            .. '\n\nPRO\n' .. table.concat(pro, '\n'),
+        centered = true,
+        cancel = true,
+    })
+end
+
+RegisterCommand('oficina', function(_, args)
+    local sub = (args[1] or ''):lower()
+
+    if sub == 'carros' then
+        showCars()
+        return
+    end
+
     local ped = PlayerPedId()
     local veh = GetVehiclePedIsIn(ped, false)
 
