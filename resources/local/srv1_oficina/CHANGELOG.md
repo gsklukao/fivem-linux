@@ -1,5 +1,11 @@
 # Changelog — srv1_oficina
 
+## 0.7.1 — 2026-11-08
+
+- Compra de oficina: bloqueia quem já tem outra, estorna o valor se o registro falhar e
+  valida presença antes de cobrar.
+- Teste de carga dos scripts de client (`tests/oficina_load_spec.lua`).
+
 ## 0.7.0 — 2026-11-08
 
 - Compra da oficina por jogador presente no local (banco).
