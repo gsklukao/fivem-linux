@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.2.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.3.0**.
 
 ## Instalação
 
@@ -32,6 +32,16 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 - **Injeção**: economia, normal ou corrida; salva em `srv1_shop_builds`.
 - **Sugestões** por regra (pneu, turbo, peso, desgaste, combustível, mapa).
 - **Desgaste** de motor/lataria e combustível, lidos do estado do veículo.
+
+## Peças, desgaste e reparo
+
+- Seis peças: motor, turbo, câmbio, freio, suspensão e pneu.
+- Cada bateria na arrancada chama `addWear(placa, 1)`; o desgaste por peça está em
+  `config.wearPerRun` e é multiplicado pelo mapa de injeção.
+- **Reparar**: cobra `desgaste% × repair` no banco e zera a peça.
+- **Upgrade**: cobra `base + step × nível` e sobe um nível (motor 4, turbo 1, câmbio 3,
+  freio 3, suspensão 3). Pneu só repara.
+- Compras ficam registradas em `srv1_shop_purchases`.
 
 ## Dados
 

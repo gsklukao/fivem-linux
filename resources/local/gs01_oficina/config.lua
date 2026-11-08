@@ -35,6 +35,26 @@ Oficina = {
 
     fallback = { label = 'Veiculo', power = 220, weight = 1500, drive = 'RWD', class = 'street' },
 
+    -- Pecas: preco base + passo por nivel; reparo por % de desgaste.
+    parts = {
+        engine       = { label = 'Motor',      max = 4, base = 8000,  step = 6000, repair = 120 },
+        turbo        = { label = 'Turbo',      max = 1, base = 12000, step = 0,    repair = 180 },
+        transmission = { label = 'Cambio',     max = 3, base = 5000,  step = 3500, repair = 90 },
+        brakes       = { label = 'Freio',      max = 3, base = 3000,  step = 2000, repair = 60 },
+        suspension   = { label = 'Suspensao',  max = 3, base = 3500,  step = 2500, repair = 70 },
+        tires        = { label = 'Pneu',       max = 1, base = 0,     step = 0,    repair = 40 },
+    },
+
+    -- Desgaste por bateria (%), antes do multiplicador da injecao.
+    wearPerRun = {
+        engine = 1.2,
+        turbo = 0.6,
+        transmission = 0.8,
+        brakes = 0.4,
+        suspension = 0.3,
+        tires = 1.0,
+    },
+
     -- Pontos fisicos da oficina (NPC + blip). Ajuste conforme o mapa.
     shops = {
         { id = 'lsia',  label = 'Oficina SRV1 — LSIA',  coords = vec3(-1025.34, -3017.00, 13.95), heading = 0.0 },

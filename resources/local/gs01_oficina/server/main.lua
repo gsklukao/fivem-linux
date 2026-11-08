@@ -1,14 +1,30 @@
--- server/main.lua — le o veiculo do jogador e monta os dados do painel.
+-- server/main.lua — dados do veiculo, build, desgaste, reparo e upgrade.
 
 CreateThread(function()
     Wait(1500)
     local version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0) or '0.0.0'
-    print(('[srv1_oficina] v%s carregado — painel e injecao'):format(version))
+    print(('[srv1_oficina] v%s carregado — painel, build, pecas e injecao'):format(version))
 end)
 
-local function playerData(src)
+local PART_ORDER = { 'engine', 'turbo', 'transmission', 'brakes', 'suspension', 'tires' }
+
+local LEVEL_COLUMN = {
+    engine = 'engine_level',
+    turbo = 'turbo',
+    transmission = 'transmission',
+    brakes = 'brakes',
+    suspension = 'suspension',
+}
+
+local function getPlayer(src)
     local ok, p = pcall(function() return exports.qbx_core:GetPlayer(src) end)
     if not ok or not p or not p.PlayerData then return nil end
+    return p
+end
+
+local function playerData(src)
+    local p = getPlayer(src)
+    if not p then return nil end
 
     local ci = p.PlayerData.charinfo or {}
     local name = ('%s %s'):format(ci.firstname or '', ci.lastname or '')
@@ -17,14 +33,15 @@ local function playerData(src)
     return {
         citizenid = p.PlayerData.citizenid,
         name = (name ~= '' and name or 'piloto'),
+        bank = tonumber((p.PlayerData.money or {}).bank) or 0,
     }
 end
 
-local function decodeMods(raw)
-    if not raw or raw == '' then return {} end
+local function decodeJson(raw, fallback)
+    if not raw or raw == '' then return fallback end
     local ok, data = pcall(function() return json.decode(raw) end)
     if ok and type(data) == 'table' then return data end
-    return {}
+    return fallback
 end
 
 local function clamp(v, lo, hi)
@@ -33,9 +50,44 @@ local function clamp(v, lo, hi)
     return v
 end
 
+local function defaultWear()
+    return { engine = 0, turbo = 0, transmission = 0, brakes = 0, suspension = 0, tires = 0 }
+end
+
+local function loadWear(build)
+    local wear = defaultWear()
+    local data = decodeJson(build and build.wear, nil)
+    if data then
+        for k in pairs(wear) do wear[k] = tonumber(data[k]) or 0 end
+    end
+    return wear
+end
+
+local function saveWear(plate, wear)
+    return MySQL.update.await(
+        'UPDATE srv1_shop_builds SET wear = ? WHERE plate = ?',
+        { json.encode(wear), plate }
+    )
+end
+
+local function ensureBuild(plate)
+    local build = MySQL.single.await('SELECT * FROM srv1_shop_builds WHERE plate = ?', { plate })
+    if build then return build end
+
+    local veh = MySQL.single.await('SELECT * FROM player_vehicles WHERE plate = ? LIMIT 1', { plate })
+    if not veh then return nil end
+
+    MySQL.insert.await(
+        'INSERT INTO srv1_shop_builds (plate, citizenid, vehicle, wear) VALUES (?, ?, ?, ?)',
+        { plate, veh.citizenid, veh.vehicle, json.encode(defaultWear()) }
+    )
+
+    return MySQL.single.await('SELECT * FROM srv1_shop_builds WHERE plate = ?', { plate })
+end
+
 local function buildSpecs(row, build)
     local base = Oficina.vehicles[row.vehicle] or Oficina.fallback
-    local mods = decodeMods(row.mods)
+    local mods = decodeJson(row.mods, {})
 
     local engine = tonumber(build and build.engine_level) or tonumber(mods.modEngine) or 0
     local turbo = tonumber(build and build.turbo) or (mods.modTurbo and 1 or 0)
@@ -46,22 +98,26 @@ local function buildSpecs(row, build)
     local tires = (build and build.tires) or 'street'
     local injection = (build and build.injection_map) or 'normal'
 
+    local wear = loadWear(build)
     local inj = Oficina.injection[injection] or Oficina.injection.normal
     local grip = Oficina.tireGrip[tires] or 1.0
+
+    local healthEngine = clamp(math.floor((1000.0 - (tonumber(mods.engineHealth) or 1000.0)) / 10.0), 0, 100)
+    local healthBody = clamp(math.floor((1000.0 - (tonumber(mods.bodyHealth) or 1000.0)) / 10.0), 0, 100)
+    local fuel = tonumber(mods.fuelLevel) or tonumber(row.fuel) or 100.0
+
+    local engineWear = clamp(healthEngine + wear.engine, 0, 100)
+    local tireWear = clamp(wear.tires, 0, 100)
+    local transWear = clamp(wear.transmission, 0, 100)
 
     local power = base.power * (1.0 + engine * 0.07 + turbo * 0.32 + inj.power)
     local weight = base.weight * (1.0 - weightReduction * 0.04)
 
-    local engineHealth = tonumber(mods.engineHealth) or 1000.0
-    local bodyHealth = tonumber(mods.bodyHealth) or 1000.0
-    local fuel = tonumber(mods.fuelLevel) or tonumber(row.fuel) or 100.0
-
-    local engineWear = clamp(math.floor((1000.0 - engineHealth) / 10.0), 0, 100)
-    local bodyWear = clamp(math.floor((1000.0 - bodyHealth) / 10.0), 0, 100)
-
     power = power * (1.0 - engineWear * 0.0025)
+    grip = grip * (1.0 - tireWear * 0.003)
+
     local pwr = power / (weight / 1000.0)
-    local et = 13.2 * (250.0 / pwr) ^ 0.45 / grip
+    local et = (13.2 * (250.0 / pwr) ^ 0.45 / grip) * (1.0 + transWear * 0.001)
     local trap = 100.0 + pwr * 0.28
 
     local suggestions = {}
@@ -72,9 +128,9 @@ local function buildSpecs(row, build)
             level = 'warn',
         }
     end
-    if bodyWear >= 30 then
+    if healthBody >= 30 then
         suggestions[#suggestions + 1] = {
-            text = ('Lataria com %d%% de dano: revisar antes da prova.'):format(bodyWear),
+            text = ('Lataria com %d%% de dano: revisar antes da prova.'):format(healthBody),
             level = 'warn',
         }
     end
@@ -88,6 +144,12 @@ local function buildSpecs(row, build)
         suggestions[#suggestions + 1] = {
             text = 'Pneu street limita a tracao nessa potencia. Radial ou slick ganham largada.',
             level = 'info',
+        }
+    end
+    if tireWear >= 30 then
+        suggestions[#suggestions + 1] = {
+            text = ('Pneu com %d%% de desgaste: o grip cai e o ET sobe.'):format(tireWear),
+            level = 'warn',
         }
     end
     if turbo == 0 and pwr < 300 then
@@ -112,6 +174,24 @@ local function buildSpecs(row, build)
         suggestions[#suggestions + 1] = {
             text = 'Build equilibrada para a categoria. Foque em consistencia de largada.',
             level = 'ok',
+        }
+    end
+
+    local parts = {}
+    for _, key in ipairs(PART_ORDER) do
+        local cfg = Oficina.parts[key]
+        local level = key == 'tires' and 0 or (tonumber(build and build[LEVEL_COLUMN[key]]) or 0)
+        local w = clamp(wear[key] or 0, 0, 100)
+
+        parts[#parts + 1] = {
+            key = key,
+            label = cfg.label,
+            level = level,
+            max = cfg.max,
+            wear = math.floor(w + 0.5),
+            repairCost = math.floor(w * cfg.repair + 0.5),
+            upgradeCost = (LEVEL_COLUMN[key] and level < cfg.max)
+                and (cfg.base + cfg.step * level) or nil,
         }
     end
 
@@ -150,9 +230,10 @@ local function buildSpecs(row, build)
         },
         wear = {
             engine = engineWear,
-            body = bodyWear,
+            body = healthBody,
             fuel = math.floor(fuel + 0.5),
         },
+        parts = parts,
         apply = {
             engine = engine,
             transmission = transmission,
@@ -188,20 +269,28 @@ local function loadVehicle(src, plate)
     if not row then return nil, 'esse veiculo nao e seu' end
 
     local build = MySQL.single.await('SELECT * FROM srv1_shop_builds WHERE plate = ?', { plate })
-    return buildSpecs(row, build), nil, p
+    local data = buildSpecs(row, build)
+    data.money = p.bank
+    data.ok = true
+    return data, nil, p
+end
+
+local function addPurchase(p, plate, kind, part, amount)
+    MySQL.insert.await([[
+        INSERT INTO srv1_shop_purchases (plate, citizenid, kind, part, amount)
+        VALUES (?, ?, ?, ?, ?)
+    ]], { plate, p.citizenid, kind, part, amount })
 end
 
 lib.callback.register('srv1_oficina:data', function(src, plate)
     local data, err = loadVehicle(src, plate)
     if not data then return { ok = false, msg = err or 'erro' } end
-    data.ok = true
     return data
 end)
 
 lib.callback.register('srv1_oficina:apply', function(src, plate)
     local data, err = loadVehicle(src, plate)
     if not data then return { ok = false, msg = err or 'erro' } end
-    data.ok = true
     return data
 end)
 
@@ -225,8 +314,99 @@ lib.callback.register('srv1_oficina:setInjection', function(src, plate, map)
         ON DUPLICATE KEY UPDATE injection_map = VALUES(injection_map)
     ]], { plate, p.citizenid, row.vehicle, map })
 
-    local data = loadVehicle(src, plate)
-    if not data then return { ok = false, msg = 'erro ao recarregar' } end
-    data.ok = true
+    local data, err = loadVehicle(src, plate)
+    if not data then return { ok = false, msg = err or 'erro' } end
     return data
+end)
+
+lib.callback.register('srv1_oficina:repair', function(src, plate, part)
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local cfg = Oficina.parts[part]
+    if not cfg then return { ok = false, msg = 'peca invalida' } end
+
+    plate = tostring(plate or ''):gsub('%s+$', ''):upper()
+    local build = ensureBuild(plate)
+    if not build then return { ok = false, msg = 'veiculo sem build' } end
+
+    local wear = loadWear(build)
+    local cost = math.floor((wear[part] or 0) * cfg.repair + 0.5)
+    if cost <= 0 then return { ok = false, msg = 'essa peca nao precisa de reparo' } end
+
+    if p.bank < cost then return { ok = false, msg = ('faltam R$ %d no banco'):format(cost - p.bank) } end
+
+    local player = getPlayer(src)
+    if not player then return { ok = false, msg = 'jogador invalido' } end
+    if player.Functions.RemoveMoney('bank', cost, 'oficina-reparo') == false then
+        return { ok = false, msg = 'falha ao cobrar' }
+    end
+
+    wear[part] = 0
+    saveWear(plate, wear)
+    addPurchase(p, plate, 'repair', part, cost)
+
+    local data, err = loadVehicle(src, plate)
+    if not data then return { ok = false, msg = err or 'erro' } end
+    data.msg = ('%s reparado por R$ %d'):format(cfg.label, cost)
+    return data
+end)
+
+lib.callback.register('srv1_oficina:upgrade', function(src, plate, part)
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local cfg = Oficina.parts[part]
+    local column = LEVEL_COLUMN[part]
+    if not cfg or not column then return { ok = false, msg = 'peca invalida' } end
+
+    plate = tostring(plate or ''):gsub('%s+$', ''):upper()
+    local build = ensureBuild(plate)
+    if not build then return { ok = false, msg = 'veiculo sem build' } end
+
+    local level = tonumber(build[column]) or 0
+    if level >= cfg.max then return { ok = false, msg = 'nivel maximo' } end
+
+    local cost = cfg.base + cfg.step * level
+    if p.bank < cost then return { ok = false, msg = ('faltam R$ %d no banco'):format(cost - p.bank) } end
+
+    local player = getPlayer(src)
+    if not player then return { ok = false, msg = 'jogador invalido' } end
+    if player.Functions.RemoveMoney('bank', cost, 'oficina-upgrade') == false then
+        return { ok = false, msg = 'falha ao cobrar' }
+    end
+
+    MySQL.update.await(
+        ('UPDATE srv1_shop_builds SET %s = %s + 1 WHERE plate = ?'):format(column, column),
+        { plate }
+    )
+    addPurchase(p, plate, 'upgrade', part, cost)
+
+    local data, err = loadVehicle(src, plate)
+    if not data then return { ok = false, msg = err or 'erro' } end
+    data.msg = ('%s nivel %d por R$ %d'):format(cfg.label, level + 1, cost)
+    return data
+end)
+
+-- Chamado pela arrancada ao terminar uma bateria.
+exports('addWear', function(plate, runs)
+    plate = tostring(plate or ''):gsub('%s+$', ''):upper()
+    if plate == '' then return false end
+
+    local build = ensureBuild(plate)
+    if not build then return false end
+
+    local wear = loadWear(build)
+    local inj = Oficina.injection[build.injection_map] or Oficina.injection.normal
+    local turbo = tonumber(build.turbo) or 0
+    local mult = inj.wear * (tonumber(runs) or 1)
+
+    for _, key in ipairs(PART_ORDER) do
+        local per = Oficina.wearPerRun[key] or 0
+        if key == 'turbo' and turbo == 0 then per = 0 end
+        wear[key] = clamp((wear[key] or 0) + per * mult, 0, 100)
+    end
+
+    saveWear(plate, wear)
+    return true
 end)

@@ -137,7 +137,8 @@ O servidor é a autoridade:
 4. Calcula **RT** (verde → saída), **ET** (saída → chegada) e **trap** (km/h no trecho final).
 5. Saída antes do verde = **red light**; não cruzar a chegada = **DNF**; quem chega primeiro vence.
 
-O cliente só desenha a contagem e o "GO". Ele não informa tempo nem reação.
+A inscrição guarda a placa; ao fim da bateria a arrancada chama o desgaste da oficina
+(`srv1_oficina:addWear`). O cliente só desenha a contagem e o "GO". Ele não informa tempo nem reação.
 
 No boot, o resource imprime um diagnóstico: versão, distância/rumo/calibração de cada pista e
 quantos eventos existem no banco.

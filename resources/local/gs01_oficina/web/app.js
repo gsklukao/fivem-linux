@@ -43,6 +43,7 @@ function renderBadges(d) {
     { text: `Motor ${wear.engine}%`, cls: wear.engine >= 20 ? "warn" : "ok" },
     { text: `Lataria ${wear.body}%`, cls: wear.body >= 30 ? "warn" : "" },
     { text: `Combustível ${wear.fuel}%`, cls: wear.fuel < 25 ? "bad" : "" },
+    { text: `Banco R$ ${d.money || 0}`, cls: "" },
   ];
 
   $("#badges").innerHTML = badges.map((b) =>
@@ -171,6 +172,51 @@ function renderInjection(d) {
   });
 }
 
+function renderParts(d) {
+  const rows = (d.parts || []).map((p) => {
+    const cls = p.wear >= 50 ? "bad" : p.wear >= 25 ? "warn" : "ok";
+    const repair = p.repairCost > 0
+      ? `<button class="btn sm" data-repair="${p.key}">R$ ${p.repairCost}</button>`
+      : `<button class="btn sm" disabled>—</button>`;
+    const upgrade = p.upgradeCost != null
+      ? `<button class="btn sm" data-upgrade="${p.key}">R$ ${p.upgradeCost}</button>`
+      : "—";
+
+    return `<tr>
+      <td>${esc(p.label)}</td>
+      <td class="mono">${p.level}/${p.max}</td>
+      <td><div class="bar small"><i style="width:${p.wear}%"></i></div></td>
+      <td class="mono ${cls}">${p.wear}%</td>
+      <td>${repair}</td>
+      <td>${upgrade}</td>
+    </tr>`;
+  }).join("");
+
+  $("#parts").innerHTML = rows;
+  $("#money").textContent = `Banco: R$ ${d.money || 0}`;
+
+  $("#parts").querySelectorAll("[data-repair]").forEach((btn) => {
+    btn.addEventListener("click", () => shopAction("repair", btn.dataset.repair));
+  });
+
+  $("#parts").querySelectorAll("[data-upgrade]").forEach((btn) => {
+    btn.addEventListener("click", () => shopAction("upgrade", btn.dataset.upgrade));
+  });
+}
+
+async function shopAction(kind, part) {
+  const res = await nui(kind, { plate, part });
+
+  if (!res || res.ok === false) {
+    toast((res && res.msg) || "Falha na operação.");
+    return;
+  }
+
+  state = res;
+  render(res);
+  toast(res.msg || "Feito.");
+}
+
 function renderTips(d) {
   $("#tips").innerHTML = (d.suggestions || []).map((s) =>
     `<div class="tip ${s.level}"><i></i><span>${esc(s.text)}</span></div>`
@@ -186,6 +232,7 @@ function render(d) {
   renderBars(d);
   drawDyno(d.dyno || []);
   renderInjection(d);
+  renderParts(d);
   renderTips(d);
 }
 
@@ -264,6 +311,15 @@ window.addEventListener("message", (ev) => {
     specs: { power: 292, weight: 1450, pwr: 201.4, et: 13.05, trap: 156, grip: 1.0, tire: "street" },
     build: { engine: 2, turbo: 0, transmission: 2, brakes: 1, suspension: 2, weightReduction: 1, injection: "normal" },
     wear: { engine: 8, body: 12, fuel: 72 },
+    money: 12500,
+    parts: [
+      { key: "engine", label: "Motor", level: 2, max: 4, wear: 18, repairCost: 2160, upgradeCost: 20000 },
+      { key: "turbo", label: "Turbo", level: 0, max: 1, wear: 0, repairCost: 0, upgradeCost: 12000 },
+      { key: "transmission", label: "Câmbio", level: 2, max: 3, wear: 9, repairCost: 810, upgradeCost: 12000 },
+      { key: "brakes", label: "Freio", level: 1, max: 3, wear: 4, repairCost: 240, upgradeCost: 5000 },
+      { key: "suspension", label: "Suspensão", level: 2, max: 3, wear: 6, repairCost: 420, upgradeCost: 8500 },
+      { key: "tires", label: "Pneu", level: 0, max: 1, wear: 32, repairCost: 1280, upgradeCost: null },
+    ],
     injection: {
       current: "normal",
       options: [

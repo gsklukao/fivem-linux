@@ -1,5 +1,10 @@
 # Changelog — srv1_arrancada
 
+## 0.9.1 — 2026-11-08
+
+- Inscrição guarda a placa do veículo (`srv1_drag_entries.plate`).
+- Ao fim de cada bateria, chama `srv1_oficina:addWear(placa, 1)` para desgastar as peças.
+
 ## 0.9.0 — 2026-11-08
 
 - Telemetria por faixa: amostras de 25 ms gravadas em `srv1_drag_traces` (migration 010).
