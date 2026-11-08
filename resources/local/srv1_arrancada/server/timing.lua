@@ -215,6 +215,12 @@ function Timing.cancel()
     if not a then return end
     active = nil
 
+    for _, lane in pairs({ a.laneA, a.laneB }) do
+        if lane and lane.src then
+            TriggerClientEvent('srv1_arrancada:treeAbort', lane.src)
+        end
+    end
+
     if a.onDone then
         pcall(a.onDone, {
             eventId = a.eventId,

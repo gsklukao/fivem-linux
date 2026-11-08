@@ -106,6 +106,14 @@ servidor.
 - `test` — test & tune; sem pontos e sem recorde.
 - Campeonato — `/arr serie ...`, várias etapas somando pontos.
 
+## Semáforo e posto de controle
+
+- A árvore de largada é desenhada na NUI: 3 âmbares (500 ms cada) e verde, com "GO!".
+  O servidor agenda o verde; o cliente só anima.
+- Cada pista tem um **posto de controle** (mesa + monitor) na entrada, com alvo
+  "Abrir painel da arrancada" (`ox_target`). É o painel físico até o MLO dedicado.
+- Abortar a bateria esconde a árvore na hora.
+
 ## Como o tempo é medido
 
 O servidor é a autoridade:
@@ -136,7 +144,7 @@ Aplicar em ordem: `mariadb qbox < scripts/migrations/006-arrancada-core.sql` …
 
 - `dupla` em **equipe de 2 pilotos** ainda não; a dupla eliminação está pronta.
 - Árvore é texto (PREPARE/GO), não semáforo gráfico.
-- O painel abre por comando; o monitor físico no MLO entra na etapa do interior.
+- O painel abre por comando e pelo monitor do posto; o MLO dedicado ainda não existe.
 - Categorias são só rótulo (`livre`, `street`, `pro`), sem vistoria de build.
 
 ## Próximo

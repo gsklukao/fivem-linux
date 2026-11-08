@@ -214,19 +214,11 @@ RegisterNetEvent('srv1_arrancada:menu', function()
 end)
 
 RegisterNetEvent('srv1_arrancada:tree', function(delay)
-    CreateThread(function()
-        local greenAt = GetGameTimer() + math.max(0, delay or 0)
+    SendNUIMessage({ type = 'tree', delay = math.max(0, delay or 0) })
+end)
 
-        while GetGameTimer() < greenAt do
-            local left = math.max(0, greenAt - GetGameTimer())
-            lib.showTextUI(('PREPARE  %.1f'):format(left / 1000), { position = 'top-center' })
-            Wait(50)
-        end
-
-        lib.showTextUI('GO!', { position = 'top-center', icon = 'flag-checkered' })
-        Wait(900)
-        lib.hideTextUI()
-    end)
+RegisterNetEvent('srv1_arrancada:treeAbort', function()
+    SendNUIMessage({ type = 'treeAbort' })
 end)
 
 RegisterNetEvent('srv1_arrancada:tp', function(trackId, d, l)

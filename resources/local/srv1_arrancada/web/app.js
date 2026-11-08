@@ -609,6 +609,52 @@ window.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape") nui("close", {});
 });
 
+/* ---------------------------------------------------------------- tree */
+
+let treeTimers = [];
+
+function clearTree() {
+  treeTimers.forEach((t) => clearTimeout(t));
+  treeTimers = [];
+
+  const tree = $("#tree");
+  if (!tree) return;
+  tree.querySelectorAll(".light").forEach((l) => l.classList.remove("on"));
+  const label = $("#tree-label");
+  if (label) {
+    label.classList.remove("go");
+    label.textContent = "STAGE";
+  }
+}
+
+function showTree(delay) {
+  clearTree();
+
+  const tree = $("#tree");
+  const label = $("#tree-label");
+  if (!tree || !label) return;
+
+  tree.classList.remove("hidden");
+  delay = Math.max(0, Number(delay) || 0);
+
+  const ambers = tree.querySelectorAll(".light.amber");
+  const green = tree.querySelector(".light.green");
+
+  [0, 1, 2].forEach((i) => {
+    const at = Math.max(0, delay - (3 - i) * 500);
+    treeTimers.push(setTimeout(() => ambers[i].classList.add("on"), at));
+  });
+
+  treeTimers.push(setTimeout(() => {
+    ambers.forEach((a) => a.classList.remove("on"));
+    green.classList.add("on");
+    label.textContent = "GO!";
+    label.classList.add("go");
+  }, delay));
+
+  treeTimers.push(setTimeout(() => tree.classList.add("hidden"), delay + 900));
+}
+
 window.addEventListener("message", (ev) => {
   const data = ev.data || {};
 
@@ -620,6 +666,15 @@ window.addEventListener("message", (ev) => {
 
   if (data.type === "close") {
     $("#app").classList.add("hidden");
+  }
+
+  if (data.type === "tree") {
+    showTree(data.delay);
+  }
+
+  if (data.type === "treeAbort") {
+    clearTree();
+    $("#tree").classList.add("hidden");
   }
 });
 
@@ -692,4 +747,8 @@ window.addEventListener("message", (ev) => {
   tab = params.get("tab") || "dashboard";
   document.getElementById("app").classList.remove("hidden");
   render();
+
+  if (params.has("tree")) {
+    setTimeout(() => showTree(2500), 300);
+  }
 })();

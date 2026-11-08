@@ -65,6 +65,12 @@ Arrancada = {
         { id = 'sandy_inspector', track = 'sandy', role = 'inspector', label = 'Vistoria',   model = 's_m_m_autoshop_02', d = -30.0, l = -9.0,  face = 0.0 },
     },
 
+    -- Posto de controle (mesa + monitor) que abre o painel.
+    panels = {
+        { id = 'lsia_panel',  track = 'lsia',  d = -68.0, l = 14.0, face = 180.0 },
+        { id = 'sandy_panel', track = 'sandy', d = -58.0, l = 12.0, face = 180.0 },
+    },
+
     permissions = {
         staff = 'srv1.arrancada',
     },
