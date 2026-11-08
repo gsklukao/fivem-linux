@@ -162,3 +162,71 @@ function DB.recentRecords(track, limit)
         LIMIT ?
     ]], { track, limit or 20 })
 end
+
+-- ---------------------------------------------------------------- apostas
+
+function DB.addBet(eventId, runId, citizenid, name, lane, amount, odds)
+    local ok, id = pcall(function()
+        return MySQL.insert.await([[
+            INSERT INTO srv1_drag_bets (event_id, run_id, citizenid, name, lane, amount, odds)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ]], { eventId, runId, citizenid, name, lane, amount, odds })
+    end)
+    if not ok then return nil end
+    return id
+end
+
+function DB.betByCitizen(runId, citizenid)
+    return MySQL.single.await(
+        'SELECT * FROM srv1_drag_bets WHERE run_id = ? AND citizenid = ?',
+        { runId, citizenid }
+    )
+end
+
+function DB.pendingBets(runId)
+    return MySQL.query.await(
+        "SELECT * FROM srv1_drag_bets WHERE run_id = ? AND status = 'pending'",
+        { runId }
+    )
+end
+
+function DB.markBet(id, status, payout)
+    return MySQL.update.await([[
+        UPDATE srv1_drag_bets
+        SET status = ?, payout = ?, settled_at = NOW()
+        WHERE id = ? AND status = 'pending'
+    ]], { status, payout, id })
+end
+
+function DB.betPool(runId)
+    return MySQL.query.await([[
+        SELECT lane, COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total
+        FROM srv1_drag_bets
+        WHERE run_id = ? AND status IN ('pending', 'won', 'lost', 'claim')
+        GROUP BY lane
+    ]], { runId })
+end
+
+function DB.betList(runId)
+    return MySQL.query.await([[
+        SELECT name, lane, amount, odds, status, payout
+        FROM srv1_drag_bets
+        WHERE run_id = ?
+        ORDER BY id DESC
+        LIMIT 50
+    ]], { runId })
+end
+
+function DB.claims(citizenid)
+    return MySQL.query.await([[
+        SELECT id, payout FROM srv1_drag_bets
+        WHERE citizenid = ? AND status = 'claim' AND payout IS NOT NULL
+    ]], { citizenid })
+end
+
+function DB.payClaim(id)
+    return MySQL.update.await(
+        "UPDATE srv1_drag_bets SET status = 'paid' WHERE id = ? AND status = 'claim'",
+        { id }
+    )
+end

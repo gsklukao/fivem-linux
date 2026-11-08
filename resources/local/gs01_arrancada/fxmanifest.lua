@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_arrancada'
 author 'servidor-de-teste'
 description 'Nucleo da arrancada: evento, bateria, tree, tempo, pontos e ranking'
-version '0.2.0'
+version '0.3.0'
 license 'MIT'
 
 ui_page 'web/index.html'
@@ -29,12 +29,14 @@ shared_scripts {
 client_scripts {
     'client/main.lua',
     'client/panel.lua',
+    'client/npc.lua',
 }
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/db.lua',
     'server/timing.lua',
+    'server/bets.lua',
     'server/bracket.lua',
     'server/main.lua',
 }
@@ -42,6 +44,7 @@ server_scripts {
 dependencies {
     'ox_lib',
     'oxmysql',
+    'ox_target',
     'qbx_core',
     'srv1_arrancada_maps',
 }

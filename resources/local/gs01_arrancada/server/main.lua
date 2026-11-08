@@ -197,6 +197,7 @@ onRunDone = function(ev, run, result)
     if result.status == 'aborted' then
         run.status = 'scheduled'
         DB.resetRun(run.id)
+        Bets.refund(run.id)
         if run.entry_a then
             notifyEntry(ev, ev.entries[tonumber(run.entry_a)], 'Bateria cancelada; pode ser chamada de novo.', 'warning')
         end
@@ -232,6 +233,12 @@ onRunDone = function(ev, run, result)
         trapB = run.trap_b,
         status = 'finished',
     })
+
+    if result.winner then
+        Bets.settle(run.id, result.winner)
+    else
+        Bets.refund(run.id)
+    end
 
     local pointsOn = Arrancada.modes[ev.mode] and Arrancada.modes[ev.mode].points
 
@@ -456,6 +463,7 @@ local function cmdStart(src)
     if not started then
         run.status = 'scheduled'
         DB.resetRun(run.id)
+        Bets.refund(run.id)
         reply(src, err or 'erro ao iniciar', 'error')
     end
 end
@@ -660,6 +668,16 @@ local function panelSnapshot(src)
 
         data.records = DB.records(active.track, active.class, 10) or {}
 
+        local run = currentRun(active)
+        if run then
+            data.bets = Bets.summary(run.id)
+            local ea = run.entry_a and active.entries[tonumber(run.entry_a)]
+            local eb = run.entry_b and active.entries[tonumber(run.entry_b)]
+            data.bets.a = ea and ea.name or nil
+            data.bets.b = eb and eb.name or nil
+            data.bets.rake = Arrancada.bets.rake
+        end
+
         local ok, track = pcall(function()
             return exports.srv1_arrancada_maps:getTrack(active.track)
         end)
@@ -714,6 +732,49 @@ lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
     end
 
     return { ok = false, msg = 'acao desconhecida' }
+end)
+
+lib.callback.register('srv1_arrancada:betState', function(src)
+    if not active or active.status ~= 'running' then return nil end
+
+    local run = currentRun(active)
+    if not run or not run.entry_b then return nil end
+
+    local a = run.entry_a and active.entries[tonumber(run.entry_a)]
+    local b = run.entry_b and active.entries[tonumber(run.entry_b)]
+    if not a or not b then return nil end
+
+    local summary = Bets.summary(run.id)
+    local p = playerData(src)
+    local mine = p and DB.betByCitizen(run.id, p.citizenid) or nil
+
+    return {
+        runId = run.id,
+        a = a.name,
+        b = b.name,
+        closed = Timing.isActive(),
+        min = Arrancada.bets.min,
+        max = Arrancada.bets.max,
+        pool = summary.pool,
+        mine = mine and { lane = mine.lane, amount = tonumber(mine.amount), status = mine.status } or nil,
+    }
+end)
+
+lib.callback.register('srv1_arrancada:placeBet', function(src, lane, amount)
+    if not active or active.status ~= 'running' then
+        return { ok = false, msg = 'evento nao esta em andamento' }
+    end
+
+    local run = currentRun(active)
+    if not run then return { ok = false, msg = 'sem bateria aberta' } end
+
+    local ok, msg = Bets.place(src, active, run, lane, amount)
+    return { ok = ok, msg = msg }
+end)
+
+lib.callback.register('srv1_arrancada:claim', function(src)
+    local ok, msg, total = Bets.claim(src)
+    return { ok = ok, msg = msg, total = total or 0 }
 end)
 
 -- ---------------------------------------------------------------- boot

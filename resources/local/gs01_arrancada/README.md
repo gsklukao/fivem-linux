@@ -1,7 +1,7 @@
 # srv1_arrancada
 
 Núcleo da arrancada para Qbox: evento, inscrição, chave, árvore, medição de tempo, pontos e
-recordes. Versão **0.2.0**.
+recordes. Versão **0.3.0**.
 
 A pista (props, blips, markers) vem do [srv1_arrancada_maps](../srv1_arrancada_maps). Este
 resource cuida da corrida em si e do banco.
@@ -66,6 +66,29 @@ Permissão de staff: `add_ace group.admin srv1.arrancada allow`.
 Prévia das telas: `docs/img/panel-dashboard.png`, `panel-staff.png`, `panel-bracket.png`,
 `panel-ranking.png`.
 
+## NPCs
+
+Cada pista tem quatro NPCs locais, posicionados em relação ao eixo da pista (`config.npcs`):
+
+| NPC | O que faz |
+|---|---|
+| Bilheteria | abre o menu de inscrição (`/arr`) |
+| Apostas (bookie) | aposta na bateria 1x1 aberta |
+| Caixa | paga prêmio/estorno de quem estava offline |
+| Vistoria | mostra veículo, evento e classe |
+
+Se o modelo não existir, o NPC é ignorado com log. NPC é interface: toda ação é validada no
+servidor.
+
+## Apostas (escrow)
+
+- 1x1, odds fixas 2.00, taxa da casa 10% sobre o prêmio, mínimo/máximo em `config.bets`.
+- O dinheiro sai do `cash` no ato, fica preso no servidor e trava no verde.
+- Piloto não aposta na própria bateria; uma aposta por piloto por bateria.
+- Vitória paga `valor × odds × (1 − taxa)`; cancelamento estorna; quem está offline recebe no
+  caixa.
+- Extrato e pools aparecem na aba **Apostas** do painel.
+
 ## Modos
 
 - `solo` — cada inscrito corre sozinho; ranking por ET.
@@ -95,19 +118,20 @@ O cliente só desenha a contagem e o "GO". Ele não informa tempo nem reação.
 | `srv1_drag_runs` | baterias (ET, RT, trap, vencedor) |
 | `srv1_drag_points` | pontos por evento |
 | `srv1_drag_records` | recorde por pista/classe |
+| `srv1_drag_bets` | apostas, status e payout |
 
 Aplicar: `mariadb qbox < scripts/migrations/006-arrancada-core.sql`.
 
 ## Limitações desta versão
 
-- NPCs e apostas ainda não.
+- `dupla` e `campeonato` ainda não (só `solo`, `duel` e `test`).
 - Árvore é texto (PREPARE/GO), não semáforo gráfico.
-- O painel abre por comando; o monitor físico no MLO entra na etapa do mapa/interior.
+- O painel abre por comando; o monitor físico no MLO entra na etapa do interior.
 - Sem aposta, sem dupla, sem campeonato.
 - Categorias são só rótulo (`livre`, `street`, `pro`), sem vistoria de build.
 
 ## Próximo
 
 - Semáforo gráfico e abertura do painel pelo monitor do MLO.
-- NPC de bilheteria/vistoria/aposta.
-- Apostas com escrow, dupla e campeonato.
+- Dupla (equipe/dupla eliminação) e campeonato com etapas.
+- Vistoria real por build/classe.
