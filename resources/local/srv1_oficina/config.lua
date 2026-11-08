@@ -98,6 +98,15 @@ Oficina = {
         { min = 300, label = 'Lenda' },
     },
 
+    -- Estoque e limites de compra.
+    stock = {
+        default = 5,
+        max = 12,
+        restockCost = 1500,
+        restockQty = 3,
+        dailyUpgrades = 3,
+    },
+
     -- Sessao de dinamometro.
     dyno = { cost = 500 },
 

@@ -150,6 +150,7 @@ add('banco: tabela srv1_car_market', function() return tableExists('srv1_car_mar
 add('banco: tabela srv1_car_wagers', function() return tableExists('srv1_car_wagers') end)
 add('banco: tabela srv1_shop_owners', function() return tableExists('srv1_shop_owners') end)
 add('banco: tabela srv1_shop_ledger', function() return tableExists('srv1_shop_ledger') end)
+add('banco: tabela srv1_shop_stock', function() return tableExists('srv1_shop_stock') end)
 add('export srv1_oficina:transferCar', function() return hasExport('srv1_oficina', 'transferCar') end)
 add('banco: players.phone_number (npwd)', function()
     local ok, count = pcall(function()

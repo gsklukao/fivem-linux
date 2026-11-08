@@ -90,6 +90,12 @@ RegisterNUICallback('shopBuy', function(_, cb)
     cb(res or { ok = false, msg = 'sem resposta do servidor' })
 end)
 
+RegisterNUICallback('shopRestock', function(data, cb)
+    service('Repondo estoque', 3000)
+    local res = lib.callback.await('srv1_oficina:shopRestock', false, currentShop, data and data.part, currentPlate)
+    cb(res or { ok = false, msg = 'sem resposta do servidor' })
+end)
+
 RegisterNUICallback('shopWithdraw', function(_, cb)
     local res = lib.callback.await('srv1_oficina:shopWithdraw', false, currentShop, currentPlate)
     cb(res or { ok = false, msg = 'sem resposta do servidor' })

@@ -381,6 +381,32 @@ local function shopState(shopId, src)
     }
 end
 
+local stockEnsured = {}
+
+local function ensureStock(shopId)
+    if not shopId or stockEnsured[shopId] then return end
+
+    for part in pairs(Oficina.parts) do
+        MySQL.insert.await([[
+            INSERT IGNORE INTO srv1_shop_stock (shop_id, part, qty) VALUES (?, ?, ?)
+        ]], { shopId, part, Oficina.stock.default })
+    end
+
+    stockEnsured[shopId] = true
+end
+
+local function stockOf(shopId)
+    local map = {}
+    local rows = MySQL.query.await(
+        'SELECT part, qty FROM srv1_shop_stock WHERE shop_id = ?', { shopId }) or {}
+
+    for _, row in ipairs(rows) do
+        map[row.part] = tonumber(row.qty) or 0
+    end
+
+    return map
+end
+
 local function nearShop(src, shop)
     local ped = GetPlayerPed(src)
     if ped == 0 then return false end
@@ -451,6 +477,24 @@ local function loadVehicle(src, plate, shopId)
     ]], { plate }) or {}
 
     data.shop = shopState(shopId, src)
+
+    local shop = findShop(shopId)
+    if shop then
+        ensureStock(shop.id)
+        local stock = stockOf(shop.id)
+
+        data.stock = {}
+        for _, part in ipairs(PART_ORDER) do
+            local cfg = Oficina.parts[part]
+            data.stock[#data.stock + 1] = {
+                key = part,
+                label = cfg.label,
+                qty = stock[part] or 0,
+                max = Oficina.stock.max,
+            }
+        end
+    end
+
     data.money = p.bank
     data.ok = true
     return data, nil, p
@@ -570,12 +614,41 @@ lib.callback.register('srv1_oficina:upgrade', function(src, plate, part, shopId)
     local level = tonumber(build[column]) or 0
     if level >= cfg.max then return { ok = false, msg = 'nivel maximo' } end
 
+    ensureStock(shop.id)
+    local stock = stockOf(shop.id)
+    if (stock[part] or 0) <= 0 then
+        return { ok = false, msg = 'sem estoque dessa peca na oficina' }
+    end
+
+    local daily = MySQL.scalar.await([[
+        SELECT COUNT(*) FROM srv1_shop_purchases
+        WHERE citizenid = ? AND kind = 'upgrade' AND DATE(created_at) = CURDATE()
+    ]], { p.citizenid })
+
+    if tonumber(daily) and tonumber(daily) >= Oficina.stock.dailyUpgrades then
+        return { ok = false, msg = ('limite diario de %d upgrades'):format(Oficina.stock.dailyUpgrades) }
+    end
+
     local cost = cfg.base + cfg.step * level
     if p.bank < cost then return { ok = false, msg = ('faltam R$ %d no banco'):format(cost - p.bank) } end
 
+    local took = MySQL.update.await([[
+        UPDATE srv1_shop_stock SET qty = qty - 1
+        WHERE shop_id = ? AND part = ? AND qty > 0
+    ]], { shop.id, part })
+
+    if tonumber(took) ~= 1 then
+        return { ok = false, msg = 'sem estoque dessa peca na oficina' }
+    end
+
     local player = getPlayer(src)
-    if not player then return { ok = false, msg = 'jogador invalido' } end
+    if not player then
+        MySQL.update.await('UPDATE srv1_shop_stock SET qty = qty + 1 WHERE shop_id = ? AND part = ?', { shop.id, part })
+        return { ok = false, msg = 'jogador invalido' }
+    end
+
     if player.Functions.RemoveMoney('bank', cost, 'oficina-upgrade') == false then
+        MySQL.update.await('UPDATE srv1_shop_stock SET qty = qty + 1 WHERE shop_id = ? AND part = ?', { shop.id, part })
         return { ok = false, msg = 'falha ao cobrar' }
     end
 
@@ -1105,4 +1178,54 @@ lib.callback.register('srv1_oficina:dynoStart', function(src, plate, shopId)
         power = data.specs.power,
         msg = ('dinamometro: %d hp @ %d rpm'):format(hp, peakRpm),
     }
+end)
+
+
+lib.callback.register('srv1_oficina:shopRestock', function(src, shopId, part, plate)
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local shop = findShop(shopId)
+    if not shop then return { ok = false, msg = 'oficina invalida' } end
+    if not nearShop(src, shop) then return { ok = false, msg = 'va ate a oficina' } end
+    if not Oficina.parts[part] then return { ok = false, msg = 'peca invalida' } end
+
+    local owner = MySQL.single.await(
+        'SELECT * FROM srv1_shop_owners WHERE shop_id = ?', { shop.id })
+    if not owner or owner.citizenid ~= p.citizenid then
+        return { ok = false, msg = 'voce nao e o dono' }
+    end
+
+    ensureStock(shop.id)
+    local stock = stockOf(shop.id)
+    local current = stock[part] or 0
+    local add = math.min(Oficina.stock.restockQty, Oficina.stock.max - current)
+
+    if add <= 0 then return { ok = false, msg = 'estoque cheio' } end
+
+    local cost = add * Oficina.stock.restockCost
+    if p.bank < cost then
+        return { ok = false, msg = ('faltam R$ %d no banco'):format(cost - p.bank) }
+    end
+
+    local player = getPlayer(src)
+    if not player then return { ok = false, msg = 'jogador invalido' } end
+    if player.Functions.RemoveMoney('bank', cost, 'oficina-estoque') == false then
+        return { ok = false, msg = 'falha ao cobrar' }
+    end
+
+    MySQL.update.await(
+        'UPDATE srv1_shop_stock SET qty = qty + ? WHERE shop_id = ? AND part = ?',
+        { add, shop.id, part }
+    )
+
+    MySQL.insert.await([[
+        INSERT INTO srv1_shop_ledger (shop_id, citizenid, kind, amount)
+        VALUES (?, ?, 'restock', ?)
+    ]], { shop.id, p.citizenid, -cost })
+
+    local data = loadVehicle(src, plate, shop.id)
+    if not data then return { ok = false, msg = 'erro ao recarregar' } end
+    data.msg = ('estoque de %s +%d por R$ %d'):format(Oficina.parts[part].label, add, cost)
+    return data
 end)

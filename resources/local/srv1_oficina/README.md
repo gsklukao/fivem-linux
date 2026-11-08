@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.11.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.12.0**.
 
 ## Instalação
 
@@ -83,6 +83,14 @@ orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estour
 - O carro fica travado, sobe RPM e a NUI mostra conta-giros e curva de potência.
 - O resultado (hp e rpm de pico) fica salvo na build e aparece no painel.
 - A potência medida usa o build + ajuste fino + desgaste, com pequena variação de medição.
+
+## Estoque e limites
+
+- Cada oficina tem estoque por peça (`srv1_shop_stock`): começa com 5, máximo 12.
+- **Upgrade consome 1 unidade**; sem estoque, o botão desabilita e o servidor recusa.
+- **Limite diário**: 3 upgrades por jogador (`stock.dailyUpgrades`).
+- Dono repõe no painel: +3 unidades por R$ 1.500 cada, até o máximo; entra no extrato
+  (`restock`).
 
 ## Peças, desgaste e reparo
 
