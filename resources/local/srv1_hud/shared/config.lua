@@ -61,3 +61,12 @@ Config.Menu = {
     key = 'I',
     command = 'hud',
 }
+
+-- Sons de interface (NUI, arquivos em html/audio — ver LICENSE.md).
+-- `volume` e o multiplicador final (0..1); ligar/desligar por som.
+Config.Sound = {
+    enabled = true,
+    volume = 0.55,
+    buckle = true, -- afivelar/soltar o cinto (srv1_seatbelt)
+    zipper = true, -- abrir/fechar o inventario
+}

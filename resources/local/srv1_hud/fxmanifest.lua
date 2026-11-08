@@ -23,6 +23,7 @@ client_scripts {
     'client/compass.lua',
     'client/minimap.lua',
     'client/menu.lua',
+    'client/sound.lua',
     'client/main.lua',
 }
 
@@ -32,6 +33,8 @@ files {
     'html/index.html',
     'html/style.css',
     'html/app.js',
+    'html/audio.js',
+    'html/audio/*',
     'html/fonts/*',
     'shared/config.lua',
 }
