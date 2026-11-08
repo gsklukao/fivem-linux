@@ -1,0 +1,11 @@
+# Changelog — srv1_arrancada_maps
+
+## 0.1.0 — 2026-11-08
+
+- Resource inicial: pistas LSIA (1/4) e Sandy Shores (1/8) em layout paramétrico.
+- `config/tracks.lua` com origem, rumo, distância, markers, gates, edges e extras.
+- Builder com props locais, congelados, colisão por slot e validação de modelo.
+- Blips das duas pistas e markers de entrada/staging/largada/chegada/frenagem.
+- Comandos `/pista info|origem|rumo|testar|limpar|construir|salvar|tp`.
+- Exports `getTrack`, `getPoint`, `getRotation` para o resource de corrida.
+- Cleanup em `onResourceStop` e build idempotente.
