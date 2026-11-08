@@ -1,0 +1,89 @@
+servidor-de-teste - ox_inventory: exclusividade de UI (celular x inventario)
+resource: ox_inventory 2.48.1
+aplicar depois dos patches ox_inventory-f4c/-f4d/-f4f/-f4g/-f4m
+
+Sintoma: com o celular (npwd) aberto, F2 abre o inventario por cima; com o
+inventario aberto, F1 abre o celular por cima. Causa: os dois resources usam
+SetNuiFocusKeepInput(true), entao os keybinds continuam chegando ao jogo.
+
+Correcao no lado do inventario:
+  1. nao abre se exports.npwd:isPhoneVisible() for true;
+  2. ao abrir (openInventory/forceOpenInventory/viewInventory) chama
+     exports.npwd:setPhoneDisabled(true), que faz o toggle do npwd virar no-op;
+  3. ao fechar, reabilita o celular somente se o jogador ainda tem o item
+     `phone` (mesma regra que ja existia em client.setPlayerData).
+
+O reset da trava de digitacao do npwd fica no patch npwd-f4q-ui-exclusiva.
+
+---------------------------------------------------------------------------
+
+--- a/client.lua
++++ b/client.lua
+@@ -38,6 +38,24 @@
+ 	Utils.WeaponWheel()
+ end)
+ 
++-- servidor-de-teste: exclusividade de UI. O npwd abre com SetNuiFocusKeepInput(true), entao
++-- F2 continua disparando o keybind do inventario com o celular na frente (e o
++-- inverso tambem: inventario aberto deixa F1 abrir o celular). Aqui o
++-- inventario nunca abre por cima do celular e desabilita o celular enquanto
++-- estiver aberto; o npwd devolve o estado no close.
++local function srv1PhoneVisible()
++	local ok, visible = pcall(function()
++		return exports.npwd:isPhoneVisible()
++	end)
++	return ok and visible == true
++end
++
++local function srv1PhoneDisabled(state)
++	pcall(function()
++		return exports.npwd:setPhoneDisabled(state)
++	end)
++end
++
+ client.player:set('invBusy', true)
+ client.player:set('invHotkeys', false)
+ client.player:set('canUseWeapons', false)
+@@ -129,6 +147,9 @@
+ function client.openInventory(inv, data)
+ 	if invOpen == nil then return end
+ 
++	-- servidor-de-teste: celular aberto tem prioridade; nao abre inventario por cima
++	if not invOpen and srv1PhoneVisible() then return end
++
+ 	if invOpen then
+ 		if not inv and currentInventory.type == 'newdrop' then
+ 			return client.closeInventory()
+@@ -279,6 +300,7 @@
+     SetInterval(client.interval, 100)
+     SetNuiFocus(true, true)
+     SetNuiFocusKeepInput(true)
++    srv1PhoneDisabled(true)
+     closeTrunk()
+ 
+     if client.screenblur then Utils.blurIn() end
+@@ -336,6 +358,7 @@
+ 	SetInterval(client.interval, 100)
+ 	SetNuiFocus(true, true)
+ 	SetNuiFocusKeepInput(true)
++	srv1PhoneDisabled(true)
+ 	closeTrunk()
+ 
+ 	if client.screenblur then Utils.blurIn() end
+@@ -897,6 +920,8 @@
+ 		invOpen = nil
+ 		SetNuiFocus(false, false)
+ 		SetNuiFocusKeepInput(false)
++		-- servidor-de-teste: devolve o celular (so continua desabilitado se nao tem o item)
++		srv1PhoneDisabled(not (Items and Items.phone and Items.phone.count > 0))
+ 		Utils.blurOut()
+ 		closeTrunk()
+ 		SendNUIMessage({ action = 'closeInventory' })
+@@ -1599,6 +1624,7 @@
+ 	SetInterval(client.interval, 100)
+ 	SetNuiFocus(true, true)
+ 	SetNuiFocusKeepInput(true)
++	srv1PhoneDisabled(true)
+ 	closeTrunk()
+ 
+ 	if client.screenblur then Utils.blurIn() end

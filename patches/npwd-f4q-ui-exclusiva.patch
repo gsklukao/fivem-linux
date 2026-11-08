@@ -1,0 +1,38 @@
+servidor-de-teste - npwd: reset da trava de digitacao (exclusividade de UI)
+resource: npwd 3.15.1-beta.2
+aplicar depois de npwd-f4j5-apps-foto-e-digitacao.patch
+
+A thread `srv1Typing` (f4j5) desabilita W/A/S/D enquanto um campo de texto do
+Instagram/WhatsApp tem foco. Se o celular for fechado (ou trocar de personagem,
+ou o resource parar) com o campo ainda focado, o `blur` pode nao disparar e a
+variavel fica true: o personagem nao anda nem com o celular fechado.
+
+O npwd emite `npwd:disableControlActions(false)` no B() (fechar o celular) e no
+fim do modo camera. Aqui esse evento e o onResourceStop resetam a trava.
+
+O lado do inventario (nao abrir sobre o celular e desabilitar o celular
+enquanto aberto) fica no patch ox_inventory-f4q-ui-exclusiva.
+
+---------------------------------------------------------------------------
+
+--- a/dist/game/client/cl_controls.lua
++++ b/dist/game/client/cl_controls.lua
+@@ -104,3 +104,18 @@
+     srv1Typing = false
+     SetNuiFocusKeepInput(true)
+ end)
++
++-- servidor-de-teste: fechar o celular com um campo de texto focado pode nao disparar o
++-- `blur` do input; sem este reset a thread acima continua desabilitando
++-- W/A/S/D e o personagem nao anda nem com o celular fechado.
++AddEventHandler('npwd:disableControlActions', function(bool)
++    if not bool then
++        srv1Typing = false
++    end
++end)
++
++AddEventHandler('onResourceStop', function(resourceName)
++    if resourceName ~= GetCurrentResourceName() then return end
++    srv1Typing = false
++    SetNuiFocusKeepInput(false)
++end)

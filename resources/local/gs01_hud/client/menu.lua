@@ -84,6 +84,13 @@ end
 
 function HUD.menu.open()
     if menuOpen then return end
+
+    -- servidor-de-teste: interacao unica. Celular (keepInput true) e inventario publicam
+    -- estado; abrir o menu do HUD por cima rouba o foco da NUI deles.
+    local phone = false
+    pcall(function() phone = exports.npwd:isPhoneVisible() end)
+    if phone or LocalPlayer.state.invOpen then return end
+
     menuOpen = true
     SetNuiFocus(true, true)
     SendNUIMessage({ action = 'menu', open = true, settings = settings })
