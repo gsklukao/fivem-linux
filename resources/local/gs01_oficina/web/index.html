@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+  <title>SRV1 — Oficina</title>
+</head>
+<body>
+  <div id="app" class="app hidden">
+    <div class="shell">
+      <header class="head">
+        <div class="brand">
+          <img src="assets/car.svg" alt="">
+          <div><strong>SRV1</strong><span>OFICINA</span></div>
+        </div>
+        <div class="title">
+          <h1 id="v-name">—</h1>
+          <p id="v-sub">—</p>
+        </div>
+        <button id="btn-close" class="icon-btn" title="Fechar (ESC)">✕</button>
+      </header>
+
+      <main class="content">
+        <section class="hero">
+          <img src="assets/car.svg" alt="Carro">
+          <div id="badges" class="badges"></div>
+        </section>
+
+        <section id="stats" class="grid-5"></section>
+
+        <section class="grid-2">
+          <div class="card">
+            <h3>Build atual</h3>
+            <div id="bars" class="bars"></div>
+          </div>
+          <div class="card">
+            <h3>Curva de potência (simulada)</h3>
+            <canvas id="dyno" width="560" height="250"></canvas>
+          </div>
+        </section>
+
+        <section class="grid-2">
+          <div class="card">
+            <h3>Mapa de injeção</h3>
+            <div id="injection" class="actions"></div>
+            <p class="sub" id="inj-hint">—</p>
+          </div>
+          <div class="card">
+            <h3>Sugestões da oficina</h3>
+            <div id="tips" class="tips"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

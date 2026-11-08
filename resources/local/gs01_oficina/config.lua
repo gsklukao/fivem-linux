@@ -1,0 +1,37 @@
+-- config.lua — dados base e regras do painel da oficina.
+
+Oficina = {
+    version = '0.1.0',
+
+    -- Multiplicador de grip por pneu (usado no indice estimado).
+    tireGrip = {
+        street = 1.00,
+        radial = 1.08,
+        slick = 1.15,
+    },
+
+    -- Mapa de injecao: efeito em potencia e desgaste.
+    injection = {
+        economy = { label = 'Economia', power = -0.06, wear = 0.80 },
+        normal = { label = 'Normal', power = 0.00, wear = 1.00 },
+        race = { label = 'Corrida', power = 0.05, wear = 1.25 },
+    },
+
+    -- Potencia (hp) e peso (kg) aproximados por modelo. Base para o calculo,
+    -- nao e dinamometro real: serve para orientar o jogador.
+    vehicles = {
+        sultan = { label = 'Karin Sultan', power = 220, weight = 1450, drive = 'AWD', class = 'street' },
+        sultanrs = { label = 'Karin Sultan RS', power = 350, weight = 1450, drive = 'AWD', class = 'pro' },
+        elegy2 = { label = 'Annis Elegy RH8', power = 250, weight = 1400, drive = 'AWD', class = 'street' },
+        banshee = { label = 'Bravado Banshee', power = 300, weight = 1300, drive = 'RWD', class = 'street' },
+        jester = { label = 'Dinka Jester', power = 280, weight = 1400, drive = 'RWD', class = 'street' },
+        jester3 = { label = 'Dinka Jester RR', power = 320, weight = 1350, drive = 'RWD', class = 'pro' },
+        comet2 = { label = 'Pfister Comet', power = 320, weight = 1350, drive = 'RWD', class = 'street' },
+        futo = { label = 'Karin Futo', power = 200, weight = 1200, drive = 'RWD', class = 'street' },
+        dominator = { label = 'Vapid Dominator', power = 350, weight = 1600, drive = 'RWD', class = 'street' },
+        buffalo = { label = 'Bravado Buffalo', power = 300, weight = 1500, drive = 'RWD', class = 'street' },
+        tailgater = { label = 'Obey Tailgater', power = 250, weight = 1600, drive = 'RWD', class = 'street' },
+    },
+
+    fallback = { label = 'Veiculo', power = 220, weight = 1500, drive = 'RWD', class = 'street' },
+}

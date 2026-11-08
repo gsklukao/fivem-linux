@@ -1,0 +1,25 @@
+# AGENTS.md — srv1_oficina
+
+## O que é
+- Tipo: client + server, Qbox, com NUI. Versão: 0.1.0.
+- Instalado em `/opt/fivem/server-data/resources/[local]/srv1_oficina`.
+- Depende de `qbx_core`, `oxmysql`, `ox_lib`.
+
+## Mapa
+```text
+srv1_oficina/
+├── config.lua          bases de potência/peso, pneus, injeção
+├── server/main.lua     lê player_vehicles + build, calcula specs, salva injeção
+├── client/main.lua     /oficina
+├── client/panel.lua    ponte NUI
+└── web/                painel (HTML/CSS/JS/canvas)
+```
+
+## Regras locais
+- Serve para orientar: potência/peso são estimativa de config, não telemetria real.
+- Injeção só é aceita se o veículo for do jogador (placa + citizenid).
+- Não aplicar mods no veículo sem validação no server.
+- Migration nova = arquivo novo em `scripts/migrations/`.
+
+## Onde mais olhar
+- `docs/_lab/f6a-oficina-painel.md`

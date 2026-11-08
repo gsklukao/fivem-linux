@@ -1,0 +1,39 @@
+fx_version 'cerulean'
+game 'gta5'
+lua54 'yes'
+
+name 'srv1_oficina'
+author 'servidor-de-teste'
+description 'Painel da oficina: dados do carro, dinamometro simulado, injecao e sugestoes'
+version '0.1.0'
+license 'MIT'
+
+ui_page 'web/index.html'
+
+files {
+    'web/index.html',
+    'web/style.css',
+    'web/app.js',
+    'web/assets/car.svg',
+}
+
+shared_scripts {
+    '@ox_lib/init.lua',
+    'config.lua',
+}
+
+client_scripts {
+    'client/main.lua',
+    'client/panel.lua',
+}
+
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'server/main.lua',
+}
+
+dependencies {
+    'ox_lib',
+    'oxmysql',
+    'qbx_core',
+}
