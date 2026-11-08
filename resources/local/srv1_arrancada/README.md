@@ -107,6 +107,18 @@ servidor.
 - `test` — test & tune; sem pontos e sem recorde.
 - Campeonato — `/arr serie ...`, várias etapas somando pontos.
 
+## Análise e replay
+
+Cada bateria grava um trace por faixa (posição a cada 25 ms) em `srv1_drag_traces`.
+A aba **Análise** do painel mostra:
+
+- replay 2D da pista com as duas faixas, slider, play/pause e velocidade;
+- ET, RT e trap de cada piloto;
+- splits de 60/330/660/1000 pés e chegada;
+- delta por trecho e gráfico de delta por distância (onde ganhou/perdeu).
+
+O piloto vê as próprias corridas; staff vê todas. Sem adversário, mostra só a faixa A.
+
 ## Semáforo e posto de controle
 
 - A árvore de largada é desenhada na NUI: 3 âmbares (500 ms cada) e verde, com "GO!".
@@ -130,7 +142,7 @@ O cliente só desenha a contagem e o "GO". Ele não informa tempo nem reação.
 No boot, o resource imprime um diagnóstico: versão, distância/rumo/calibração de cada pista e
 quantos eventos existem no banco.
 
-## Banco (migrations 006–009)
+## Banco (migrations 006–010)
 
 | Tabela | Uso |
 |---|---|
@@ -141,8 +153,9 @@ quantos eventos existem no banco.
 | `srv1_drag_records` | recorde por pista/classe |
 | `srv1_drag_bets` | apostas, status e payout |
 | `srv1_drag_series` | campeonato e etapas |
+| `srv1_drag_traces` | telemetria por faixa (replay/análise) |
 
-Aplicar em ordem: `mariadb qbox < scripts/migrations/006-arrancada-core.sql` … `009-arrancada-double.sql`.
+Aplicar em ordem: `mariadb qbox < scripts/migrations/006-arrancada-core.sql` … `010-arrancada-traces.sql`.
 
 ## Limitações desta versão
 

@@ -22,6 +22,11 @@ RegisterNUICallback('load', function(_, cb)
     cb(data or { ok = false })
 end)
 
+RegisterNUICallback('analysis', function(data, cb)
+    local res = lib.callback.await('srv1_arrancada:analysis', false, data and data.runId or nil)
+    cb(res or { ok = false, msg = 'sem resposta do servidor' })
+end)
+
 RegisterNUICallback('action', function(data, cb)
     local name = data and data.name
     local args = data and data.args or {}

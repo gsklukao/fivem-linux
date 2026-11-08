@@ -86,6 +86,9 @@ lib = {
             if name == 'srv1_arrancada:records' then return {} end
             if name == 'srv1_arrancada:panel' then return { ok = true } end
             if name == 'srv1_arrancada:panelAction' then return { ok = true, msg = 'ok' } end
+            if name == 'srv1_arrancada:analysis' then
+                return { ok = true, run = { id = 3 }, traces = {}, track = { distance = 402.34 }, runs = {} }
+            end
             return nil
         end,
     },
@@ -133,6 +136,10 @@ assert(result and result.ok == true, 'nui load falhou')
 result = nil
 nuiCallbacks.action({ name = 'open', args = {} }, function(r) result = r end)
 assert(result and result.ok == true, 'nui action falhou')
+
+result = nil
+nuiCallbacks.analysis({ runId = 3 }, function(r) result = r end)
+assert(result and result.ok == true, 'nui analysis falhou')
 
 result = nil
 nuiCallbacks.close({}, function(r) result = r end)

@@ -238,6 +238,15 @@ onRunDone = function(ev, run, result)
         status = 'finished',
     })
 
+    if result.traces then
+        if result.traces.a and #result.traces.a > 1 then
+            DB.saveTrace(run.id, ev.id, run.entry_a, 'a', result.traces.a)
+        end
+        if result.traces.b and #result.traces.b > 1 then
+            DB.saveTrace(run.id, ev.id, run.entry_b, 'b', result.traces.b)
+        end
+    end
+
     if result.winner then
         Bets.settle(run.id, result.winner)
     else
@@ -928,6 +937,86 @@ end)
 lib.callback.register('srv1_arrancada:claim', function(src)
     local ok, msg, total = Bets.claim(src)
     return { ok = ok, msg = msg, total = total or 0 }
+end)
+
+lib.callback.register('srv1_arrancada:analysis', function(src, runId)
+    local p = playerData(src)
+    if not p then return { ok = false, msg = 'jogador invalido' } end
+
+    local staff = isStaff(src)
+    local run = nil
+
+    if runId then
+        run = DB.getRun(tonumber(runId))
+    else
+        run = DB.lastRunForCitizen(p.citizenid)
+    end
+
+    if not run then return { ok = false, msg = 'sem corrida para analisar' } end
+
+    run.id = tonumber(run.id)
+    run.event_id = tonumber(run.event_id)
+
+    local entryA = run.entry_a and DB.getEntry(tonumber(run.entry_a)) or nil
+    local entryB = run.entry_b and DB.getEntry(tonumber(run.entry_b)) or nil
+
+    local participant = (entryA and entryA.citizenid == p.citizenid)
+        or (entryB and entryB.citizenid == p.citizenid)
+
+    if not staff and not participant then
+        return { ok = false, msg = 'sem acesso a essa corrida' }
+    end
+
+    local ev = DB.getEvent(run.event_id)
+    local trackId = ev and ev.track or 'lsia'
+    local okTrack, track = pcall(function()
+        return exports.srv1_arrancada_maps:getTrack(trackId)
+    end)
+
+    local traces = {}
+    for _, row in ipairs(DB.getTraces(run.id) or {}) do
+        local ok, decoded = pcall(function() return json.decode(row.data) end)
+        if ok and decoded then traces[row.lane] = decoded end
+    end
+
+    local listRows = staff and DB.recentRuns(10) or DB.recentRunsForCitizen(p.citizenid, 10)
+    local list = {}
+    for _, r in ipairs(listRows or {}) do
+        list[#list + 1] = {
+            id = tonumber(r.id),
+            label = ('#%d R%d  %s x %s'):format(
+                tonumber(r.id) or 0,
+                tonumber(r.round_no) or 0,
+                r.et_a and ('%.3f'):format(tonumber(r.et_a)) or 'DNF',
+                r.et_b and ('%.3f'):format(tonumber(r.et_b)) or 'DNF'
+            ),
+        }
+    end
+
+    return {
+        ok = true,
+        isStaff = staff,
+        run = {
+            id = run.id,
+            eventId = run.event_id,
+            round = tonumber(run.round_no),
+            bracket = run.bracket or 'wb',
+            status = run.status,
+            winner = run.winner and tonumber(run.winner) or nil,
+            etA = tonumber(run.et_a), etB = tonumber(run.et_b),
+            rtA = tonumber(run.rt_a), rtB = tonumber(run.rt_b),
+            trapA = tonumber(run.trap_a), trapB = tonumber(run.trap_b),
+            a = entryA and { id = tonumber(entryA.id), name = entryA.name, vehicle = entryA.vehicle } or nil,
+            b = entryB and { id = tonumber(entryB.id), name = entryB.name, vehicle = entryB.vehicle } or nil,
+        },
+        track = okTrack and track or {
+            id = trackId,
+            label = trackId,
+            distance = (trackId == 'sandy' and 201.17 or 402.34),
+        },
+        traces = traces,
+        runs = list,
+    }
 end)
 
 -- ---------------------------------------------------------------- boot
