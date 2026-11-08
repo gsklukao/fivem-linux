@@ -1,7 +1,7 @@
 # srv1_oficina
 
 Painel da oficina para o veículo atual: potência/peso estimados, build, curva de potência
-simulada, desgaste, mapa de injeção e sugestões. Versão **0.12.0**.
+simulada, desgaste, mapa de injeção e sugestões. Versão **0.13.0**.
 
 ## Instalação
 
@@ -83,6 +83,14 @@ orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estour
 - O carro fica travado, sobe RPM e a NUI mostra conta-giros e curva de potência.
 - O resultado (hp e rpm de pico) fica salvo na build e aparece no painel.
 - A potência medida usa o build + ajuste fino + desgaste, com pequena variação de medição.
+
+## Progressão da oficina
+
+- XP sobe com serviço: reparo +5, upgrade +25, dyno +10, reposição +5.
+- Níveis: Bronze (0), Prata (300), Ouro (1.000), Platina (2.500).
+- Cada nível aumenta o **estoque máximo** (12 → 16 → 20 → 24) e o **repasse** ao dono
+  (60% → 65% → 70% → 75%).
+- O painel mostra nível, XP e barra de progresso.
 
 ## Estoque e limites
 

@@ -98,6 +98,14 @@ Oficina = {
         { min = 300, label = 'Lenda' },
     },
 
+    -- Progressao da oficina: XP sobe com servico; nivel muda estoque e repasse.
+    shopLevels = {
+        { level = 1, label = 'Bronze',  xp = 0,    maxStock = 12, cut = 0.60 },
+        { level = 2, label = 'Prata',   xp = 300,  maxStock = 16, cut = 0.65 },
+        { level = 3, label = 'Ouro',    xp = 1000, maxStock = 20, cut = 0.70 },
+        { level = 4, label = 'Platina', xp = 2500, maxStock = 24, cut = 0.75 },
+    },
+
     -- Estoque e limites de compra.
     stock = {
         default = 5,
