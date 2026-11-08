@@ -1,7 +1,7 @@
 # srv1_arrancada_maps
 
 Pistas de arrancada nos dois aeroportos do mapa — **LSIA (sul)** e **Sandy Shores (norte)** —
-com props, blips, markers e ferramentas de calibração. Versão **0.1.0**.
+com props, blips, markers e ferramentas de calibração. Versão **0.1.1**.
 
 O layout é **paramétrico**: origem + rumo + distância. Nenhuma posição de prop é chutada no
 código; tudo é calculado a partir do eixo da pista. Os presets são ponto de partida e estão
