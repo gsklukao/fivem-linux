@@ -1,5 +1,11 @@
 # Changelog — srv1_arrancada
 
+## 0.7.0 — 2026-11-08
+
+- `/arr diag` para staff: pistas, contagens, evento ativo, timing e campeonato.
+- Diagnóstico automático no boot (pistas e eventos no banco).
+- Teste de carga dos scripts de client com stubs (`tests/client_load_spec.lua`).
+
 ## 0.6.1 — 2026-11-08
 
 - `server/state.lua` (log de versão) incluído no fxmanifest — corrige o warning de boot.

@@ -49,6 +49,7 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 | `/arr chave` | staff | lista as baterias |
 | `/arr ranking` | todos | pontuação geral |
 | `/arr recordes [pista] [classe]` | todos | melhores tempos |
+| `/arr diag` | staff | pistas, contagens do banco, evento ativo, timing e série |
 
 Permissão de staff: `add_ace group.admin srv1.arrancada allow`.
 
@@ -125,6 +126,9 @@ O servidor é a autoridade:
 5. Saída antes do verde = **red light**; não cruzar a chegada = **DNF**; quem chega primeiro vence.
 
 O cliente só desenha a contagem e o "GO". Ele não informa tempo nem reação.
+
+No boot, o resource imprime um diagnóstico: versão, distância/rumo/calibração de cada pista e
+quantos eventos existem no banco.
 
 ## Banco (migrations 006–009)
 

@@ -516,6 +516,47 @@ local function cmdCancel(src)
     reply(src, 'Bateria cancelada.', 'warning')
 end
 
+local function cmdDiag(src)
+    if not isStaff(src) then reply(src, 'sem permissao', 'error'); return end
+
+    local lines = { 'Diagnostico da arrancada' }
+
+    for _, id in ipairs(Arrancada.tracks) do
+        local ok, t = pcall(function() return exports.srv1_arrancada_maps:getTrack(id) end)
+        if ok and t then
+            lines[#lines + 1] = ('pista %s: %.2f m | rumo %.1f | calibrada %s'):format(
+                id, tonumber(t.distance) or 0, tonumber(t.bearing) or 0,
+                t.calibrated and 'sim' or 'NAO')
+        else
+            lines[#lines + 1] = ('pista %s: INDISPONIVEL'):format(id)
+        end
+    end
+
+    local function count(table)
+        local ok, n = pcall(function()
+            return MySQL.scalar.await('SELECT COUNT(*) FROM ' .. table)
+        end)
+        return ok and tonumber(n) or -1
+    end
+
+    lines[#lines + 1] = ('eventos %d | inscritos %d | baterias %d | apostas %d | series %d'):format(
+        count('srv1_drag_events'), count('srv1_drag_entries'), count('srv1_drag_runs'),
+        count('srv1_drag_bets'), count('srv1_drag_series'))
+
+    if active then
+        lines[#lines + 1] = ('ativo: #%d %s/%s/%s (%s) | %d inscrito(s)'):format(
+            active.id, active.track, active.mode, active.class, active.status, #entryList(active))
+    else
+        lines[#lines + 1] = 'ativo: nenhum'
+    end
+
+    lines[#lines + 1] = ('timing: %s | serie: %s'):format(
+        Timing.isActive() and 'EM ANDAMENTO' or 'livre',
+        activeSeries and activeSeries.name or 'nenhuma')
+
+    reply(src, table.concat(lines, '\n'))
+end
+
 local function cmdRanking(src)
     local rows = DB.ranking(10)
     local lines = { 'Ranking (geral)' }
@@ -609,6 +650,7 @@ RegisterCommand('arr', function(src, args)
     elseif sub == 'iniciar' then cmdStart(src)
     elseif sub == 'cancelar' then cmdCancel(src)
     elseif sub == 'chave' then cmdBracket(src)
+    elseif sub == 'diag' then cmdDiag(src)
     elseif sub == 'serie' then cmdSeries(src, args)
     elseif sub == 'ranking' then cmdRanking(src)
     elseif sub == 'recordes' then cmdRecords(src, args)
