@@ -1,5 +1,62 @@
 # Changelog — srv1_arrancada
 
+## 0.11.0 — 2026-11-08
+
+- **Fusão**: `srv1_arrancada_maps` e `srv1_racewars` agora vivem aqui. Um
+  resource, um painel (`/arr`) e um ACE (`srv1.arrancada`). As pastas antigas
+  foram para `resources/_archive/` e o `server.cfg` só dá `ensure srv1_arrancada`.
+- Pistas, calibração (`data/calibration.json`), props, peds, veículos, blips e
+  textos 3D usam a API interna (`Tracks`, `Geometry`, `SaveTrackCalibration`);
+  alguns exports (`getTrack`, `getPoint`) continuam para compatibilidade.
+- Aba **Mapa**: editor numérico da largada (X/Y/Z/rumo), nudge de 1 m e 5°,
+  “usar minha posição” e salvamento validado no servidor (`trackSave`).
+- **Editor completo** de mapa (props, peds, veículos, blips, textos) abre dentro
+  do painel num iframe da mesma NUI (`web/map`), com o mesmo ACE. `/racewars`,
+  o keybind F6 e o ACE `racewars.admin` foram removidos.
+- Pagamento de aposta passa a somar dinheiro + banco (`Pay.charge`), com split
+  gravado em `srv1_drag_bets.cash_paid`/`bank_paid` (migração 024).
+- Gestão completa no painel: finalizar evento, DQ com W.O., editar vencedor da
+  bateria, inscrição manual e taxa/premiação (`entry_fee`/`prize_pool`).
+  Taxa cobrada no join (dinheiro + banco) e estornada ao sair; prêmio 70/30 no
+  encerramento, com claim no caixa para quem estiver offline (migração 026).
+- NPCs: spawn só a 80 m com espera de colisão, ground snap
+  (`GetGroundZFor3dCoord`) e descarte se ficar flutuando. RaceWars limita a 10
+  entidades por tick, peds a 150 m e `Wait(60)` entre lotes.
+
+## 0.9.6 — 2026-11-08
+
+- Corrige `TypeError: Cannot set properties of null (setting 'outerHTML')`: o
+  `statusPill()` recriava o `#pill` sem o `id`, então a partir do segundo render
+  o `renderHead()` estourava antes do `content.innerHTML` e o painel congelava.
+  Agora `setPill()` só troca `className`/`textContent`.
+- `/arr` sem argumento: staff abre o painel completo (todas as abas, inclusive
+  Mapa e Gestão) mesmo sem evento ativo; jogador continua no menu de contexto
+  com inscrição, chave, ranking, recordes e aposta de carro. `/arr menu` força o
+  menu e `/arr painel` segue restrito a staff.
+- Aba Análise: o replay devolve o `id="analysis-root"`, que era perdido no
+  `outerHTML` e travava a troca de corrida no seletor.
+- Painel centralizado: `.shell` limita a 1400x880 com margem de jogo nas bordas;
+  sidebar e conteúdo rolam separados. Rodapé com a versão certa (v0.9.6).
+
+## 0.9.5 — 2026-11-08
+
+- Aba **Mapa** no painel (staff): construir pistas, limpar props, preview na
+  posição atual, **calibrar aqui** (grava origem/rumo no servidor) e teleportar.
+- Calibração persistida em `srv1_arrancada_maps/data/calibration.json`; não
+  precisa mais editar `config/tracks.lua` nem reiniciar.
+- Corrige `SCRIPT ERROR: attempt to index a nil value (global 'ox_target')` em
+  `client/npc.lua` e `client/control.lua` (API é `exports.ox_target`). Sem isso
+  os NPCs e o monitor do posto não registravam alvo e o painel não abria.
+- `panelSnapshot` passou a devolver `tracks` (id, label, distância, rumo e
+  `calibrated`) para a aba Mapa.
+
+## 0.9.4 — 2026-11-08
+
+- NUI não cobre mais a tela: o fundo opaco saiu de `html, body` (que carrega no
+  start do `ui_page`) e foi para `.app`, visível só com o painel aberto. Era a
+  causa da tela preta no multichar/spawn, com o jogo rodando por baixo.
+- Ver `docs/BUGS/nui-fundo-opaco-cobre-tela.md`.
+
 ## 0.9.3 — 2026-11-08
 
 - Aposta de carro (pink slip) em bateria 1x1: os dois pilotos colocam o carro na mesa.

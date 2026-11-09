@@ -11,8 +11,11 @@ RegisterCommand = function() end
 SendNUIMessage = function() end
 SetNuiFocus = function() end
 SetTimeout = function() end
+vec3 = function(x, y, z) return { x = x, y = y, z = z } end
 
 dofile('config.lua')
+dofile('config/tracks.lua')
+dofile('shared/geometry.lua')
 dofile('client/main.lua')
 dofile('client/panel.lua')
 dofile('client/npc.lua')

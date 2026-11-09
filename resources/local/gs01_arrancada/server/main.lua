@@ -120,6 +120,9 @@ local function loadEvent(id)
         status = row.status,
         seriesId = row.series_id and tonumber(row.series_id) or nil,
         stageNo = tonumber(row.stage_no) or 0,
+        entryFee = tonumber(row.entry_fee) or 0,
+        prizePool = tonumber(row.prize_pool) or 0,
+        prizePaid = tonumber(row.prize_paid) == 1,
         entries = {},
         byCitizen = {},
         runs = {},
@@ -143,10 +146,87 @@ local function loadEvent(id)
     return ev
 end
 
+local function payTo(citizenid, amount, reason, name, place, eventId)
+    if amount <= 0 then return end
+
+    local status = 'claim'
+    local player = exports.qbx_core:GetPlayerByCitizenId(citizenid)
+    if player then
+        player.Functions.AddMoney('bank', amount, reason)
+        status = 'paid'
+    end
+
+    DB.addPrize(eventId, citizenid, name or 'piloto', place or 1, amount, status)
+end
+
+-- Campeao e vice do evento (bracket: vencedor da ultima bateria; solo: melhor ET).
+local function podium(ev)
+    local best = {}
+    for _, r in pairs(ev.runs) do
+        if r.status == 'finished' then
+            if r.entry_a then
+                local et = tonumber(r.et_a)
+                if et then best[#best + 1] = { entry = ev.entries[tonumber(r.entry_a)], et = et } end
+            end
+            if r.entry_b then
+                local et = tonumber(r.et_b)
+                if et then best[#best + 1] = { entry = ev.entries[tonumber(r.entry_b)], et = et } end
+            end
+        end
+    end
+
+    if #best == 0 then return nil, nil end
+    table.sort(best, function(a, b) return a.et < b.et end)
+
+    if ev.mode == 'duel' or ev.mode == 'dupla' then
+        local final, finalRound = nil, -1
+        for _, r in pairs(ev.runs) do
+            if r.status == 'finished' and tonumber(r.round_no or 0) >= finalRound
+                and tonumber(r.winner) then
+                final, finalRound = r, tonumber(r.round_no or 0)
+            end
+        end
+        if not final then return best[1].entry, best[2] and best[2].entry end
+
+        local champ = ev.entries[tonumber(final.winner)]
+        local otherId = tonumber(final.winner) == tonumber(final.entry_a)
+            and final.entry_b or final.entry_a
+        return champ, otherId and ev.entries[tonumber(otherId)] or nil
+    end
+
+    return best[1].entry, best[2] and best[2].entry
+end
+
+local function payPrize(ev)
+    if ev.prizePaid or (tonumber(ev.prizePool) or 0) <= 0 then return end
+    if ev.mode == 'test' then return end
+
+    local champion, runner = podium(ev)
+    if not champion then
+        print(('[srv1_arrancada] evento %d encerrado sem resultado; premio nao pago'):format(ev.id))
+        return
+    end
+
+    local pool = math.floor(ev.prizePool)
+    local first = runner and math.floor(pool * 0.70) or pool
+    local second = pool - first
+
+    payTo(champion.citizenid, first, 'arrancada-premio', champion.name, 1, ev.id)
+    if runner and second > 0 then
+        payTo(runner.citizenid, second, 'arrancada-premio', runner.name, 2, ev.id)
+    end
+
+    ev.prizePaid = true
+    DB.markPrizePaid(ev.id)
+    print(('[srv1_arrancada] premio do evento %d: R$ %d / R$ %d')
+        :format(ev.id, first, runner and second or 0))
+end
+
 local function finishEvent(ev)
     if ev.status == 'finished' then return end
     ev.status = 'finished'
     DB.setEventStatus(ev.id, 'finished')
+    payPrize(ev)
     print(('[srv1_arrancada] evento %d encerrado (%s/%s)'):format(ev.id, ev.track, ev.mode))
 end
 
@@ -562,8 +642,8 @@ local function cmdStart(src)
     if not srcA then reply(src, 'piloto da faixa A offline', 'error'); return end
     if entryB and not srcB then reply(src, 'piloto da faixa B offline', 'error'); return end
 
-    local ok, track = pcall(function() return exports.srv1_arrancada_maps:getTrack(active.track) end)
-    if not ok or not track then reply(src, 'pista indisponivel (srv1_arrancada_maps)', 'error'); return end
+    local ok, track = pcall(function() return trackInfo(active.track) end)
+    if not ok or not track then reply(src, 'pista indisponivel', 'error'); return end
 
     DB.startRun(run.id)
     run.status = 'running'
@@ -596,13 +676,166 @@ local function cmdCancel(src)
     reply(src, 'Bateria cancelada.', 'warning')
 end
 
+local function cmdFinish(src)
+    if not isStaff(src) then reply(src, 'sem permissao', 'error'); return false end
+    if not active then reply(src, 'nenhum evento ativo', 'error'); return false end
+    if Timing.isActive() then reply(src, 'cancele a bateria antes de encerrar', 'error'); return false end
+    if active.status == 'finished' then reply(src, 'evento ja encerrado', 'error'); return false end
+
+    finishEvent(active)
+    reply(src, ('Evento #%d encerrado. Premio: R$ %d'):format(active.id, tonumber(active.prizePool) or 0), 'success')
+    return true
+end
+
+local function findEntry(arg)
+    if not active then return nil end
+
+    local id = tonumber(arg)
+    if id and active.entries[id] then return active.entries[id] end
+
+    local cid = tostring(arg or ''):upper()
+    for _, e in pairs(active.entries) do
+        if e.citizenid == cid then return e end
+    end
+    return nil
+end
+
+local function cmdDq(src, args)
+    if not isStaff(src) then reply(src, 'sem permissao', 'error'); return false end
+    if not active then reply(src, 'nenhum evento ativo', 'error'); return false end
+    if Timing.isActive() then reply(src, 'cancele a bateria antes de desclassificar', 'error'); return false end
+
+    local entry = findEntry(args[2])
+    if not entry then reply(src, 'uso: /arr dq <id|citizenid>', 'error'); return false end
+
+    entry.status = 'dq'
+    DB.setEntryStatus(entry.id, 'dq')
+
+    -- Baterias pendentes que envolvem o desclassificado viram W.O. para o outro.
+    for _, r in pairs(active.runs) do
+        if r.status == 'scheduled'
+            and (tonumber(r.entry_a) == entry.id or tonumber(r.entry_b) == entry.id) then
+            local otherId = tonumber(r.entry_a) == entry.id and r.entry_b or r.entry_a
+            r.status = 'finished'
+            r.winner = otherId
+
+            DB.finishRun(r.id, { winner = otherId, status = 'finished' })
+
+            if otherId and (active.mode == 'duel' or active.mode == 'dupla') then
+                pcall(function()
+                    Double.onRunDone(active, r, {
+                        winner = tonumber(r.entry_a) == tonumber(otherId) and 'a' or 'b',
+                    })
+                end)
+            end
+        end
+    end
+
+    if active.mode == 'duel' then pcall(function() nextRound(active) end) end
+
+    notifyEntry(active, entry, 'Voce foi desclassificado do evento.', 'error')
+    reply(src, ('%s desclassificado (W.O. aplicado nas baterias pendentes).'):format(entry.name), 'warning')
+    return true
+end
+
+local function cmdResult(src, args)
+    if not isStaff(src) then reply(src, 'sem permissao', 'error'); return false end
+    if not active then reply(src, 'nenhum evento ativo', 'error'); return false end
+    if Timing.isActive() then reply(src, 'cancele a bateria antes de editar o resultado', 'error'); return false end
+
+    local runId = tonumber(args[2])
+    local run = runId and active.runs[runId]
+    if not run then reply(src, 'uso: /arr resultado <bateria> <a|b|0> [etA] [etB]', 'error'); return false end
+
+    local side = tostring(args[3] or ''):lower()
+    local winner = nil
+    if side == 'a' then winner = tonumber(run.entry_a) end
+    if side == 'b' then winner = tonumber(run.entry_b) end
+
+    local etA = tonumber(args[4]) or tonumber(run.et_a)
+    local etB = tonumber(args[5]) or tonumber(run.et_b)
+
+    run.winner = winner
+    run.et_a = etA and ('%.3f'):format(etA) or nil
+    run.et_b = etB and ('%.3f'):format(etB) or nil
+    run.status = 'finished'
+
+    DB.editRunResult(run.id, { winner = winner, etA = run.et_a, etB = run.et_b, status = 'finished' })
+    reply(src, ('Bateria #%d atualizada (vencedor: %s).'):format(run.id, side == '0' and 'nenhum' or side:upper()), 'success')
+    return true
+end
+
+local function cmdEntryManual(src, args)
+    if not isStaff(src) then reply(src, 'sem permissao', 'error'); return false end
+    if not active or (active.status ~= 'entries_open' and active.status ~= 'draft') then
+        reply(src, 'abra as inscricoes antes de inscrever alguem', 'error')
+        return false
+    end
+
+    local alvo = tonumber(args[2])
+    local player, cid, name
+
+    if alvo then
+        local p = playerData(alvo)
+        if not p then reply(src, 'jogador nao encontrado', 'error'); return false end
+        player, cid, name = alvo, p.citizenid, p.name
+    else
+        local q = exports.qbx_core:GetPlayerByCitizenId(tostring(args[2] or ''))
+        if not q then reply(src, 'uso: /arr inscrever <id|citizenid>', 'error'); return false end
+        cid = q.PlayerData.citizenid
+        name = ('%s %s'):format(
+            (q.PlayerData.charinfo or {}).firstname or '', (q.PlayerData.charinfo or {}).lastname or ''):gsub('^%s+', ''):gsub('%s+$', '')
+        if name == '' then name = cid end
+    end
+
+    if active.byCitizen[cid] then reply(src, 'ja inscrito', 'error'); return false end
+
+    local vehicle, plate = 'manual', ''
+    if player then
+        local ped = GetPlayerPed(player)
+        local veh = ped and GetVehiclePedIsIn(ped, false) or 0
+        if veh and veh ~= 0 then
+            vehicle = GetDisplayNameFromVehicleModel(GetEntityModel(veh)) or 'manual'
+            local ok, p = pcall(function() return exports.qbx_vehicles:GetPlate(veh) end)
+            plate = ok and tostring(p or '') or ''
+        end
+    end
+
+    local id = DB.addEntry(active.id, cid, name, vehicle, plate)
+    if not id then reply(src, 'erro ao inscrever', 'error'); return false end
+
+    local e = { id = tonumber(id), citizenid = cid, name = name, vehicle = vehicle, plate = plate, status = 'confirmed' }
+    active.entries[e.id] = e
+    active.byCitizen[cid] = e
+
+    reply(src, ('%s inscrito manualmente (%s).'):format(name, vehicle), 'success')
+    return true
+end
+
+local function cmdFee(src, args)
+    if not isStaff(src) then reply(src, 'sem permissao', 'error'); return false end
+    if not active then reply(src, 'nenhum evento ativo', 'error'); return false end
+
+    local fee = tonumber(args[2])
+    local prize = tonumber(args[3])
+    if not fee then reply(src, 'uso: /arr taxa <inscricao> [premio]', 'error'); return false end
+    if fee < 0 or (prize and prize < 0) then reply(src, 'valor invalido', 'error'); return false end
+
+    active.entryFee = math.floor(fee)
+    if prize then active.prizePool = math.floor(prize) end
+    DB.setEventFee(active.id, active.entryFee, active.prizePool)
+
+    reply(src, ('Taxa R$ %d | premio R$ %d.'):format(active.entryFee, active.prizePool), 'success')
+    return true
+end
+
 local function cmdDiag(src)
     if not isStaff(src) then reply(src, 'sem permissao', 'error'); return end
 
     local lines = { 'Diagnostico da arrancada' }
 
     for _, id in ipairs(Arrancada.tracks) do
-        local ok, t = pcall(function() return exports.srv1_arrancada_maps:getTrack(id) end)
+        local ok, t = pcall(function() return trackInfo(id) end)
         if ok and t then
             lines[#lines + 1] = ('pista %s: %.2f m | rumo %.1f | calibrada %s'):format(
                 id, tonumber(t.distance) or 0, tonumber(t.bearing) or 0,
@@ -729,6 +962,11 @@ RegisterCommand('arr', function(src, args)
     elseif sub == 'chamar' then cmdCall(src)
     elseif sub == 'iniciar' then cmdStart(src)
     elseif sub == 'cancelar' then cmdCancel(src)
+    elseif sub == 'finalizar' then cmdFinish(src)
+    elseif sub == 'dq' then cmdDq(src, args)
+    elseif sub == 'resultado' then cmdResult(src, args)
+    elseif sub == 'inscrever' then cmdEntryManual(src, args)
+    elseif sub == 'taxa' then cmdFee(src, args)
     elseif sub == 'chave' then cmdBracket(src)
     elseif sub == 'diag' then cmdDiag(src)
     elseif sub == 'serie' then cmdSeries(src, args)
@@ -740,7 +978,14 @@ RegisterCommand('arr', function(src, args)
     elseif sub == 'menu' then
         if src ~= 0 then TriggerClientEvent('srv1_arrancada:menu', src) else cmdInfo(src) end
     else
-        if src ~= 0 then TriggerClientEvent('srv1_arrancada:menu', src) else cmdInfo(src) end
+        if src == 0 then
+            cmdInfo(src)
+        elseif isStaff(src) then
+            -- staff: /arr abre o painel completo (todas as abas), mesmo sem evento ativo
+            TriggerClientEvent('srv1_arrancada:panel', src)
+        else
+            TriggerClientEvent('srv1_arrancada:menu', src)
+        end
     end
 end, false)
 
@@ -823,12 +1068,27 @@ lib.callback.register('srv1_arrancada:join', function(src, vehicle, plate)
     local label = tostring(vehicle or 'n/d'):sub(1, 64)
     local plateStr = tostring(plate or ''):gsub('%s+$', ''):upper():sub(1, 15)
 
-    local id = DB.addEntry(active.id, p.citizenid, p.name, label, plateStr)
-    if not id then return false, 'erro ao inscrever' end
+    local fee = tonumber(active.entryFee) or 0
+    local cashPaid, bankPaid = 0, 0
+
+    if fee > 0 then
+        local paid, c, b, missing = Pay.charge(src, fee, 'arrancada-inscricao')
+        if not paid then
+            return false, ('faltam R$ %d para a taxa de inscricao'):format(missing)
+        end
+        cashPaid, bankPaid = c, b
+    end
+
+    local id = DB.addEntry(active.id, p.citizenid, p.name, label, plateStr, cashPaid, bankPaid)
+    if not id then
+        if fee > 0 then Pay.refund(src, cashPaid, bankPaid, 'estorno-inscricao') end
+        return false, 'erro ao inscrever'
+    end
 
     local e = {
         id = tonumber(id), citizenid = p.citizenid, name = p.name,
         vehicle = label, plate = plateStr, status = 'confirmed',
+        cash_paid = cashPaid, bank_paid = bankPaid,
     }
     active.entries[e.id] = e
     active.byCitizen[e.citizenid] = e
@@ -848,6 +1108,12 @@ lib.callback.register('srv1_arrancada:leave', function(src)
     DB.removeEntry(e.id)
     active.entries[e.id] = nil
     active.byCitizen[p.citizenid] = nil
+
+    local cash = tonumber(e.cash_paid) or 0
+    local bank = tonumber(e.bank_paid) or 0
+    if cash + bank > 0 then
+        Pay.refund(src, cash, bank, 'estorno-inscricao')
+    end
 
     return true, 'fora da inscricao'
 end)
@@ -870,6 +1136,7 @@ local function panelSnapshot(src)
         runs = {},
         ranking = DB.ranking(10) or {},
         records = {},
+        npcs = NPCS.snapshot(),
     }
 
     if active then
@@ -880,6 +1147,9 @@ local function panelSnapshot(src)
             class = active.class,
             status = active.status,
             round = active.round,
+            entryFee = active.entryFee,
+            prizePool = active.prizePool,
+            prizePaid = active.prizePaid,
         }
 
         for _, e in ipairs(entryList(active)) do
@@ -932,7 +1202,7 @@ local function panelSnapshot(src)
         end
 
         local ok, track = pcall(function()
-            return exports.srv1_arrancada_maps:getTrack(active.track)
+            return trackInfo(active.track)
         end)
         if ok and track then data.track = track end
     else
@@ -951,6 +1221,16 @@ local function panelSnapshot(src)
         }
     end
 
+    -- Aba "Mapa": estado de calibração de todas as pistas (server-side, já com
+    -- o que está em data/calibration.json).
+    data.tracks = {}
+    for _, id in ipairs(Arrancada.tracks) do
+        local ok, t = pcall(function()
+            return trackInfo(id)
+        end)
+        if ok and t then data.tracks[#data.tracks + 1] = t end
+    end
+
     return data
 end
 
@@ -961,6 +1241,11 @@ end)
 lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
     if not isStaff(src) then return { ok = false, msg = 'sem permissao' } end
     args = args or {}
+
+    if type(name) == 'string' and name:sub(1, 4) == 'npc_' then
+        local ok, msg = NPCS.apply(name:sub(5), args)
+        return { ok = ok, msg = msg }
+    end
 
     if name == 'create' then
         local beforeId = active and active.id or nil
@@ -994,9 +1279,47 @@ lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
         cmdCancel(src)
         local ok = not Timing.isActive()
         return { ok = ok, msg = ok and 'Bateria cancelada' or 'falhou' }
+    elseif name == 'finish' then
+        if not active then return { ok = false, msg = 'nenhum evento ativo' } end
+        local ok = cmdFinish(src)
+        return { ok = ok, msg = ok and ('evento #%d encerrado'):format(active.id) or 'nao encerrou' }
+    elseif name == 'dq' then
+        local ok = cmdDq(src, { 'dq', tostring(args.entryId or '') })
+        return { ok = ok, msg = ok and 'desclassificado' or 'nao foi possivel' }
+    elseif name == 'editResult' then
+        local ok = cmdResult(src, {
+            'resultado', tostring(args.runId or ''),
+            tostring(args.winner or ''),
+            args.etA and tostring(args.etA) or nil,
+            args.etB and tostring(args.etB) or nil,
+        })
+        return { ok = ok, msg = ok and 'resultado atualizado' or 'nao foi possivel' }
+    elseif name == 'manualEntry' then
+        local ok = cmdEntryManual(src, { 'inscrever', tostring(args.target or '') })
+        return { ok = ok, msg = ok and 'inscrito manualmente' or 'nao foi possivel' }
+    elseif name == 'setFee' then
+        local ok = cmdFee(src, { 'taxa', tostring(args.fee or 0), args.prize and tostring(args.prize) or nil })
+        return { ok = ok, msg = ok and ('taxa R$ %d / premio R$ %d'):format(active.entryFee, active.prizePool) or 'nao foi possivel' }
+    elseif name == 'trackSave' then
+        local id = tostring(args.track or '')
+        local origin = {
+            x = tonumber(args.x), y = tonumber(args.y), z = tonumber(args.z),
+        }
+        local ok, msg = SaveTrackCalibration(id, origin, tonumber(args.bearing))
+        return { ok = ok, msg = ok and ('pista %s salva'):format(id) or (msg or 'falhou') }
     end
 
     return { ok = false, msg = 'acao desconhecida' }
+end)
+
+lib.callback.register('srv1_arrancada:npcAction', function(src, action, data)
+    if not isStaff(src) then return { ok = false, msg = 'sem permissao' } end
+    local ok, msg = NPCS.apply(action, data)
+    return { ok = ok, msg = msg }
+end)
+
+lib.callback.register('srv1_arrancada:npcList', function()
+    return NPCS.effective()
 end)
 
 lib.callback.register('srv1_arrancada:betState', function(src)
@@ -1073,7 +1396,7 @@ lib.callback.register('srv1_arrancada:analysis', function(src, runId)
     local ev = DB.getEvent(run.event_id)
     local trackId = ev and ev.track or 'lsia'
     local okTrack, track = pcall(function()
-        return exports.srv1_arrancada_maps:getTrack(trackId)
+        return trackInfo(trackId)
     end)
 
     local traces = {}

@@ -43,6 +43,7 @@ const ICONS = {
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v6c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
   calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>',
   chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
 };
 
 const TABS = [
@@ -54,6 +55,8 @@ const TABS = [
   { id: "series", label: "Campeonato", icon: "calendar" },
   { id: "records", label: "Recordes", icon: "clock" },
   { id: "bets", label: "Apostas", icon: "chip" },
+  { id: "map", label: "Mapa", icon: "map", staff: true },
+  { id: "npcs", label: "NPCs", icon: "users", staff: true, count: (s) => (s.npcs || []).length },
   { id: "staff", label: "Gestão", icon: "shield", staff: true },
 ];
 
@@ -73,6 +76,21 @@ function nui(name, data) {
   }).then((r) => r.json()).catch(() => null);
 }
 
+/* Editor completo do mapa do evento (props/peds/veiculos/blips).
+   Roda num iframe da mesma NUI; o cliente abre o painel do RaceWars e as
+   mensagens do jogo são encaminhadas para o iframe aqui. */
+function openMapFrame() {
+  const holder = $("#map-frame");
+  if (holder) holder.classList.remove("hidden");
+  nui("racewarsOpen", {});
+}
+
+function closeMapFrame(notifyClient) {
+  const holder = $("#map-frame");
+  if (holder) holder.classList.add("hidden");
+  if (notifyClient !== false) nui("racewarsClose", {});
+}
+
 function toast(text, kind) {
   const el = document.createElement("div");
   el.className = `toast ${kind === "ok" ? "ok" : kind === "err" ? "err" : ""}`;
@@ -89,7 +107,7 @@ function dateOnly(v) { return v ? String(v).slice(0, 10) : "—"; }
 function trackLabel(id) {
   if (!id) return "—";
   if (state && state.track && state.track.label) return state.track.label;
-  return id === "lsia" ? "LSIA — Sul" : id === "sandy" ? "Sandy Shores — Norte" : id;
+  return id === "lsia" ? "LSIA — Sul" : id === "sandy" ? "Sandy Shores — Norte" : id === "dragclean" ? "Sandy — Drag Clean" : id;
 }
 
 function trackDistance() {
@@ -97,9 +115,12 @@ function trackDistance() {
   return state && state.event && state.event.track === "sandy" ? "201,17" : "402,34";
 }
 
-function statusPill(st) {
-  const cls = st || "draft";
-  return `<span class="pill ${esc(cls)}">${esc(STATUS_LABEL[cls] || cls)}</span>`;
+function setPill(st) {
+  const el = $("#pill");
+  if (!el) return;
+
+  el.className = st ? `pill ${st}` : "pill";
+  el.textContent = st ? (STATUS_LABEL[st] || st) : "sem evento";
 }
 
 /* ---------------------------------------------------------------- nav + head */
@@ -135,6 +156,8 @@ function renderHead() {
     series: "Campeonato",
     records: "Recordes",
     bets: "Apostas",
+    map: "Mapa da pista",
+    npcs: "NPCs do evento",
     staff: "Gestão do evento",
   };
 
@@ -142,14 +165,14 @@ function renderHead() {
 
   if (!state || !state.event) {
     $("#head-sub").textContent = "Nenhum evento ativo";
-    $("#pill").outerHTML = '<span id="pill" class="pill">sem evento</span>';
+    setPill(null);
     $("#foot-track").textContent = "—";
     return;
   }
 
   const e = state.event;
   $("#head-sub").textContent = `Evento #${e.id} · ${trackLabel(e.track)} · ${MODE_LABEL[e.mode] || e.mode} · ${CLASS_LABEL[e.class] || e.class}`;
-  $("#pill").outerHTML = statusPill(e.status);
+  setPill(e.status);
   $("#foot-track").textContent = trackLabel(e.track);
 }
 
@@ -170,6 +193,8 @@ function render() {
     series: renderSeries,
     records: renderRecords,
     bets: renderBets,
+    map: renderMap,
+    npcs: renderNpcs,
     staff: renderStaff,
   };
 
@@ -268,15 +293,33 @@ function renderEntries() {
       <td><img class="car-icon" src="assets/car.svg" alt="">${esc(e.name)}</td>
       <td>${esc(e.vehicle || "—")}</td>
       <td><span class="tag ${e.status === "confirmed" ? "ok" : "warn"}">${esc(e.status)}</span></td>
+      <td>${state.isStaff
+        ? `<button class="btn ghost" data-act="entry-dq" data-id="${e.id}">DQ</button>`
+        : ""}</td>
     </tr>`).join("");
+
+  const manual = state.isStaff
+    ? `<div class="card" style="margin-top:14px">
+        <h3>Inscrição manual</h3>
+        <div class="form-row">
+          <label class="field">ID do jogador ou citizenid
+            <input id="f-entry" type="text" placeholder="12 ou ABC123">
+          </label>
+          <label class="field">&nbsp;
+            <button class="btn" data-act="entry-manual">Inscrever</button>
+          </label>
+        </div>
+        <p class="sub">A inscrição manual não cobra a taxa do evento.</p>
+      </div>`
+    : "";
 
   return `<div class="card">
     <h3>${list.length} inscrito(s)</h3>
     <table>
-      <thead><tr><th>#</th><th>Piloto</th><th>Veículo</th><th>Status</th></tr></thead>
+      <thead><tr><th>#</th><th>Piloto</th><th>Veículo</th><th>Status</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-  </div>`;
+  </div>${manual}`;
 }
 
 /* ---------------------------------------------------------------- bracket */
@@ -308,6 +351,11 @@ function renderBracket() {
           <div class="lane ${winB ? "win" : winA ? "lose" : ""}">
             <span>${esc(r.b || "bye")}</span><span class="t mono">${t3(r.etB)}</span>
           </div>
+          ${state.isStaff ? `<div class="actions" style="margin-top:6px">
+            <button class="btn ghost" data-act="run-winner" data-run="${r.id}" data-side="a" ${r.a ? "" : "disabled"}>Venceu A</button>
+            <button class="btn ghost" data-act="run-winner" data-run="${r.id}" data-side="b" ${r.b ? "" : "disabled"}>Venceu B</button>
+            <button class="btn ghost" data-act="run-winner" data-run="${r.id}" data-side="0">Anular</button>
+          </div>` : ""}
         </div>`;
     }).join("");
 
@@ -674,7 +722,7 @@ function analysisHtml(data) {
     </tr>`;
   }).join("");
 
-  return `<div class="card">
+  return `<div class="card" id="analysis-root">
       <div class="row-between">
         <h3>Replay — corrida #${run.id} · ${esc(data.track.label)}</h3>
         <select id="an-run">${options}</select>
@@ -908,6 +956,138 @@ function renderBets() {
 
 /* ---------------------------------------------------------------- staff */
 
+function renderMap() {
+  if (!state.isStaff) {
+    return `<div class="empty"><img src="assets/flag.svg" alt="">
+      <h3>Área do staff</h3><p>Você não tem a permissão <b>srv1.arrancada</b>.</p></div>`;
+  }
+
+  const tracks = state.tracks || [];
+
+  const cards = tracks.map((t) => {
+    const o = t.origin || {};
+    const cal = t.calibrated
+      ? '<span class="tag ok">calibrada</span>'
+      : '<span class="tag warn">preset</span>';
+    const dist = Number(t.distance || 0).toFixed(2);
+    const bearing = Number(t.bearing || 0).toFixed(1);
+    const num = (v) => Number(v || 0).toFixed(2);
+
+    return `<div class="card track-card" data-track="${esc(t.id)}">
+      <h3>${esc(t.label || t.id)} ${cal}</h3>
+      <p class="sub">${esc(t.id)} · ${dist} m · rumo ${bearing}°</p>
+      <div class="form-row" style="margin-top:10px">
+        <label class="field">Largada X
+          <input data-field="x" type="number" step="0.1" value="${num(o.x)}">
+        </label>
+        <label class="field">Y
+          <input data-field="y" type="number" step="0.1" value="${num(o.y)}">
+        </label>
+        <label class="field">Z
+          <input data-field="z" type="number" step="0.1" value="${num(o.z)}">
+        </label>
+        <label class="field">Rumo (°)
+          <input data-field="bearing" type="number" step="1" min="0" max="360" value="${num(t.bearing)}">
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn primary" data-act="map-save">Salvar posição</button>
+        <button class="btn" data-act="map-here">Usar minha posição</button>
+        <button class="btn" data-act="map-tp">Teleportar</button>
+        <button class="btn" data-act="map-calibrate">Calibrar aqui</button>
+      </div>
+      <div class="actions" style="margin-top:6px">
+        <button class="btn ghost" data-act="map-nudge" data-nudge="x-" data-step="1">← X</button>
+        <button class="btn ghost" data-act="map-nudge" data-nudge="x+" data-step="1">X →</button>
+        <button class="btn ghost" data-act="map-nudge" data-nudge="y-" data-step="1">↓ Y</button>
+        <button class="btn ghost" data-act="map-nudge" data-nudge="y+" data-step="1">Y ↑</button>
+        <button class="btn ghost" data-act="map-nudge" data-nudge="bearing-" data-step="5">⟲ 5°</button>
+        <button class="btn ghost" data-act="map-nudge" data-nudge="bearing+" data-step="5">⟳ 5°</button>
+      </div>
+      <p class="sub" style="margin-top:8px">Salvar grava a calibração no servidor e aplica na hora para todos os clientes.</p>
+    </div>`;
+  }).join("");
+
+  return `
+    <div class="card">
+      <h3>Mapa da arrancada</h3>
+      <p class="sub">Ajuste a largada por campo (X/Y/Z e rumo) ou pelo nudge. A calibração fica em <b>data/calibration.json</b> e vale para todos.</p>
+      <div class="actions" style="margin-top:10px">
+        <button class="btn primary" data-act="map-editor">Editor completo (props, peds, blips)</button>
+        <button class="btn" data-act="map-build">Construir pistas</button>
+        <button class="btn" data-act="map-clear">Limpar props</button>
+        <button class="btn" data-act="map-preview">Preview aqui</button>
+      </div>
+      <p class="sub" style="margin-top:8px">O editor completo abre dentro deste painel, com o mesmo ACE <b>srv1.arrancada</b>.</p>
+    </div>
+    <div style="margin-top:14px">${cards || '<div class="empty"><h3>Sem pistas</h3></div>'}</div>`;
+}
+
+function renderNpcs() {
+  if (!state.isStaff) {
+    return `<div class="empty"><img src="assets/flag.svg" alt="">
+      <h3>Área do staff</h3><p>Você não tem a permissão <b>srv1.arrancada</b>.</p></div>`;
+  }
+
+  const roles = {
+    ticket: "Bilheteria",
+    bookie: "Apostas",
+    cashier: "Caixa",
+    inspector: "Vistoria",
+    crowd: "Torcida",
+  };
+
+  const list = state.npcs || [];
+  const rows = list.map((npc) => {
+    const status = npc.removed
+      ? '<span class="tag bad">removido</span>'
+      : npc.source === "added"
+        ? '<span class="tag warn">adicionado</span>'
+        : '<span class="tag ok">config</span>';
+    const pos = npc.x
+      ? `${t2(npc.x)}, ${t2(npc.y)}, ${t2(npc.z)}`
+      : "—";
+
+    const actions = [
+      npc.x ? `<button class="btn" data-act="npc-tp" data-x="${npc.x}" data-y="${npc.y}" data-z="${npc.z}">TP</button>` : "",
+      `<button class="btn" data-act="npc-edit" data-id="${esc(npc.id)}">Editar</button>`,
+      !npc.removed ? `<button class="btn" data-act="npc-move" data-id="${esc(npc.id)}">Mover aqui</button>` : "",
+      npc.source === "added"
+        ? `<button class="btn danger" data-act="npc-delete" data-id="${esc(npc.id)}">Excluir</button>`
+        : npc.removed
+          ? `<button class="btn" data-act="npc-restore" data-id="${esc(npc.id)}">Restaurar</button>`
+          : `<button class="btn danger" data-act="npc-remove" data-id="${esc(npc.id)}">Remover</button>`,
+    ].filter(Boolean).join("");
+
+    return `<tr style="${npc.removed ? "opacity:.5" : ""}">
+      <td><b>${esc(npc.label)}</b><br><small>${esc(npc.id)}</small></td>
+      <td>${esc(npc.track || "custom")}</td>
+      <td>${esc(roles[npc.role] || npc.role || "—")}</td>
+      <td><code>${esc(npc.model || "—")}</code></td>
+      <td class="mono">${pos}</td>
+      <td>${status}</td>
+      <td><div class="actions">${actions}</div></td>
+    </tr>`;
+  }).join("");
+
+  return `
+    <div class="card">
+      <h3>NPCs de operação</h3>
+      <p class="sub">Os NPCs de config são a base. O que for adicionado/editado aqui fica em <b>data/npcs.json</b> e é aplicado para todos os clientes. “Mover aqui” usa a sua posição e o seu heading.</p>
+      <div class="actions" style="margin-top:10px">
+        <button class="btn primary" data-act="npc-add">Adicionar NPC</button>
+        <button class="btn danger" data-act="npc-reset">Restaurar padrão</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Lista</h3>
+      ${list.length ? `<table>
+        <thead><tr><th>NPC</th><th>Pista</th><th>Função</th><th>Modelo</th><th>Posição</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>` : '<div class="empty"><h3>Sem NPCs</h3><p>Adicione o primeiro na sua posição.</p></div>'}
+    </div>`;
+}
+
 function renderStaff() {
   if (!state.isStaff) {
     return `<div class="empty"><img src="assets/flag.svg" alt="">
@@ -925,6 +1105,7 @@ function renderStaff() {
           <select id="f-track">
             <option value="lsia">LSIA — Sul (1/4)</option>
             <option value="sandy">Sandy — Norte (1/8)</option>
+            <option value="dragclean">Sandy — Drag Clean (1/4)</option>
           </select>
         </label>
         <label class="field">Modo
@@ -961,8 +1142,26 @@ function renderStaff() {
         <button class="btn" data-act="call" ${disabled(st !== "running")}>Chamar par</button>
         <button class="btn primary" data-act="start" ${disabled(st !== "running")}>Iniciar bateria</button>
         <button class="btn danger" data-act="cancel" ${disabled(st !== "running")}>Cancelar bateria</button>
+        <button class="btn danger" data-act="finish" ${disabled(!e || st === "finished")}>Finalizar evento</button>
       </div>
       <p class="sub" style="margin-top:10px">O tempo é medido no servidor; o painel só dispara a operação.</p>
+    </div>`;
+
+  const money = `
+    <div class="card" style="margin-top:14px">
+      <h3>Taxa e premiação</h3>
+      <div class="form-row">
+        <label class="field">Taxa de inscrição (R$)
+          <input id="f-fee" type="number" min="0" step="50" value="${Number((e && e.entryFee) || 0)}" ${disabled(st === "running" || st === "finished")}>
+        </label>
+        <label class="field">Premiação total (R$)
+          <input id="f-prize" type="number" min="0" step="100" value="${Number((e && e.prizePool) || 0)}" ${disabled(st === "running" || st === "finished")}>
+        </label>
+        <label class="field">&nbsp;
+          <button class="btn" data-act="set-fee" ${disabled(!e || st === "running" || st === "finished")}>Salvar valores</button>
+        </label>
+      </div>
+      <p class="sub">A taxa é cobrada na inscrição (dinheiro + banco) e devolvida ao sair antes do fechamento. O prêmio é pago no encerramento: 70% campeão e 30% vice (100% se não houver vice). Quem estiver offline recebe no caixa do NPC.</p>
     </div>`;
 
   const log = actionLog.length
@@ -970,7 +1169,7 @@ function renderStaff() {
         `<div>[${l.t}] <b>${esc(l.name)}</b> — ${esc(l.msg)}</div>`).join("")}</div>`
     : "";
 
-  return createForm + actions + (log ? `<div class="card" style="margin-top:14px"><h3>Últimas ações</h3>${log}</div>` : "");
+  return createForm + actions + money + (log ? `<div class="card" style="margin-top:14px"><h3>Últimas ações</h3>${log}</div>` : "");
 }
 
 /* ---------------------------------------------------------------- actions */
@@ -1002,6 +1201,44 @@ function confirmAction(text) {
   });
 }
 
+let npcEditing = null;
+
+function openNpcModal(npc) {
+  npcEditing = npc || null;
+  $("#npc-modal-title").textContent = npc ? "Editar NPC" : "Novo NPC";
+  $("#npc-model").value = npc ? (npc.model || "") : "s_m_m_autoshop_01";
+  $("#npc-label").value = npc ? (npc.label || "") : "NPC";
+  $("#npc-role").value = npc ? (npc.role || "crowd") : "crowd";
+  $("#npc-modal-hint").textContent = npc
+    ? "A posição não muda aqui; use “Mover aqui” na lista."
+    : "O NPC será criado na sua posição atual (solo), com o seu heading.";
+  $("#npcModal").classList.remove("hidden");
+}
+
+function closeNpcModal() {
+  $("#npcModal").classList.add("hidden");
+  npcEditing = null;
+}
+
+async function saveNpcModal() {
+  const payload = {
+    model: ($("#npc-model") || {}).value || "",
+    label: ($("#npc-label") || {}).value || "",
+    role: ($("#npc-role") || {}).value || "crowd",
+  };
+
+  const res = npcEditing
+    ? await nui("npcEdit", { id: npcEditing.id, ...payload })
+    : await nui("npcAdd", payload);
+
+  const ok = res && res.ok;
+  toast((res && res.msg) || (ok ? "NPC salvo" : "falhou"), ok ? "ok" : "err");
+  if (ok) {
+    closeNpcModal();
+    await load();
+  }
+}
+
 async function runAction(name, args) {
   const res = await nui("action", { name, args: args || {} });
   const ok = res && res.ok;
@@ -1014,6 +1251,20 @@ async function runAction(name, args) {
   await load();
 }
 
+async function runMapAction(name, track) {
+  const res = await nui("mapAction", { name, track });
+  const ok = res && res.ok;
+  const msg = (res && res.msg) || (ok ? "ok" : "falhou");
+
+  toast(msg, ok ? "ok" : "err");
+  actionLog.unshift({ t: new Date().toLocaleTimeString("pt-BR"), name: `mapa:${name}`, msg, ok });
+  actionLog = actionLog.slice(0, 8);
+
+  // a calibração é salva em thread no servidor; dá um tempo antes de reler
+  if (name === "calibrate" && ok) await new Promise((r) => setTimeout(r, 700));
+  await load();
+}
+
 /* ---------------------------------------------------------------- events */
 
 content.addEventListener("click", async (ev) => {
@@ -1021,6 +1272,153 @@ content.addEventListener("click", async (ev) => {
   if (!btn) return;
 
   const act = btn.dataset.act;
+
+  if (act === "npc-add") {
+    openNpcModal(null);
+    return;
+  }
+
+  if (act === "npc-edit") {
+    const npc = (state.npcs || []).find((n) => n.id === btn.dataset.id);
+    if (npc) openNpcModal(npc);
+    return;
+  }
+
+  if (act === "npc-move") {
+    const res = await nui("npcMove", { id: btn.dataset.id });
+    const ok = res && res.ok;
+    toast((res && res.msg) || (ok ? "NPC movido" : "falhou"), ok ? "ok" : "err");
+    if (ok) await load();
+    return;
+  }
+
+  if (act === "npc-tp") {
+    await nui("npcTeleport", {
+      x: Number(btn.dataset.x), y: Number(btn.dataset.y), z: Number(btn.dataset.z),
+    });
+    return;
+  }
+
+  if (act === "npc-delete") {
+    if (await confirmAction("Excluir este NPC adicionado?")) {
+      await runAction("npc_delete", { id: btn.dataset.id });
+    }
+    return;
+  }
+
+  if (act === "npc-remove") {
+    if (await confirmAction("Remover este NPC da operação? Ele pode ser restaurado depois.")) {
+      await runAction("npc_remove", { id: btn.dataset.id });
+    }
+    return;
+  }
+
+  if (act === "npc-restore") {
+    await runAction("npc_restore", { id: btn.dataset.id });
+    return;
+  }
+
+  if (act === "npc-reset") {
+    if (await confirmAction("Restaurar todos os NPCs para o config.lua?")) {
+      await runAction("npc_reset", {});
+    }
+    return;
+  }
+
+  if (act === "map-editor") {
+    openMapFrame();
+    return;
+  }
+
+  if (act === "map-save" || act === "map-here" || act === "map-nudge") {
+    const card = btn.closest(".track-card");
+    if (!card) return;
+    const track = card.dataset.track;
+    const field = (name) => card.querySelector(`[data-field="${name}"]`);
+    const read = () => ({
+      x: Number((field("x") || {}).value || 0),
+      y: Number((field("y") || {}).value || 0),
+      z: Number((field("z") || {}).value || 0),
+      bearing: Number((field("bearing") || {}).value || 0),
+    });
+
+    let values = read();
+
+    if (act === "map-here") {
+      const here = await nui("racewars:here", {});
+      if (!here || !here.ok) {
+        toast("Não consegui pegar a sua posição.", "err");
+        return;
+      }
+      values = { x: here.x, y: here.y, z: here.z, bearing: here.heading };
+      field("x").value = Number(values.x).toFixed(2);
+      field("y").value = Number(values.y).toFixed(2);
+      field("z").value = Number(values.z).toFixed(2);
+      field("bearing").value = Number(values.bearing).toFixed(1);
+    }
+
+    if (act === "map-nudge") {
+      const op = btn.dataset.nudge || "";
+      const step = Number(btn.dataset.step || 1);
+      const key = op.replace(/[+-]$/, "");
+      const sign = op.endsWith("-") ? -1 : 1;
+      if (!(key in values)) return;
+      values[key] = values[key] + sign * step;
+      if (key === "bearing") values.bearing = ((values.bearing % 360) + 360) % 360;
+      field(key).value = Number(values[key]).toFixed(key === "bearing" ? 1 : 2);
+    }
+
+    await runAction("trackSave", {
+      track, x: values.x, y: values.y, z: values.z, bearing: values.bearing,
+    });
+    return;
+  }
+
+  if (act === "entry-dq") {
+    const name = btn.closest("tr") ? btn.closest("tr").querySelector("td:nth-child(2)").textContent.trim() : "este piloto";
+    if (await confirmAction(`Desclassificar ${name}? As baterias pendentes viram W.O.`)) {
+      await runAction("dq", { entryId: Number(btn.dataset.id) });
+    }
+    return;
+  }
+
+  if (act === "entry-manual") {
+    const target = (($("#f-entry") || {}).value || "").trim();
+    if (!target) {
+      toast("Informe o ID ou citizenid.", "err");
+      return;
+    }
+    await runAction("manualEntry", { target });
+    return;
+  }
+
+  if (act === "run-winner") {
+    await runAction("editResult", {
+      runId: Number(btn.dataset.run),
+      winner: btn.dataset.side,
+    });
+    return;
+  }
+
+  if (act === "set-fee") {
+    await runAction("setFee", {
+      fee: Number((($("#f-fee") || {}).value || 0)),
+      prize: Number((($("#f-prize") || {}).value || 0)),
+    });
+    return;
+  }
+
+  if (act.startsWith("map-")) {
+    const map = {
+      "map-build": "build",
+      "map-clear": "clear",
+      "map-preview": "preview",
+      "map-calibrate": "calibrate",
+      "map-tp": "teleport",
+    };
+    await runMapAction(map[act], btn.dataset.track);
+    return;
+  }
 
   if (act === "goto-staff") {
     tab = "staff";
@@ -1046,9 +1444,18 @@ content.addEventListener("click", async (ev) => {
 });
 
 $("#btn-close").addEventListener("click", () => nui("close", {}));
+$("#map-frame-close").addEventListener("click", () => closeMapFrame(true));
+$("#npc-cancel").addEventListener("click", closeNpcModal);
+$("#npc-save").addEventListener("click", saveNpcModal);
 
 window.addEventListener("keydown", (ev) => {
-  if (ev.key === "Escape") nui("close", {});
+  if (ev.key === "Escape") {
+    if (!$("#npcModal").classList.contains("hidden")) {
+      closeNpcModal();
+      return;
+    }
+    nui("close", {});
+  }
 });
 
 /* ---------------------------------------------------------------- tree */
@@ -1099,15 +1506,38 @@ function showTree(delay) {
 
 window.addEventListener("message", (ev) => {
   const data = ev.data || {};
+  const frame = $("#map-iframe");
+
+  // Mensagens do RaceWars (usa `action`) vão para o iframe do editor.
+  if (data.action) {
+    if (frame && frame.contentWindow) frame.contentWindow.postMessage(data, "*");
+    const holder = $("#map-frame");
+    if (holder && data.action === "open") holder.classList.remove("hidden");
+    if (holder && data.action === "close") holder.classList.add("hidden");
+    return;
+  }
+
+  if (data.type === "minimize") {
+    $("#app").classList.add("hidden");
+    const holder = $("#map-frame");
+    if (holder) holder.classList.add("hidden");
+  }
+
+  if (data.type === "restore") {
+    $("#app").classList.remove("hidden");
+  }
 
   if (data.type === "open") {
     $("#app").classList.remove("hidden");
+    closeMapFrame(false);
     tab = "dashboard";
     load();
   }
 
   if (data.type === "close") {
     $("#app").classList.add("hidden");
+    closeMapFrame(false);
+    closeNpcModal();
   }
 
   if (data.type === "tree") {

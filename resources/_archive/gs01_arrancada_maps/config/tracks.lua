@@ -106,7 +106,39 @@ Tracks = {
 
         spawn = { d = -3.0, l = 0.0 },
     },
+
+    dragclean = {
+        id = 'dragclean',
+        label = 'Sandy — Drag Clean',
+        shortLabel = 'DRAG CLEAN',
+        distanceLabel = '1/4',
+
+        -- Pista do asset Drag_Clean_v1.0.ymap (Menyoo: 1575,3221 -> 1190,3122).
+        origin = vec3(1575.85, 3221.53, 39.91),
+        bearing = 255.57,
+        distance = 398.26,
+        shutdown = 480.0,
+        laneOffset = 5.0,
+        calibrated = false,
+
+        blip = { sprite = 315, color = 5, scale = 1.0 },
+
+        markers = {
+            { id = 'entrada',  d = -50.0,   l = 0.0, type = 1, scale = 2.0, color = { 255, 200, 0, 90 } },
+            { id = 'staging',  d = -14.0,   l = 0.0, type = 1, scale = 1.6, color = { 0, 200, 255, 90 } },
+            { id = 'largada',  d = 0.0,     l = 0.0, type = 1, scale = 1.6, color = { 0, 255, 120, 110 } },
+            { id = 'chegada',  d = 398.26,  l = 0.0, type = 1, scale = 1.8, color = { 255, 60, 60, 110 } },
+            { id = 'frenagem', d = 480.0,   l = 0.0, type = 1, scale = 1.4, color = { 255, 120, 0, 70 } },
+        },
+
+        -- Props e estrutura do ymap; não duplicar barreiras no builder.
+        gates = {},
+        edges = {},
+        extras = {},
+
+        spawn = { d = -3.0, l = 0.0 },
+    },
 }
 
 -- Ordem estável de construção (pairs não garante ordem).
-TrackOrder = { 'lsia', 'sandy' }
+TrackOrder = { 'lsia', 'sandy', 'dragclean' }

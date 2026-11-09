@@ -12,3 +12,6 @@ backups/
 **/*.dump
 **/*.sql.gz
 docs/_lab/*.txt
+**/data/calibration.json
+**/data/state.json
+**/data/npcs.json

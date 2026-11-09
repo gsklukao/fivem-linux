@@ -59,16 +59,40 @@ function Bets.place(src, ev, run, lane, amount)
         return false, 'voce ja apostou nesta bateria'
     end
 
-    local removed = player.Functions.RemoveMoney('cash', amount, 'arrancada-aposta')
-    if removed == false then return false, 'sem dinheiro em especie' end
+    local paid, cashPaid, bankPaid, missing = Pay.charge(player, amount, 'arrancada-aposta')
+    if not paid then
+        return false, ('saldo insuficiente: faltam R$ %d (dinheiro + banco)'):format(missing)
+    end
 
-    local id = DB.addBet(ev.id, run.id, citizenid, name, lane, amount, 2.00)
+    local id = DB.addBet(ev.id, run.id, citizenid, name, lane, amount, 2.00, cashPaid, bankPaid)
     if not id then
-        player.Functions.AddMoney('cash', amount, 'estorno-aposta')
+        Pay.refund(player, cashPaid, bankPaid, 'estorno-aposta')
         return false, 'falha ao registrar a aposta'
     end
 
-    return true, ('aposta de R$ %d na faixa %s'):format(amount, lane:upper())
+    return true, ('aposta de R$ %d na faixa %s (%s)'):format(
+        amount, lane:upper(), Pay.describe(cashPaid, bankPaid))
+end
+
+-- Devolve o escrow na mesma fonte em que foi pago. Se o cidadao estiver
+-- offline, devolve false e a aposta fica em status 'claim' (caixa do NPC).
+local function refundBet(citizenid, bet, reason)
+    local cash = tonumber(bet.cash_paid) or 0
+    local bank = tonumber(bet.bank_paid) or 0
+
+    if cash + bank <= 0 then cash = tonumber(bet.amount) or 0 end
+
+    local ok, player = pcall(function()
+        return exports.qbx_core:GetPlayerByCitizenId(citizenid)
+    end)
+    if not ok or not player then return false end
+
+    local done = pcall(function()
+        if bank > 0 then player.Functions.AddMoney('bank', bank, reason) end
+        if cash > 0 then player.Functions.AddMoney('cash', cash, reason) end
+    end)
+
+    return done
 end
 
 function Bets.refund(runId)
@@ -77,7 +101,7 @@ function Bets.refund(runId)
     for _, bet in ipairs(pending) do
         local amount = tonumber(bet.amount) or 0
 
-        if addCash(bet.citizenid, amount, 'estorno-aposta') then
+        if refundBet(bet.citizenid, bet, 'estorno-aposta') then
             DB.markBet(bet.id, 'refunded', amount)
         else
             DB.markBet(bet.id, 'claim', amount)
@@ -120,17 +144,24 @@ function Bets.claim(src)
 
     local citizenid = player.PlayerData.citizenid
     local rows = DB.claims(citizenid) or {}
-    if #rows == 0 then return false, 'nada a receber', 0 end
+    local prizes = DB.prizeClaims(citizenid) or {}
+    if #rows == 0 and #prizes == 0 then return false, 'nada a receber', 0 end
 
     local total = 0
     for _, row in ipairs(rows) do
         total = total + (tonumber(row.payout) or 0)
+    end
+    for _, row in ipairs(prizes) do
+        total = total + (tonumber(row.amount) or 0)
     end
     if total <= 0 then return false, 'nada a receber', 0 end
 
     player.Functions.AddMoney('cash', total, 'arrancada-caixa')
     for _, row in ipairs(rows) do
         DB.payClaim(row.id)
+    end
+    for _, row in ipairs(prizes) do
+        DB.payPrizeClaim(row.id)
     end
 
     return true, ('R$ %d pagos no caixa'):format(total), total

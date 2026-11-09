@@ -1,5 +1,16 @@
 # Changelog — srv1_arrancada_maps
 
+## 0.2.0 — 2026-11-08
+
+- Calibração persistida: `data/calibration.json` (escrita pelo servidor com ACE
+  `srv1.pista`), aplicada no boot antes de construir e replicada a todos os
+  clientes na hora (`calibrationChanged`).
+- `/pista gravar <id>`: grava a origem/rumo atuais (ou capturados por
+  `/pista origem|rumo`) sem editar `config/tracks.lua` nem reiniciar.
+- Exports para o painel da arrancada: `buildAll`, `clearProps`, `previewAt`,
+  `previewHere`, `calibrateHere`, `teleportTo`.
+- Builder espera a calibração carregar (deadline 5 s) antes do primeiro build.
+
 ## 0.1.1 — 2026-11-08
 
 - Export server-side `getTrack`/`getPoint` para o resource de corrida.
