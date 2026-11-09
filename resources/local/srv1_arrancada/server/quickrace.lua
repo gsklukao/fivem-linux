@@ -52,10 +52,8 @@ local function entryFor(src)
         if not allowed then return nil, 'veiculo nao permitido na arrancada' end
     end
 
-    local vehicle = GetDisplayNameFromVehicleModel(model) or 'veiculo'
-    local plate = ''
-    local ok, value = pcall(function() return exports.qbx_vehicles:GetPlate(veh) end)
-    if ok and value then plate = tostring(value) end
+    local vehicle = VehicleInfo.name(veh)
+    local plate = VehicleInfo.plate(veh)
 
     return { citizenid = p.citizenid, name = p.name, vehicle = vehicle, plate = plate }
 end

@@ -1,7 +1,7 @@
 -- config.lua — galpoes compraveis espalhados pelo mapa.
 --
 -- door   = ponto de compra/gestao (target). z e aproximado: o cliente acha o
---          chao com GetGroundZFor3dCoord quando o jogador chega perto.
+--          chao com GetGroundZFor_3dCoord quando o jogador chega perto.
 -- garage = onde o carro aparece ao retirar da garagem.
 -- slots  = quantos veiculos o galpao comporta (informativo no painel).
 --

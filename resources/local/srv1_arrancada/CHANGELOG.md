@@ -1,5 +1,18 @@
 # Changelog — srv1_arrancada
 
+## 0.13.2 — 2026-11-09
+
+- **Correção**: `server/quickrace.lua` chamava `GetDisplayNameFromVehicleModel`
+  (native de client) ao montar o piloto, e o servidor estourava
+  `attempt to call a nil value` — a corrida rápida respondia só "falhou".
+  Agora `server/vehicle_info.lua` (`VehicleInfo.name/plate`) usa
+  `exports.qbx_core:GetVehiclesByHash` e `GetVehicleNumberPlateText`.
+- O mesmo bug latente em `server/main.lua` (inscrição manual) foi corrigido.
+  A chamada antiga `exports.qbx_vehicles:GetPlate` nunca existiu (o resource
+  não exporta `GetPlate`), então a placa sempre ia vazia.
+- Teste novo: `lua tests/vehicle_info_spec.lua` (catalogo ausente, native
+  ausente e `GetEntityModel` ausente não quebram).
+
 ## 0.13.1 — 2026-11-09
 
 - Lista de carros da corrida rápida em `Arrancada.quick`: `vehicles = 'any'`

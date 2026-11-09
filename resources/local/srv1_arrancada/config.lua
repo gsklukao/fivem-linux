@@ -1,7 +1,7 @@
 -- config.lua — regras do nucleo da arrancada (compartilhado client/server).
 
 Arrancada = {
-    version = '0.13.1',
+    version = '0.13.2',
 
     -- ids válidos (precisam existir em config/tracks.lua)
     tracks = { 'lsia', 'sandy', 'dragclean' },
