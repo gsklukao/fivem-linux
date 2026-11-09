@@ -809,9 +809,8 @@ local function cmdEntryManual(src, args)
         local ped = GetPlayerPed(player)
         local veh = ped and GetVehiclePedIsIn(ped, false) or 0
         if veh and veh ~= 0 then
-            vehicle = GetDisplayNameFromVehicleModel(GetEntityModel(veh)) or 'manual'
-            local ok, p = pcall(function() return exports.qbx_vehicles:GetPlate(veh) end)
-            plate = ok and tostring(p or '') or ''
+            vehicle = VehicleInfo.name(veh)
+            plate = VehicleInfo.plate(veh)
         end
     end
 

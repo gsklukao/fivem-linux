@@ -98,6 +98,35 @@ Em jogo (pendente de jogador):
 4. Painel → Pistas → adicionar “Treino aqui” na lsia e conferir o marker.
 5. Reiniciar o servidor e ver os locais persistidos (sem re-semear).
 
+## Correção 0.13.2 (teste em jogo)
+
+O primeiro teste real (pista do norte, marker de treino) respondeu só "falhou".
+Causa no F8/servidor:
+
+```text
+SCRIPT ERROR: @srv1_arrancada/server/quickrace.lua:55:
+attempt to call a nil value (global 'GetDisplayNameFromVehicleModel')
+```
+
+`GetDisplayNameFromVehicleModel` é native de **client**; no server é `nil`.
+A inscrição manual (`server/main.lua`) tinha o mesmo problema latente, e a
+placa usava `exports.qbx_vehicles:GetPlate`, que **não existe** (o resource
+exporta `GetPlayerVehicles`, `GetVehicleIdByPlate` etc., não `GetPlate`) — a
+placa sempre ia vazia.
+
+Correção: `server/vehicle_info.lua` com `VehicleInfo.name(veh)`
+(`exports.qbx_core:GetVehiclesByHash` → `name`, fallback `veiculo`) e
+`VehicleInfo.plate(veh)` (`GetVehicleNumberPlateText`, native que o servidor
+expõe; o próprio qbx_core usa em `server/vehicle-persistence.lua`).
+
+Testes que cobrem o caso: `lua tests/vehicle_info_spec.lua` e
+`lua tests/quickrace_spec.lua` (quickSolo, quickDuel, quickRecords e lista de
+carros, com stubs de FiveM/DB).
+
+Junto foi corrigido o erro repetido no F8 do `srv1_galpoes`:
+`GetGroundZFor3dCoord` → `GetGroundZFor_3dCoord` (native real,
+`MISC:GET_GROUND_Z_FOR_3D_COORD`).
+
 ## Pendente
 
 - `lsia` e `sandy` sem locais: criar com o personagem pelo painel (mesma

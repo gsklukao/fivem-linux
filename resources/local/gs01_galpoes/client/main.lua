@@ -1,6 +1,6 @@
 -- client/main.lua — blips, targets e menus dos galpoes.
 --
--- O chao de cada porta e resolvido com GetGroundZFor3dCoord quando o jogador
+-- O chao de cada porta e resolvido com GetGroundZFor_3dCoord quando o jogador
 -- chega perto: nenhum blip/marker fica flutuando por causa de z do config.
 
 local spots = {}
@@ -18,7 +18,7 @@ local function notify(text, kind)
 end
 
 local function groundZ(x, y, z)
-    local found, gz = GetGroundZFor3dCoord(x, y, z + 40.0, false)
+    local found, gz = GetGroundZFor_3dCoord(x, y, z + 40.0, false)
     if found and gz and gz > -100.0 then return gz end
     return z
 end

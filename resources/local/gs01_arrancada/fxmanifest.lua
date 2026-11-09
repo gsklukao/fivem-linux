@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_arrancada'
 author 'servidor-de-teste'
 description 'Arrancada + mapa do evento (pistas, props, peds, blips) num resource so'
-version '0.13.1'
+version '0.13.2'
 license 'MIT'
 
 ui_page 'web/index.html'
@@ -67,6 +67,7 @@ server_scripts {
     'server/state.lua',
     'server/npcs.lua',
     'server/db.lua',
+    'server/vehicle_info.lua',
     'server/timing.lua',
     'server/quickrace.lua',
     'server/bets.lua',

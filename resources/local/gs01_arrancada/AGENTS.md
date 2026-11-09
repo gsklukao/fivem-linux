@@ -1,7 +1,7 @@
 # AGENTS.md — srv1_arrancada
 
 ## O que é
-- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.13.1.
+- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.13.2.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_arrancada`.
 - Depende de `ox_lib`, `oxmysql`, `ox_target` e `qbx_core` (pistas e mapa do evento sao internos).
 
@@ -43,6 +43,10 @@ srv1_arrancada/
 - Teste offline do motor de chave: `lua tests/double_spec.lua`.
 - Teste de carga do client: `lua tests/client_load_spec.lua`.
 - Teste de runtime do client: `lua tests/client_runtime_spec.lua`.
+- Teste dos callbacks da corrida rápida: `lua tests/quickrace_spec.lua`.
+- Teste do nome/placa no server: `lua tests/vehicle_info_spec.lua`.
+- Native de client (ex.: `GetDisplayNameFromVehicleModel`) **não existe** no
+  server: use `VehicleInfo.name/plate` (`server/vehicle_info.lua`).
 - A aba **Mapa** edita **blips um a um** (`SaveBlipPosition`/`ResetBlipPosition`
   em `server/maps.lua`, posição em `data/blips.json`, broadcast
   `srv1_arrancada:blips`). O blip é independente da largada.
