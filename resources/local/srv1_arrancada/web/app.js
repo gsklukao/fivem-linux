@@ -963,6 +963,50 @@ function renderMap() {
   }
 
   const tracks = state.tracks || [];
+  const blipList = state.blips || [];
+
+  const num = (v) => Number(v || 0).toFixed(2);
+
+  const blipCards = blipList.map((b) => {
+    const moved = b.moved
+      ? '<span class="tag warn">movido</span>'
+      : '<span class="tag ok">na pista</span>';
+
+    return `<div class="card blip-card" data-blip="${esc(b.id)}">
+      <h3>Blip — ${esc(b.label || b.id)} ${moved}</h3>
+      <p class="sub">${esc(b.id)} · sprite ${Number(b.sprite) || 315} · cor ${Number(b.color) || 1} · escala ${Number(b.scale || 1).toFixed(1)}</p>
+      <div class="form-row" style="margin-top:10px">
+        <label class="field">Blip X
+          <input data-field="x" type="number" step="0.1" value="${num(b.x)}">
+        </label>
+        <label class="field">Y
+          <input data-field="y" type="number" step="0.1" value="${num(b.y)}">
+        </label>
+        <label class="field">Z
+          <input data-field="z" type="number" step="0.1" value="${num(b.z)}">
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn primary" data-act="blip-save">Salvar blip</button>
+        <button class="btn" data-act="blip-here">Usar minha posição</button>
+        <button class="btn" data-act="blip-tp">Ir até o blip</button>
+        <button class="btn ghost" data-act="blip-reset">Voltar para a pista</button>
+      </div>
+      <div class="actions" style="margin-top:6px">
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="x-" data-step="1">← X</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="x+" data-step="1">X →</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="y-" data-step="1">↓ Y</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="y+" data-step="1">Y ↑</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="z-" data-step="1">↓ Z</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="z+" data-step="1">Z ↑</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="x-" data-step="10">←10</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="x+" data-step="10">10→</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="y-" data-step="10">↓10</button>
+        <button class="btn ghost" data-act="blip-nudge" data-nudge="y+" data-step="10">10↑</button>
+      </div>
+      <p class="sub" style="margin-top:8px">O blip é independente da largada: salvar grava em <b>data/blips.json</b> e atualiza o mapa de todos na hora.</p>
+    </div>`;
+  }).join("");
 
   const cards = tracks.map((t) => {
     const o = t.origin || {};
@@ -971,10 +1015,9 @@ function renderMap() {
       : '<span class="tag warn">preset</span>';
     const dist = Number(t.distance || 0).toFixed(2);
     const bearing = Number(t.bearing || 0).toFixed(1);
-    const num = (v) => Number(v || 0).toFixed(2);
 
     return `<div class="card track-card" data-track="${esc(t.id)}">
-      <h3>${esc(t.label || t.id)} ${cal}</h3>
+      <h3>Largada — ${esc(t.label || t.id)} ${cal}</h3>
       <p class="sub">${esc(t.id)} · ${dist} m · rumo ${bearing}°</p>
       <div class="form-row" style="margin-top:10px">
         <label class="field">Largada X
@@ -1004,22 +1047,23 @@ function renderMap() {
         <button class="btn ghost" data-act="map-nudge" data-nudge="bearing-" data-step="5">⟲ 5°</button>
         <button class="btn ghost" data-act="map-nudge" data-nudge="bearing+" data-step="5">⟳ 5°</button>
       </div>
-      <p class="sub" style="margin-top:8px">Salvar grava a calibração no servidor e aplica na hora para todos os clientes.</p>
+      <p class="sub" style="margin-top:8px">Isto move a <b>largada</b> (e o blip só se ele ainda não tiver posição própria). Salvar grava em <b>data/calibration.json</b>.</p>
     </div>`;
   }).join("");
 
   return `
     <div class="card">
       <h3>Mapa da arrancada</h3>
-      <p class="sub">Ajuste a largada por campo (X/Y/Z e rumo) ou pelo nudge. A calibração fica em <b>data/calibration.json</b> e vale para todos.</p>
+      <p class="sub">Mova cada <b>blip</b> no mapa um a um — é ele que aparece na minimapa. A largada é a linha de partida da pista.</p>
       <div class="actions" style="margin-top:10px">
-        <button class="btn primary" data-act="map-editor">Editor completo (props, peds, blips)</button>
+        <button class="btn primary" data-act="map-editor">Editor completo (props, peds, textos)</button>
         <button class="btn" data-act="map-build">Construir pistas</button>
         <button class="btn" data-act="map-clear">Limpar props</button>
         <button class="btn" data-act="map-preview">Preview aqui</button>
       </div>
       <p class="sub" style="margin-top:8px">O editor completo abre dentro deste painel, com o mesmo ACE <b>srv1.arrancada</b>.</p>
     </div>
+    <div style="margin-top:14px">${blipCards || '<div class="empty"><h3>Sem blips</h3><p>Nenhuma pista com blip no config.</p></div>'}</div>
     <div style="margin-top:14px">${cards || '<div class="empty"><h3>Sem pistas</h3></div>'}</div>`;
 }
 
@@ -1374,6 +1418,59 @@ content.addEventListener("click", async (ev) => {
     return;
   }
 
+  if (act === "blip-save" || act === "blip-here" || act === "blip-nudge") {
+    const card = btn.closest(".blip-card");
+    if (!card) return;
+    const blip = card.dataset.blip;
+    const field = (name) => card.querySelector(`[data-field="${name}"]`);
+    const read = () => ({
+      x: Number((field("x") || {}).value || 0),
+      y: Number((field("y") || {}).value || 0),
+      z: Number((field("z") || {}).value || 0),
+    });
+
+    let values = read();
+
+    if (act === "blip-here") {
+      const here = await nui("racewars:here", {});
+      if (!here || !here.ok) {
+        toast("Não consegui pegar a sua posição.", "err");
+        return;
+      }
+      values = { x: here.x, y: here.y, z: here.z };
+      for (const key of ["x", "y", "z"]) field(key).value = Number(values[key]).toFixed(2);
+    }
+
+    if (act === "blip-nudge") {
+      const op = btn.dataset.nudge || "";
+      const step = Number(btn.dataset.step || 1);
+      const key = op.replace(/[+-]$/, "");
+      const sign = op.endsWith("-") ? -1 : 1;
+      if (!(key in values)) return;
+      values[key] = values[key] + sign * step;
+      field(key).value = Number(values[key]).toFixed(2);
+    }
+
+    await runAction("blipSave", { blip, x: values.x, y: values.y, z: values.z });
+    return;
+  }
+
+  if (act === "blip-reset") {
+    const card = btn.closest(".blip-card");
+    if (!card) return;
+    await runAction("blipReset", { blip: card.dataset.blip });
+    return;
+  }
+
+  if (act === "blip-tp") {
+    const card = btn.closest(".blip-card");
+    if (!card) return;
+    const read = (name) => Number((card.querySelector(`[data-field="${name}"]`) || {}).value || 0);
+    const res = await nui("racewars:teleport", { x: read("x"), y: read("y"), z: read("z") });
+    toast(res && res.ok ? "Teleportado para o blip." : "Não consegui teleportar.", res && res.ok ? "ok" : "err");
+    return;
+  }
+
   if (act === "entry-dq") {
     const name = btn.closest("tr") ? btn.closest("tr").querySelector("td:nth-child(2)").textContent.trim() : "este piloto";
     if (await confirmAction(`Desclassificar ${name}? As baterias pendentes viram W.O.`)) {
@@ -1586,6 +1683,16 @@ window.addEventListener("message", (ev) => {
       { name: "Kelvin", et: 12.442, trap: 181.9, rt: 0.141, created_at: "2026-11-06 21:38:00" },
     ],
     track: { label: "LSIA — Arrancada Sul", distance: 402.34 },
+    tracks: [
+      { id: "lsia", label: "LSIA — Arrancada Sul", origin: { x: 10.0, y: 20.0, z: 30.0 }, bearing: 30.0, distance: 402.34, calibrated: false },
+      { id: "sandy", label: "Sandy — Norte", origin: { x: 1700.0, y: 3200.0, z: 41.0 }, bearing: 330.0, distance: 201.16, calibrated: false },
+      { id: "dragclean", label: "Sandy — Drag Clean", origin: { x: 1720.0, y: 3250.0, z: 41.0 }, bearing: 255.6, distance: 398.26, calibrated: true },
+    ],
+    blips: [
+      { id: "lsia", label: "LSIA — Arrancada Sul", x: 10.0, y: 20.0, z: 30.0, sprite: 315, color: 1, scale: 1.0, moved: false },
+      { id: "sandy", label: "Sandy — Norte", x: 1700.0, y: 3200.0, z: 41.0, sprite: 315, color: 1, scale: 1.0, moved: true },
+      { id: "dragclean", label: "Sandy — Drag Clean", x: 1720.0, y: 3250.0, z: 41.0, sprite: 315, color: 1, scale: 1.0, moved: false },
+    ],
     series: {
       id: 3, name: "Copa LSIA", track: "lsia", class: "livre", status: "open",
       stages: [

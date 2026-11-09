@@ -40,6 +40,9 @@ srv1_arrancada/
 - Teste offline do motor de chave: `lua tests/double_spec.lua`.
 - Teste de carga do client: `lua tests/client_load_spec.lua`.
 - Teste de runtime do client: `lua tests/client_runtime_spec.lua`.
+- A aba **Mapa** edita **blips um a um** (`SaveBlipPosition`/`ResetBlipPosition`
+  em `server/maps.lua`, posição em `data/blips.json`, broadcast
+  `srv1_arrancada:blips`). O blip é independente da largada.
 - A aba **Mapa** usa `Builder`/`Calibration` locais (sem export de outro resource).
   A posição da pista é salva por `SaveTrackCalibration` (server/maps.lua), que valida
   coordenadas e rumo antes de gravar. O editor completo abre `web/map/index.html`

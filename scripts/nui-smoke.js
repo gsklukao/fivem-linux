@@ -100,7 +100,7 @@ function run(file, search) {
     hideDyno: typeof hideDyno === "function" ? hideDyno : null,
   };`);
   const api = fn(...names.map((n) => sandbox[n]));
-  return { api, window, ctxCalls };
+  return { api, window, ctxCalls, sandbox };
 }
 
 // ---------------------------------------------------------------- oficina
@@ -134,5 +134,18 @@ try {
   console.log("OK arrancada: render x2 com evento + tree (pill nao destruido)");
 } catch (e) {
   console.log("FALHA arrancada:", e.message);
+  process.exitCode = 1;
+}
+
+// ---------------------------------------------------------------- arrancada/mapa
+try {
+  const base = path.resolve("resources/local/srv1_arrancada/web/index.html");
+  const { sandbox } = run(base, "?mock=1&tab=map");
+  const html = sandbox.document.getElementById("content").innerHTML;
+  if (!html.includes("blip-card")) throw new Error("aba mapa nao renderizou os cards de blip");
+  if (!html.includes('data-act="blip-save"')) throw new Error("card de blip sem botao salvar");
+  console.log("OK arrancada/mapa: %d cards de blip + editor de largada", (html.match(/blip-card/g) || []).length);
+} catch (e) {
+  console.log("FALHA arrancada/mapa:", e.message);
   process.exitCode = 1;
 }
