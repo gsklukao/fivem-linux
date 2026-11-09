@@ -73,11 +73,13 @@ Permissão de staff: `add_ace group.admin srv1.arrancada allow`.
   cancelar, finalizar (paga o prêmio) e definir taxa de inscrição/premiação.
 - **Inscritos** — staff vê DQ por piloto e inscrição manual (ID ou citizenid).
 - **Chave** — staff corrige o vencedor de qualquer bateria (A/B/anular).
-- **Mapa** (staff) — editor numérico da largada (X/Y/Z e rumo, com nudge de 1 m / 5°),
-  salvar/usar minha posição, construir/limpar props, preview na posição atual,
-  teleportar para a largada e abrir o **editor completo** (props, peds, veículos,
-  blips e textos) dentro do mesmo painel. A calibração fica em
-  `data/calibration.json`; o editor completo persiste em `data/racewars.json`.
+- **Mapa** (staff) — **blips um a um**: cada pista tem um card com X/Y/Z, "usar
+  minha posição", nudge de 1 m / 10 m, teleporte até o blip e "voltar para a
+  pista" (posição em `data/blips.json`, aplicada na hora em todos). Abaixo, o
+  editor numérico da **largada** (X/Y/Z e rumo, nudge de 1 m / 5°) e a
+  calibração em `data/calibration.json`; o **editor completo** (props, peds,
+  veículos, blips extras e textos) abre num iframe e persiste em
+  `data/racewars.json`.
 - **NPCs** (staff) — lista os NPCs de operação, adiciona na posição atual, edita
   modelo/label/função, move para a posição do staff, remove/restaura e exclui
   adicionados. O estado fica em `data/npcs.json` e vale para todos os clientes.

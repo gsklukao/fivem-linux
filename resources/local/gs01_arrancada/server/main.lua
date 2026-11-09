@@ -1231,6 +1231,8 @@ local function panelSnapshot(src)
         if ok and t then data.tracks[#data.tracks + 1] = t end
     end
 
+    data.blips = BlipPositions()
+
     return data
 end
 
@@ -1307,6 +1309,14 @@ lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
         }
         local ok, msg = SaveTrackCalibration(id, origin, tonumber(args.bearing))
         return { ok = ok, msg = ok and ('pista %s salva'):format(id) or (msg or 'falhou') }
+    elseif name == 'blipSave' then
+        local id = tostring(args.blip or '')
+        local ok, msg = SaveBlipPosition(id, args.x, args.y, args.z)
+        return { ok = ok, msg = ok and ('blip de %s salvo'):format(id) or (msg or 'falhou') }
+    elseif name == 'blipReset' then
+        local id = tostring(args.blip or '')
+        local ok, msg = ResetBlipPosition(id)
+        return { ok = ok, msg = ok and ('blip de %s restaurado'):format(id) or (msg or 'falhou') }
     end
 
     return { ok = false, msg = 'acao desconhecida' }

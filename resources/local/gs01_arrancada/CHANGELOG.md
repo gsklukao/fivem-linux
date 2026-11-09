@@ -1,5 +1,14 @@
 # Changelog — srv1_arrancada
 
+## 0.11.1 — 2026-11-08
+
+- Aba **Mapa** ganhou o editor de **blips um a um**: cada pista tem um card com
+  X/Y/Z, "Usar minha posição", nudge de 1 m e 10 m, teleporte até o blip e
+  "Voltar para a pista". O blip agora é independente da largada e a posição
+  fica em `data/blips.json` (aplicada na hora em todos os clientes).
+- O blip deixa de seguir a calibração da pista quando tem posição própria; sem
+  override, continua na origem da pista.
+
 ## 0.11.0 — 2026-11-08
 
 - **Fusão**: `srv1_arrancada_maps` e `srv1_racewars` agora vivem aqui. Um
