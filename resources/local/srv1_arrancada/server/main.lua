@@ -1341,6 +1341,12 @@ lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
     elseif name == 'pointDelete' then
         local ok, msg = Points.remove(src, args.track, args.kind, args.index)
         return { ok = ok, msg = msg }
+    elseif name == 'interactionSave' then
+        local ok, msg = Points.saveInteraction(src, args.track, args.itype, args)
+        return { ok = ok, msg = msg }
+    elseif name == 'interactionDelete' then
+        local ok, msg = Points.removeInteraction(src, args.track, args.index)
+        return { ok = ok, msg = msg }
     elseif name == 'testStart' then
         if active then return { ok = false, msg = 'finalize o evento antes do teste' } end
         if Timing.isActive() then return { ok = false, msg = 'ja existe bateria ativa' } end
@@ -1349,16 +1355,19 @@ lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
         if not track then return { ok = false, msg = 'pista desconhecida' } end
         if GetPlayerPed(src) == 0 then return { ok = false, msg = 'jogador invalido' } end
 
-        local startPoint = Points.get(track.id, 'start')
-        local startD = 0.0
-        if startPoint then
-            local r = math.rad(track.bearing)
-            startD = (startPoint.x - track.origin.x) * math.sin(r)
-                + (startPoint.y - track.origin.y) * math.cos(r)
-        end
+        -- Pista com faixas: o proprio Timing.begin posiciona na faixa A.
+        if not track.lanes then
+            local startPoint = Points.get(track.id, 'start')
+            local startD = 0.0
+            if startPoint then
+                local r = math.rad(track.bearing)
+                startD = (startPoint.x - track.origin.x) * math.sin(r)
+                    + (startPoint.y - track.origin.y) * math.cos(r)
+            end
 
-        TriggerClientEvent('srv1_arrancada:tp', src, track.id, startD - 4.0, 0.0)
-        Wait(900)
+            TriggerClientEvent('srv1_arrancada:tp', src, track.id, startD - 4.0, 0.0)
+            Wait(900)
+        end
 
         local name = GetPlayerName(src) or 'staff'
         local ok, err = Timing.begin({
@@ -1398,14 +1407,21 @@ lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
     elseif name == 'testSpawn' then
         local track = Tracks[tostring(args.track or '')]
         if not track then return { ok = false, msg = 'pista desconhecida' } end
-        local startPoint = Points.get(track.id, 'start')
-        local d = 0.0
-        if startPoint then
-            local r = math.rad(track.bearing)
-            d = (startPoint.x - track.origin.x) * math.sin(r)
-                + (startPoint.y - track.origin.y) * math.cos(r)
+
+        if track.lanes and track.lanes.a then
+            TriggerClientEvent('srv1_arrancada:tp', src, track.id,
+                track.lanes.a.d or 0.0, track.lanes.a.l or 0.0)
+        else
+            local startPoint = Points.get(track.id, 'start')
+            local d = 0.0
+            if startPoint then
+                local r = math.rad(track.bearing)
+                d = (startPoint.x - track.origin.x) * math.sin(r)
+                    + (startPoint.y - track.origin.y) * math.cos(r)
+            end
+            TriggerClientEvent('srv1_arrancada:tp', src, track.id, d - 4.0, 0.0)
         end
-        TriggerClientEvent('srv1_arrancada:tp', src, track.id, d - 4.0, 0.0)
+
         return { ok = true, msg = ('teleportado para %s'):format(track.shortLabel or track.id) }
     end
 

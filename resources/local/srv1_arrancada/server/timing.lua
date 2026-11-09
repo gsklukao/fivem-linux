@@ -62,6 +62,7 @@ function Timing.begin(opts)
             trap = nil,
             dnf = false,
             cp = 1,
+            ready = true,
             trace = {},
         }
     end
@@ -87,8 +88,16 @@ function Timing.begin(opts)
         onDone = opts.onDone,
     }
 
-    for _, lane in pairs({ laneA, laneB }) do
+    -- Coloca cada piloto na faixa real da pista antes da arvore. A amostragem
+    -- fica esperando o ack do cliente (placed) por ate 3 s, para o teleporte
+    -- nao virar "queima de largada" por latencia.
+    for key, lane in pairs({ a = laneA, b = laneB }) do
         if lane and lane.src then
+            if track.lanes then
+                lane.ready = false
+                lane.readyDeadline = startAt + 3000
+                TriggerClientEvent('srv1_arrancada:place', lane.src, track.id, key)
+            end
             TriggerClientEvent('srv1_arrancada:tree', lane.src, math.max(0, greenAt - nowMs()))
         end
     end
@@ -195,15 +204,21 @@ function Timing.loop()
 
         for _, lane in pairs({ a.laneA, a.laneB }) do
             if lane and lane.src and not lane.dnf then
+                if not lane.ready and t >= (lane.readyDeadline or 0) then
+                    lane.ready = true
+                end
+
                 local ped = GetPlayerPed(lane.src)
                 if ped ~= 0 then
-                    local pos = GetEntityCoords(ped)
-                    local cur = {
-                        t = t,
-                        along = project(a.track, pos),
-                        lat = lateral(a.track, pos),
-                    }
-                    Timing.sample(a, lane, cur)
+                    if lane.ready then
+                        local pos = GetEntityCoords(ped)
+                        local cur = {
+                            t = t,
+                            along = project(a.track, pos),
+                            lat = lateral(a.track, pos),
+                        }
+                        Timing.sample(a, lane, cur)
+                    end
                 else
                     lane.dnf = true
                 end
@@ -284,3 +299,18 @@ function Timing.cancel()
         })
     end
 end
+
+-- Ack do cliente depois do teleporte de largada: libera a amostragem da faixa.
+RegisterNetEvent('srv1_arrancada:placed', function(trackId, laneKey)
+    local src = source
+    local a = active
+    if not a or not a.track or a.track.id ~= trackId then return end
+
+    for key, lane in pairs({ a = a.laneA, b = a.laneB }) do
+        if lane and lane.src == src and key == laneKey then
+            lane.ready = true
+            lane.last = nil
+            return
+        end
+    end
+end)

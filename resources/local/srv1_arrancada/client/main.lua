@@ -271,23 +271,47 @@ RegisterNetEvent('srv1_arrancada:treeAbort', function()
     SendNUIMessage({ type = 'treeAbort' })
 end)
 
-RegisterNetEvent('srv1_arrancada:tp', function(trackId, d, l)
-    local ok, p = pcall(function()
-        return Geometry.trackPoint(trackId, d, l)
-    end)
-    if not ok or not p then
-        notify('Nao consegui pegar a posicao da pista.', 'error')
-        return
-    end
+-- Coloca o jogador (ou o carro em que esta) num ponto da pista.
+-- laneKey ('a'/'b') usa track.lanes; sem lane, usa d/l do argumento.
+local function placeOnTrack(trackId, d, l, laneKey)
+    local track = Tracks[trackId]
+    local lane = track and track.lanes and laneKey and track.lanes[laneKey] or nil
+    local dd = lane and lane.d or d or 0.0
+    local ll = lane and lane.l or l or 0.0
 
-    local rot = Geometry.rotation(Tracks[trackId] or { bearing = 0.0 })
+    local ok, p = pcall(function()
+        return Geometry.trackPoint(trackId, dd, ll)
+    end)
+    if not ok or not p then return false end
+
+    local rot = Geometry.rotation(track or { bearing = 0.0 })
     local ped = PlayerPedId()
     local veh = GetVehiclePedIsIn(ped, false)
     local ent = veh ~= 0 and veh or ped
 
     SetEntityCoords(ent, p.x, p.y, p.z + 0.5, false, false, false, false)
     SetEntityHeading(ent, rot)
+
+    if veh ~= 0 then
+        SetEntityVelocity(veh, 0.0, 0.0, 0.0)
+        SetVehicleOnGroundProperly(veh)
+    end
+
+    return true
+end
+
+RegisterNetEvent('srv1_arrancada:tp', function(trackId, d, l)
+    if not placeOnTrack(trackId, d, l) then
+        notify('Nao consegui pegar a posicao da pista.', 'error')
+        return
+    end
     notify('Posicione o carro na faixa. Aguarde a arvore.', 'inform')
+end)
+
+-- Posicionamento de largada (usado por Timing.begin e pelo teste de pista).
+RegisterNetEvent('srv1_arrancada:place', function(trackId, laneKey)
+    if not placeOnTrack(trackId, nil, nil, laneKey) then return end
+    TriggerServerEvent('srv1_arrancada:placed', trackId, laneKey)
 end)
 
 TriggerEvent('chat:addSuggestion', '/arr', 'Menu da arrancada / comandos de staff')

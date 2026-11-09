@@ -1,7 +1,7 @@
 # AGENTS.md — srv1_arrancada
 
 ## O que é
-- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.11.0.
+- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.13.0.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_arrancada`.
 - Depende de `ox_lib`, `oxmysql`, `ox_target` e `qbx_core` (pistas e mapa do evento sao internos).
 
@@ -19,6 +19,9 @@ srv1_arrancada/
 ├── server/npcs.lua       NPCs editáveis (config + data/npcs.json)
 ├── server/db.lua         SQL (oxmysql); nenhuma regra de negócio
 ├── server/timing.lua     amostragem + interpolação (autoridade do tempo)
+├── server/quickrace.lua  corrida rápida do jogador (solo/duelo, classe quick)
+├── client/marker_interact.lua  marker + E genérico (MarkerInteract.add/remove)
+├── client/quickrace.lua  markers treino/disputa/registro + linhas da pista
 ├── server/bets.lua       escrow, liquidação e caixa
 ├── server/bracket.lua    pareamento
 ├── server/double.lua     dupla eliminação (WB/LB + final com reset)
@@ -52,6 +55,14 @@ srv1_arrancada/
 - A aba **NPCs** usa `server/npcs.lua`: config é a base, overrides/removidos/
   adicionados ficam em `data/npcs.json` (runtime, ignorado pelo git). Posição
   final é validada no server; o cliente só recebe a lista efetiva.
+- **Corrida rápida**: `server/quickrace.lua` (solo/duelo) usa `Timing.begin`
+  com `track.lanes`; o servidor posiciona cada piloto na faixa e só amostra
+  depois do ack `srv1_arrancada:placed`. Sem evento, sem aposta; recorde em
+  `srv1_drag_records` com `class = 'quick'`.
+- **Locais de interação** (`interactions`) ficam em `data/points.json`, são
+  semeados uma vez do `config/tracks.lua` (`seeded: true`) e editados na aba
+  Pistas (`interactionSave`/`interactionDelete`). Broadcast público
+  `srv1_arrancada:interactions`; marker novo = `MarkerInteract.add`.
 - NPC novo é criado na posição do staff; “Mover aqui” regrava x/y/z/heading.
   O modelo e a função são validados (`ticket`, `bookie`, `cashier`,
   `inspector`, `crowd`).

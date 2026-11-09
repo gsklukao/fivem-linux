@@ -118,8 +118,32 @@ Tracks = {
         bearing = 255.57,
         distance = 398.26,
         shutdown = 480.0,
-        laneOffset = 5.0,
+        laneOffset = 9.61,
         calibrated = false,
+
+        -- Faixas reais do asset (vrp-racing: Config.StartPositions).
+        -- A = Disputa1 (1575.85, 3221.53) | B = Disputa2 (1577.92, 3212.14).
+        lanes = {
+            a = { d = 0.0, l = 0.0 },
+            b = { d = 0.0, l = -9.61 },
+        },
+
+        -- Linha de chegada do asset: os 6 FinishLinePoints formam uma
+        -- transversal de 17,7 m no d=398,26 (1190.15,3122.29 -> 1194.69,3105.20).
+        finishLine = { l1 = 0.0, l2 = -17.68 },
+
+        -- Locais de interacao (marker + E). Coordenadas do vrp-racing
+        -- (Config.Locations / Config.RegistroCorrida) convertidas para d/l:
+        --   treino    1619.14, 3230.75, 39.91  -> d -44.22 | l -1.86
+        --   disputa A 1588.33, 3222.32, 40.41  -> d -12.28 | l -2.34
+        --   disputa B 1589.99, 3216.28, 40.41  -> d -12.39 | l -8.61
+        --   registro  1615.20, 3224.55, 39.91  -> d -38.86 | l -6.88
+        interactions = {
+            { id = 'treino',    kind = 'treino',   d = -44.22, l = -1.86, z = 39.91, heading = 104.43 },
+            { id = 'disputa_a', kind = 'disputa',  d = -12.28, l = -2.34, z = 40.41, heading = 104.43 },
+            { id = 'disputa_b', kind = 'disputa',  d = -12.39, l = -8.61, z = 40.41, heading = 104.43 },
+            { id = 'registro',  kind = 'registro', d = -38.86, l = -6.88, z = 39.91, heading = 104.43 },
+        },
 
         blip = { sprite = 315, color = 5, scale = 1.0 },
 

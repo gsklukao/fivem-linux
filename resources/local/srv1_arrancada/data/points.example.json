@@ -1,18 +1,26 @@
 {
-  "_leia": "Modelo de data/points.json. Copie para data/points.json se quiser começar com estes pontos; o painel (/arr -> Pistas) sobrescreve pelo jogo. Coordenadas da pista dragclean vieram do repo exemplo/drag-racing (config.lua: StartPositions/FinishLinePoints).",
+  "_leia": "Modelo de data/points.json. O painel (/arr -> Pistas) sobrescreve pelo jogo. Coordenadas da pista dragclean vieram do repo exemplo/vrp-racing (config.lua: StartPositions/FinishLinePoints/Locations). Os locais de interacao tambem sao semente: na primeira carga o servidor copia os do config para data/points.json.",
   "dragclean": {
-    "start": { "x": 1575.85, "y": 3221.53, "z": 39.91, "heading": 105.0 },
-    "finish": { "x": 1190.15, "y": 3122.29, "z": 40.46, "heading": 105.0 },
-    "checkpoints": []
+    "start": { "x": 1575.85, "y": 3221.53, "z": 39.91, "heading": 104.43 },
+    "finish": { "x": 1190.15, "y": 3122.29, "z": 40.46, "heading": 104.43 },
+    "checkpoints": [],
+    "interactions": [
+      { "kind": "treino", "x": 1619.14, "y": 3230.75, "z": 39.91, "heading": 104.43 },
+      { "kind": "disputa", "x": 1588.33, "y": 3222.32, "z": 40.41, "heading": 104.43 },
+      { "kind": "disputa", "x": 1589.99, "y": 3216.28, "z": 40.41, "heading": 104.43 },
+      { "kind": "registro", "x": 1615.2, "y": 3224.55, "z": 39.91, "heading": 104.43 }
+    ]
   },
   "lsia": {
     "start": { "x": -1244.35, "y": -3391.39, "z": 13.94, "heading": 330.0 },
     "finish": { "x": -1043.18, "y": -3042.95, "z": 13.94, "heading": 330.0 },
-    "checkpoints": []
+    "checkpoints": [],
+    "interactions": []
   },
   "sandy": {
     "start": { "x": 1757.74, "y": 3296.13, "z": 41.15, "heading": 150.0 },
     "finish": { "x": 1657.15, "y": 3470.35, "z": 41.15, "heading": 150.0 },
-    "checkpoints": []
+    "checkpoints": [],
+    "interactions": []
   }
 }

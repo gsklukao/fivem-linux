@@ -6,6 +6,7 @@ Arrancada = {
     timing = { poll = 25, startLine = 1.0, maxRun = 30.0, maxRt = 5.0 },
 }
 TriggerClientEvent = function() end
+RegisterNetEvent = function() end
 CreateThread = function() end
 GetGameTimer = function() return 0 end
 GetPlayerPed = function() return 0 end
