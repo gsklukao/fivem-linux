@@ -339,6 +339,10 @@ O script é **somente leitura**: não instala, não altera firewall e não abre 
   (`-1722, -228, 55`), com a transição "IML transportando" e os itens numa
   **bolsa no chão** que some em 5 min; check-in do hospital cura 100%.
   Falta o teste em jogo. Ver `docs/_lab/f4n-morte-cemiterio.md`.
+- **F5p**: corrida rápida da dragclean (marker + `E`, treino/duelo/registro)
+  com as coordenadas do repo `exemplo/vrp-racing`; tempo no servidor e recorde
+  na classe `quick`. Falta teste com jogador. Ver
+  `docs/_lab/f5p-dragclean-interacao.md`.
 - Rotacionar a license key do portal Cfx.re: ela apareceu em uma saída de
   terminal durante o diagnóstico da F4. Trocar no `portal.cfx.re` e atualizar
   `secrets.cfg` (`fivem restart -y`). Não há motivo para manter a key atual.

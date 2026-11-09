@@ -30,8 +30,23 @@ for nome in "${alvos[@]}"; do
         exit 1
     fi
 
+    # Preserva o estado de runtime (data/*.json: NPCs, pontos, calibracao,
+    # locais de interacao). Sem isso o rm -rf apaga o que o staff criou no jogo.
+    preservar=""
+    if [ -d "${DEST:?}/$nome/data" ]; then
+        preservar="$(mktemp -d)"
+        cp -a "$DEST/$nome/data/." "$preservar/" 2>/dev/null || true
+    fi
+
     rm -rf "${DEST:?}/$nome"
     cp -a "$SRC/$nome" "$DEST/$nome"
+
+    if [ -n "$preservar" ]; then
+        install -d "$DEST/$nome/data"
+        cp -an "$preservar/." "$DEST/$nome/data/" 2>/dev/null || true
+        rm -rf "$preservar"
+    fi
+
     chown -R fivem:fivemadm "$DEST/$nome"
     echo "instalado: $nome -> $DEST/$nome"
 done

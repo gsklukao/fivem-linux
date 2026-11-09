@@ -964,6 +964,17 @@ const POINT_KINDS = [
   { key: "interact", label: "Interação", hint: "ponto de contato" },
 ];
 
+const INTERACTION_KINDS = [
+  { key: "treino", label: "Treino (solo)" },
+  { key: "disputa", label: "Disputa (duelo)" },
+  { key: "registro", label: "Registro (recordes)" },
+];
+
+function interactionLabel(kind) {
+  const found = INTERACTION_KINDS.find((k) => k.key === kind);
+  return found ? found.label : kind;
+}
+
 function trackPointsCard(t) {
   const all = (state.points || {})[t.id] || {};
   const o = t.origin || {};
@@ -999,6 +1010,16 @@ function trackPointsCard(t) {
       </td>
     </tr>`).join("");
 
+  const ints = (all.interactions || []).map((it, i) => `
+    <tr data-index="${i + 1}">
+      <td><b>${esc(interactionLabel(it.kind))}</b></td>
+      <td>${num(it.x)}, ${num(it.y)}, ${num(it.z)}</td>
+      <td class="actions" style="display:flex;gap:6px">
+        <button class="btn" data-act="point-tp" data-x="${it.x}" data-y="${it.y}" data-z="${it.z}">Ir</button>
+        <button class="btn ghost" data-act="interaction-del" data-index="${i + 1}">Remover</button>
+      </td>
+    </tr>`).join("");
+
   const test = state.test && state.test.track === t.id ? state.test : null;
   const testLine = test
     ? `<p class="sub">Último teste ${esc(test.finishedAt || "")}: ${
@@ -1031,6 +1052,17 @@ function trackPointsCard(t) {
       : '<p class="sub">Sem checkpoints. Sem checkpoint, a chegada vale por si.</p>'}
     <div class="actions" style="margin-top:8px">
       <button class="btn" data-act="point-save" data-kind="checkpoint">Adicionar checkpoint aqui</button>
+    </div>
+
+    <h4 style="margin-top:14px">Locais de interação (marker + E)</h4>
+    <p class="sub">Treino abre corrida solo; Disputa desafia o jogador mais próximo; Registro mostra os recordes. Ficam salvos em <b>data/points.json</b>.</p>
+    ${ints
+      ? `<table><thead><tr><th>Tipo</th><th>Posição</th><th></th></tr></thead><tbody>${ints}</tbody></table>`
+      : '<p class="sub">Nenhum local cadastrado nesta pista.</p>'}
+    <div class="actions" style="margin-top:8px">
+      <button class="btn primary" data-act="interaction-save" data-itype="treino">Treino aqui</button>
+      <button class="btn" data-act="interaction-save" data-itype="disputa">Disputa aqui</button>
+      <button class="btn" data-act="interaction-save" data-itype="registro">Registro aqui</button>
     </div>
 
     <details style="margin-top:14px">
@@ -1423,6 +1455,32 @@ content.addEventListener("click", async (ev) => {
     const index = btn.dataset.index ? Number(btn.dataset.index) : undefined;
     await runAction("pointDelete", {
       track: card.dataset.track, kind: btn.dataset.kind, index,
+    });
+    return;
+  }
+
+  if (act === "interaction-save") {
+    const card = btn.closest(".track-card");
+    if (!card) return;
+    const itype = btn.dataset.itype || "treino";
+    const here = await nui("racewars:here", {});
+    if (!here || !here.ok) {
+      toast("Não consegui pegar a sua posição.", "err");
+      return;
+    }
+    await runAction("interactionSave", {
+      track: card.dataset.track, itype,
+      x: here.x, y: here.y, z: here.z, heading: here.heading,
+    });
+    return;
+  }
+
+  if (act === "interaction-del") {
+    const card = btn.closest(".track-card");
+    if (!card) return;
+    if (!(await confirmAction("Remover este local de interação?"))) return;
+    await runAction("interactionDelete", {
+      track: card.dataset.track, index: Number(btn.dataset.index),
     });
     return;
   }

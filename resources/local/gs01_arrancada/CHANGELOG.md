@@ -1,5 +1,31 @@
 # Changelog — srv1_arrancada
 
+## 0.13.0 — 2026-11-09
+
+- **Corrida rápida do jogador** (marker + `E`): `client/quickrace.lua` e
+  `server/quickrace.lua`. Treino solo e duelo com tempo medido no servidor,
+  recorde na classe `quick` e convite para o jogador mais próximo.
+- **`client/marker_interact.lua`**: camada genérica de marker + `E`
+  (`MarkerInteract.add/remove/clear`), reutilizável em outros pontos.
+- **Faixas reais da dragclean** (coords do repo `exemplo/vrp-racing`):
+  `lanes` A/B (l 0 e -9,61), `laneOffset` 9,61 e `finishLine` de 17,68 m.
+  `Timing.begin` posiciona cada piloto na faixa e espera o ack
+  (`srv1_arrancada:placed`) antes de amostrar.
+- **Locais de interação** em `server/points.lua`: lista por pista, semeada do
+  config (`seeded`), editável no painel e transmitida a todos
+  (`srv1_arrancada:interactions`). Aba Pistas ganhou a seção de locais.
+- `scripts/install-local.sh` passa a preservar `data/*.json` no deploy.
+
+## 0.12.0 — 2026-11-08
+
+- Presets do mundo (NPCs, postos, markers, blips, props e RaceWars) desligados
+  por padrão; o staff cria tudo pelo painel.
+- Editor de pontos da pista (largada/chegada/garagem/admin/interação e
+  checkpoints) em `data/points.json`, com “usar minha posição”.
+- Modo **teste de pista** no painel (`testStart`/`testStop`/`testSpawn`) com
+  ET/RT sem gravar no banco; checkpoint só conta dentro do raio (d/l).
+- Callback `srv1_arrancada:panel` passou a exigir ACE `srv1.arrancada`.
+
 ## 0.11.1 — 2026-11-08
 
 - Aba **Mapa** ganhou o editor de **blips um a um**: cada pista tem um card com

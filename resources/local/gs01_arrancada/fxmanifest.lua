@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_arrancada'
 author 'servidor-de-teste'
 description 'Arrancada + mapa do evento (pistas, props, peds, blips) num resource so'
-version '0.12.0'
+version '0.13.0'
 license 'MIT'
 
 ui_page 'web/index.html'
@@ -44,7 +44,9 @@ client_scripts {
     'client/builder.lua',
     'client/blips.lua',
     'client/markers.lua',
+    'client/marker_interact.lua',
     'client/points.lua',
+    'client/quickrace.lua',
     'client/commands.lua',
     'client/main.lua',
     'client/panel.lua',
@@ -66,6 +68,7 @@ server_scripts {
     'server/npcs.lua',
     'server/db.lua',
     'server/timing.lua',
+    'server/quickrace.lua',
     'server/bets.lua',
     'server/bracket.lua',
     'server/double.lua',

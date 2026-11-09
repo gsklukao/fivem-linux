@@ -1,7 +1,7 @@
 -- config.lua — regras do nucleo da arrancada (compartilhado client/server).
 
 Arrancada = {
-    version = '0.11.1',
+    version = '0.13.0',
 
     -- ids válidos (precisam existir em config/tracks.lua)
     tracks = { 'lsia', 'sandy', 'dragclean' },
@@ -42,6 +42,14 @@ Arrancada = {
 
     limits = {
         maxEntries = 64,
+    },
+
+    -- Corrida rapida (marker + E): treino solo e duelo, sem evento/chave/aposta.
+    quick = {
+        enabled = true,
+        cooldown = 20,          -- segundos entre corridas do mesmo jogador
+        radius = 250.0,         -- metros: precisa estar perto da pista
+        maxDuelDistance = 15.0, -- metros para achar o desafiado
     },
 
     -- Apostas: escrow no servidor, odds fixas 2.00, taxa da casa sobre o prêmio.

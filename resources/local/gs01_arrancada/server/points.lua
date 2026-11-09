@@ -11,7 +11,11 @@ local KINDS = {
     start = true, finish = true, garage = true, admin = true, interact = true,
 }
 
+-- Locais de interacao (marker + E) da corrida rapida.
+local INTERACTION_KINDS = { treino = true, disputa = true, registro = true }
+
 local MAX_CHECKPOINTS = 20
+local MAX_INTERACTIONS = 20
 local MAX_POINTS = 60
 
 local data = {}      -- [track] = { start=..., finish=..., garage=..., admin=..., interact=..., checkpoints={} }
@@ -128,12 +132,15 @@ end
 
 local function load()
     local raw = LoadResourceFile(GetCurrentResourceName(), FILE)
-    if not raw or raw == '' then return end
+    local decoded = {}
 
-    local ok, decoded = pcall(json.decode, raw)
-    if not ok or type(decoded) ~= 'table' then
-        print('[srv1_arrancada] points.json invalido (ignorado)')
-        return
+    if raw and raw ~= '' then
+        local ok, value = pcall(json.decode, raw)
+        if ok and type(value) == 'table' then
+            decoded = value
+        else
+            print('[srv1_arrancada] points.json invalido (ignorado)')
+        end
     end
 
     for id, v in pairs(decoded) do
@@ -151,9 +158,55 @@ local function load()
                 if pos then entry.checkpoints[#entry.checkpoints + 1] = pos end
             end
 
+            entry.interactions = {}
+            for i, it in ipairs(type(v.interactions) == 'table' and v.interactions or {}) do
+                if i > MAX_INTERACTIONS then break end
+                local kind = tostring(type(it) == 'table' and it.kind or '')
+                local pos = normalizePos(it)
+                if pos and INTERACTION_KINDS[kind] then
+                    entry.interactions[#entry.interactions + 1] = {
+                        kind = kind, x = pos.x, y = pos.y, z = pos.z, heading = pos.heading,
+                    }
+                end
+            end
+
+            entry.seeded = v.seeded == true
             data[id] = entry
         end
     end
+
+    -- Semente: pista sem locais salvos herda config/tracks.lua uma vez
+    -- (d/l do config viram x/y/z no eixo da pista).
+    local seeded = false
+    for id, t in pairs(Tracks) do
+        if type(t.interactions) == 'table' and #t.interactions > 0 then
+            local entry = data[id]
+            if not entry then
+                entry = { checkpoints = {}, interactions = {} }
+                data[id] = entry
+            end
+
+            if not entry.seeded and #(entry.interactions or {}) == 0 then
+                entry.interactions = {}
+                local baseZ = t.origin and t.origin.z or 0.0
+                for _, it in ipairs(t.interactions) do
+                    local dz = (tonumber(it.z) or baseZ) - baseZ
+                    local p = Geometry.trackPoint(id, it.d or 0.0, it.l or 0.0, dz)
+                    if p and INTERACTION_KINDS[tostring(it.kind or '')] then
+                        entry.interactions[#entry.interactions + 1] = {
+                            kind = tostring(it.kind),
+                            x = p.x, y = p.y, z = p.z,
+                            heading = tonumber(it.heading) or 0.0,
+                        }
+                    end
+                end
+                entry.seeded = true
+                seeded = true
+            end
+        end
+    end
+
+    if seeded then persist() end
 
     countAll()
 
@@ -179,9 +232,34 @@ function Points.all()
                 x = cp.x, y = cp.y, z = cp.z, heading = cp.heading or 0.0,
             }
         end
+        row.interactions = {}
+        for _, it in ipairs(t.interactions or {}) do
+            row.interactions[#row.interactions + 1] = {
+                kind = it.kind, x = it.x, y = it.y, z = it.z, heading = it.heading or 0.0,
+            }
+        end
         out[id] = row
     end
     return out
+end
+
+---Locais de interacao para todo mundo (sem dados de staff).
+function Points.interactions()
+    local out = {}
+    for id, t in pairs(data) do
+        local list = {}
+        for _, it in ipairs(t.interactions or {}) do
+            list[#list + 1] = {
+                kind = it.kind, x = it.x, y = it.y, z = it.z, heading = it.heading or 0.0,
+            }
+        end
+        out[id] = list
+    end
+    return out
+end
+
+local function broadcastInteractions()
+    TriggerClientEvent('srv1_arrancada:interactions', -1, Points.interactions())
 end
 
 function Points.count()
@@ -286,6 +364,67 @@ function Points.remove(src, track, kind, index)
     return true, 'ponto removido'
 end
 
+---Salva um local de interacao (marker + E) na posicao do staff.
+function Points.saveInteraction(src, track, kind, pos)
+    if not IsPlayerAceAllowed(src, 'srv1.pista') and not IsPlayerAceAllowed(src, 'srv1.arrancada') then
+        return false, 'sem permissao'
+    end
+
+    track = tostring(track or '')
+    kind = tostring(kind or '')
+
+    if not Tracks[track] then return false, 'pista desconhecida' end
+    if not INTERACTION_KINDS[kind] then return false, 'tipo de local invalido' end
+
+    local p = normalizePos(pos)
+    if not p then return false, 'coordenadas fora do mapa' end
+
+    local entry = listOf(track)
+    entry.interactions = entry.interactions or {}
+
+    if #entry.interactions >= MAX_INTERACTIONS then
+        return false, ('limite de %d locais'):format(MAX_INTERACTIONS)
+    end
+
+    entry.interactions[#entry.interactions + 1] = {
+        kind = kind, x = p.x, y = p.y, z = p.z, heading = p.heading,
+    }
+
+    if not persist() then
+        table.remove(entry.interactions)
+        return false, 'falha ao gravar points.json'
+    end
+
+    broadcastInteractions()
+    print(('[srv1_arrancada] local %s salvo em %s | %.2f, %.2f, %.2f')
+        :format(kind, track, p.x, p.y, p.z))
+
+    return true, ('local %s salvo em %s'):format(kind, Tracks[track].shortLabel or track)
+end
+
+function Points.removeInteraction(src, track, index)
+    if not IsPlayerAceAllowed(src, 'srv1.pista') and not IsPlayerAceAllowed(src, 'srv1.arrancada') then
+        return false, 'sem permissao'
+    end
+
+    track = tostring(track or '')
+    local entry = data[track]
+    if not Tracks[track] or not entry or type(entry.interactions) ~= 'table' then
+        return false, 'nada para remover'
+    end
+
+    index = math.floor(tonumber(index) or 0)
+    if index < 1 or not entry.interactions[index] then return false, 'local nao encontrado' end
+
+    table.remove(entry.interactions, index)
+
+    if not persist() then return false, 'falha ao gravar points.json' end
+
+    broadcastInteractions()
+    print(('[srv1_arrancada] local #%d removido de %s'):format(index, track))
+    return true, 'local removido'
+end
+
 ---Ponto efetivo de uma finalidade (com fallback para a geometria da pista).
 function Points.get(track, kind)
     local t = data[track]
@@ -300,4 +439,9 @@ lib.callback.register('srv1_arrancada:pointsList', function(src)
         return nil
     end
     return Points.all()
+end)
+
+-- Publico: todo mundo precisa ver os markers da corrida rapida.
+lib.callback.register('srv1_arrancada:interactions', function()
+    return Points.interactions()
 end)

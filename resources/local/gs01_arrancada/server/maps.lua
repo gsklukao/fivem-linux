@@ -200,6 +200,7 @@ function trackInfo(id)
         distance = t.distance,
         shutdown = t.shutdown,
         laneOffset = t.laneOffset,
+        lanes = t.lanes,
         calibrated = t.calibrated,
     }
 end
