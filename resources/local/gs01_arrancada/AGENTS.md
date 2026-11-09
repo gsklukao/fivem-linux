@@ -1,7 +1,7 @@
 # AGENTS.md — srv1_arrancada
 
 ## O que é
-- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.13.0.
+- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.13.1.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_arrancada`.
 - Depende de `ox_lib`, `oxmysql`, `ox_target` e `qbx_core` (pistas e mapa do evento sao internos).
 

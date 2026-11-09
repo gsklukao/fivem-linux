@@ -39,7 +39,20 @@ local function entryFor(src)
     if veh == 0 then return nil, 'entre no carro' end
     if GetPedInVehicleSeat(veh, -1) ~= ped then return nil, 'va para o banco do motorista' end
 
-    local vehicle = GetDisplayNameFromVehicleModel(GetEntityModel(veh)) or 'veiculo'
+    local model = GetEntityModel(veh)
+    local quick = Arrancada.quick or {}
+    if quick.vehicles == 'list' then
+        local allowed = false
+        for _, name in ipairs(quick.vehicleList or {}) do
+            if model == GetHashKey(name) then
+                allowed = true
+                break
+            end
+        end
+        if not allowed then return nil, 'veiculo nao permitido na arrancada' end
+    end
+
+    local vehicle = GetDisplayNameFromVehicleModel(model) or 'veiculo'
     local plate = ''
     local ok, value = pcall(function() return exports.qbx_vehicles:GetPlate(veh) end)
     if ok and value then plate = tostring(value) end

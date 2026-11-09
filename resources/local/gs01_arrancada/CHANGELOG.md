@@ -1,5 +1,14 @@
 # Changelog — srv1_arrancada
 
+## 0.13.1 — 2026-11-09
+
+- Lista de carros da corrida rápida em `Arrancada.quick`: `vehicles = 'any'`
+  (padrão, qualquer carro) ou `'list'` com `vehicleList` (modelos do
+  `Recommended`/`NotRecommended` do repo `exemplo/vrp-racing`). A validação
+  roda no servidor, em `entryFor`, antes de iniciar o `Timing`.
+- `scripts/install-local.sh` sincronizou `srv1_hud` e `srv1_seatbelt` (drift
+  só de `AGENTS.md`).
+
 ## 0.13.0 — 2026-11-09
 
 - **Corrida rápida do jogador** (marker + `E`): `client/quickrace.lua` e
