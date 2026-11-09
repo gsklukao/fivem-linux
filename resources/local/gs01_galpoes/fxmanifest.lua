@@ -28,5 +28,4 @@ dependencies {
     'oxmysql',
     'qbx_core',
     'qbx_garages',
-    'qbx_vehicles',
 }
