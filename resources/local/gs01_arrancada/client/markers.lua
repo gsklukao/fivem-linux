@@ -2,6 +2,8 @@
 -- Desenha apenas os markers próximos; trigger de corrida é responsabilidade do resource de corrida.
 
 CreateThread(function()
+    if not (Arrancada.presets and Arrancada.presets.markers) then return end
+
     while true do
         local sleep = 500
         local pos = GetEntityCoords(PlayerPedId())

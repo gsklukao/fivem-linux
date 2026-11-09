@@ -155,6 +155,8 @@ function Builder.buildAll()
 end
 
 CreateThread(function()
+    if not (Arrancada.presets and Arrancada.presets.props) then return end
+
     -- Espera a calibração persistida chegar (data/calibration.json) para não
     -- construir o preset e reconstruir 1 s depois. Deadline: 5 s.
     local deadline = GetGameTimer() + 5000

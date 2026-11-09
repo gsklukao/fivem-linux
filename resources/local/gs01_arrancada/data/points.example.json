@@ -1,0 +1,18 @@
+{
+  "_leia": "Modelo de data/points.json. Copie para data/points.json se quiser começar com estes pontos; o painel (/arr -> Pistas) sobrescreve pelo jogo. Coordenadas da pista dragclean vieram do repo exemplo/drag-racing (config.lua: StartPositions/FinishLinePoints).",
+  "dragclean": {
+    "start": { "x": 1575.85, "y": 3221.53, "z": 39.91, "heading": 105.0 },
+    "finish": { "x": 1190.15, "y": 3122.29, "z": 40.46, "heading": 105.0 },
+    "checkpoints": []
+  },
+  "lsia": {
+    "start": { "x": -1244.35, "y": -3391.39, "z": 13.94, "heading": 330.0 },
+    "finish": { "x": -1043.18, "y": -3042.95, "z": 13.94, "heading": 330.0 },
+    "checkpoints": []
+  },
+  "sandy": {
+    "start": { "x": 1757.74, "y": 3296.13, "z": 41.15, "heading": 150.0 },
+    "finish": { "x": 1657.15, "y": 3470.35, "z": 41.15, "heading": 150.0 },
+    "checkpoints": []
+  }
+}

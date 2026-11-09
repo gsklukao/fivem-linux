@@ -62,7 +62,19 @@ CreateThread(function()
         return lib.callback.await('srv1_arrancada:blips', false)
     end)
 
-    rebuild(ok and type(rows) == 'table' and rows or rowsFromConfig())
+    if ok and type(rows) == 'table' then
+        if not (Arrancada.presets and Arrancada.presets.blips) then
+            local kept = {}
+            for _, row in ipairs(rows) do
+                if row.moved then kept[#kept + 1] = row end
+            end
+            rows = kept
+        end
+    else
+        rows = (Arrancada.presets and Arrancada.presets.blips) and rowsFromConfig() or {}
+    end
+
+    rebuild(rows)
 end)
 
 AddEventHandler('onResourceStop', function(name)

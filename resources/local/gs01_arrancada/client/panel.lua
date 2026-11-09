@@ -111,8 +111,14 @@ end)
 local function groundHere()
     local ped = PlayerPedId()
     local coords = GetEntityCoords(ped)
-    local height = GetEntityHeightAboveGround(ped) or 1.0
-    return coords.x, coords.y, coords.z - height, GetEntityHeading(ped)
+    local x, y, z = coords.x, coords.y, coords.z
+
+    local found, gz = GetGroundZFor_3dCoord(x, y, z + 2.5, false)
+    if found and gz and gz > -100.0 and math.abs(gz - z) < 50.0 then
+        z = gz + 0.05
+    end
+
+    return x, y, z, GetEntityHeading(ped)
 end
 
 RegisterNUICallback('npcAdd', function(data, cb)

@@ -15,6 +15,23 @@ local function project(track, pos)
     return dx * math.sin(r) + dy * math.cos(r)
 end
 
+-- Distancia lateral ao eixo da pista (negativo a esquerda da largada).
+local function lateral(track, pos)
+    local r = math.rad(track.bearing)
+    local dx, dy = pos.x - track.origin.x, pos.y - track.origin.y
+    return dx * math.cos(r) - dy * math.sin(r)
+end
+
+-- Checkpoint so conta quando o piloto passa dentro do raio (d e l).
+local function hitCheckpoint(track, lane, cur)
+    if lane.cp > #(track.checkpoints or {}) then return end
+    local cp = track.checkpoints[lane.cp]
+    local radius = cp.radius or 30.0
+    if math.abs(cur.along - cp.d) <= radius and math.abs(cur.lat - (cp.l or 0.0)) <= radius then
+        lane.cp = lane.cp + 1
+    end
+end
+
 local function interp(prev, cur, threshold)
     if not prev or prev.along >= threshold or cur.along < threshold then return nil end
     local span = cur.along - prev.along
@@ -44,6 +61,7 @@ function Timing.begin(opts)
             finishAt = nil,
             trap = nil,
             dnf = false,
+            cp = 1,
             trace = {},
         }
     end
@@ -110,7 +128,13 @@ function Timing.sample(a, lane, cur)
         end
     end
 
-    if not lane.finishAt and cur.along >= a.track.distance then
+    if a.track and a.track.checkpoints and #a.track.checkpoints > 0 then
+        hitCheckpoint(a.track, lane, cur)
+    end
+
+    local cpsDone = not (a.track.checkpoints and #a.track.checkpoints > 0) or lane.cp > #a.track.checkpoints
+
+    if cpsDone and not lane.finishAt and cur.along >= a.track.distance then
         if lane.last then
             lane.finishAt = interp(lane.last, cur, a.track.distance) or cur.t
             local dt = (cur.t - lane.last.t) / 1000.0
@@ -173,7 +197,12 @@ function Timing.loop()
             if lane and lane.src and not lane.dnf then
                 local ped = GetPlayerPed(lane.src)
                 if ped ~= 0 then
-                    local cur = { t = t, along = project(a.track, GetEntityCoords(ped)) }
+                    local pos = GetEntityCoords(ped)
+                    local cur = {
+                        t = t,
+                        along = project(a.track, pos),
+                        lat = lateral(a.track, pos),
+                    }
                     Timing.sample(a, lane, cur)
                 else
                     lane.dnf = true
@@ -208,6 +237,7 @@ function Timing.finish()
             dnf = lane.dnf or lane.finishAt == nil,
             finishAt = lane.finishAt,
             leftAt = lane.leftAt,
+            checkpoints = (lane.cp or 1) - 1,
         }
     end
 

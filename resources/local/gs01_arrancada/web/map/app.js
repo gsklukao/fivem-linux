@@ -32,7 +32,7 @@ const fmt = (value) => Number(value == null ? 0 : value).toFixed(2);
 
 async function api(name, body) {
   try {
-    const response = await fetch(`https://srv1_arrancada/racewars/${name}`, {
+    const response = await fetch(`https://srv1_arrancada/racewars:${name}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body || {}),
@@ -603,6 +603,9 @@ function openModal(title, fields, onSave, options = {}) {
     <button id="modal-save" class="btn primary">${options.saveLabel || 'Salvar'}</button>`;
 
   $('#modal').classList.remove('hidden');
+
+  const cancel = $('#modal-cancel');
+  if (cancel) cancel.onclick = closeModal;
 
   const here = $('#modal-here');
   if (here) {

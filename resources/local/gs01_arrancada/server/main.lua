@@ -4,6 +4,7 @@ math.randomseed(os.time())
 
 local active = nil
 local activeSeries = nil
+local lastTest = nil   -- ultimo teste de pista (nao grava no banco)
 local onRunDone
 
 -- ---------------------------------------------------------------- utilidades
@@ -19,6 +20,19 @@ local function reply(src, text, kind)
             duration = 7000,
         })
     end
+end
+
+local function notify(src, text, kind, duration)
+    if src == 0 then
+        print(('[srv1_arrancada] %s'):format(text))
+        return
+    end
+    TriggerClientEvent('ox_lib:notify', src, {
+        title = 'Arrancada',
+        description = text,
+        type = kind or 'inform',
+        duration = duration or 7000,
+    })
 end
 
 local function isStaff(src)
@@ -1137,6 +1151,9 @@ local function panelSnapshot(src)
         ranking = DB.ranking(10) or {},
         records = {},
         npcs = NPCS.snapshot(),
+        points = Points.all(),
+        test = lastTest,
+        testActive = Timing.isActive(),
     }
 
     if active then
@@ -1237,6 +1254,7 @@ local function panelSnapshot(src)
 end
 
 lib.callback.register('srv1_arrancada:panel', function(src)
+    if not isStaff(src) then return { ok = false, msg = 'sem permissao' } end
     return panelSnapshot(src)
 end)
 
@@ -1317,6 +1335,78 @@ lib.callback.register('srv1_arrancada:panelAction', function(src, name, args)
         local id = tostring(args.blip or '')
         local ok, msg = ResetBlipPosition(id)
         return { ok = ok, msg = ok and ('blip de %s restaurado'):format(id) or (msg or 'falhou') }
+    elseif name == 'pointSave' then
+        local ok, msg = Points.save(src, args.track, args.kind, args, args.index)
+        return { ok = ok, msg = msg }
+    elseif name == 'pointDelete' then
+        local ok, msg = Points.remove(src, args.track, args.kind, args.index)
+        return { ok = ok, msg = msg }
+    elseif name == 'testStart' then
+        if active then return { ok = false, msg = 'finalize o evento antes do teste' } end
+        if Timing.isActive() then return { ok = false, msg = 'ja existe bateria ativa' } end
+
+        local track = Tracks[tostring(args.track or '')]
+        if not track then return { ok = false, msg = 'pista desconhecida' } end
+        if GetPlayerPed(src) == 0 then return { ok = false, msg = 'jogador invalido' } end
+
+        local startPoint = Points.get(track.id, 'start')
+        local startD = 0.0
+        if startPoint then
+            local r = math.rad(track.bearing)
+            startD = (startPoint.x - track.origin.x) * math.sin(r)
+                + (startPoint.y - track.origin.y) * math.cos(r)
+        end
+
+        TriggerClientEvent('srv1_arrancada:tp', src, track.id, startD - 4.0, 0.0)
+        Wait(900)
+
+        local name = GetPlayerName(src) or 'staff'
+        local ok, err = Timing.begin({
+            eventId = nil,
+            runId = nil,
+            track = track,
+            laneA = { src = src, entryId = 0, name = name },
+            onDone = function(result)
+                local lane = result.a
+                lastTest = {
+                    track = track.id,
+                    name = name,
+                    rt = lane and lane.rt or nil,
+                    et = lane and lane.et or nil,
+                    trap = lane and lane.trap or nil,
+                    dnf = lane and lane.dnf or true,
+                    checkpoints = lane and lane.checkpoints or 0,
+                    finishedAt = os.date('%H:%M:%S'),
+                }
+                if lane and lane.et then
+                    notify(src, ('Teste %s: ET %.3f s | RT %.3f s'):format(track.shortLabel or track.id, lane.et, lane.rt or 0.0), 'success', 9000)
+                else
+                    notify(src, ('Teste %s: nao completou (DNF)'):format(track.shortLabel or track.id), 'error', 9000)
+                end
+            end,
+        })
+
+        return {
+            ok = ok,
+            msg = ok and ('teste iniciado em %s'):format(track.shortLabel or track.id) or (err or 'falhou'),
+        }
+    elseif name == 'testStop' then
+        if active then return { ok = false, msg = 'bateria de evento em andamento' } end
+        if not Timing.isActive() then return { ok = false, msg = 'nenhum teste ativo' } end
+        Timing.cancel()
+        return { ok = true, msg = 'teste encerrado' }
+    elseif name == 'testSpawn' then
+        local track = Tracks[tostring(args.track or '')]
+        if not track then return { ok = false, msg = 'pista desconhecida' } end
+        local startPoint = Points.get(track.id, 'start')
+        local d = 0.0
+        if startPoint then
+            local r = math.rad(track.bearing)
+            d = (startPoint.x - track.origin.x) * math.sin(r)
+                + (startPoint.y - track.origin.y) * math.cos(r)
+        end
+        TriggerClientEvent('srv1_arrancada:tp', src, track.id, d - 4.0, 0.0)
+        return { ok = true, msg = ('teleportado para %s'):format(track.shortLabel or track.id) }
     end
 
     return { ok = false, msg = 'acao desconhecida' }

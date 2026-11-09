@@ -4,7 +4,7 @@
 local spawned = {}
 
 local function groundAt(x, y, z)
-    local found, gz = GetGroundZFor3dCoord(x, y, z + 60.0, false)
+    local found, gz = GetGroundZFor_3dCoord(x, y, z + 60.0, false)
     if found and gz and gz > -100.0 then return gz end
     return nil
 end
@@ -124,6 +124,7 @@ RegisterNetEvent('srv1_arrancada:calibrationChanged', function()
 end)
 
 CreateThread(function()
+    if not (Arrancada.presets and Arrancada.presets.panels) then return end
     Wait(3500)
 
     while true do

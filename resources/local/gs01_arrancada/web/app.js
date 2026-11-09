@@ -55,7 +55,7 @@ const TABS = [
   { id: "series", label: "Campeonato", icon: "calendar" },
   { id: "records", label: "Recordes", icon: "clock" },
   { id: "bets", label: "Apostas", icon: "chip" },
-  { id: "map", label: "Mapa", icon: "map", staff: true },
+  { id: "tracks", label: "Pistas", icon: "map", staff: true },
   { id: "npcs", label: "NPCs", icon: "users", staff: true, count: (s) => (s.npcs || []).length },
   { id: "staff", label: "Gestão", icon: "shield", staff: true },
 ];
@@ -156,7 +156,7 @@ function renderHead() {
     series: "Campeonato",
     records: "Recordes",
     bets: "Apostas",
-    map: "Mapa da pista",
+    tracks: "Pistas e testes",
     npcs: "NPCs do evento",
     staff: "Gestão do evento",
   };
@@ -193,7 +193,7 @@ function render() {
     series: renderSeries,
     records: renderRecords,
     bets: renderBets,
-    map: renderMap,
+    tracks: renderTracks,
     npcs: renderNpcs,
     staff: renderStaff,
   };
@@ -956,115 +956,147 @@ function renderBets() {
 
 /* ---------------------------------------------------------------- staff */
 
-function renderMap() {
+const POINT_KINDS = [
+  { key: "start", label: "Largada", hint: "define a origem da pista" },
+  { key: "finish", label: "Chegada", hint: "define a distancia e o rumo" },
+  { key: "garage", label: "Garagem", hint: "onde o carro aparece" },
+  { key: "admin", label: "Área admin", hint: "posto de apoio" },
+  { key: "interact", label: "Interação", hint: "ponto de contato" },
+];
+
+function trackPointsCard(t) {
+  const all = (state.points || {})[t.id] || {};
+  const o = t.origin || {};
+  const num = (v) => Number(v || 0).toFixed(2);
+
+  const rows = POINT_KINDS.map((k) => {
+    const p = all[k.key];
+    const pos = p ? `${num(p.x)}, ${num(p.y)}, ${num(p.z)}` : "não definido";
+    const del = p
+      ? `<button class="btn ghost" data-act="point-del" data-kind="${k.key}">Remover</button>`
+      : "";
+    const tp = p
+      ? `<button class="btn" data-act="point-tp" data-x="${p.x}" data-y="${p.y}" data-z="${p.z}">Ir</button>`
+      : "";
+
+    return `<tr data-kind="${k.key}">
+      <td><b>${k.label}</b><br><span class="sub">${k.hint}</span></td>
+      <td>${pos}</td>
+      <td class="actions" style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn primary" data-act="point-save" data-kind="${k.key}">Usar minha posição</button>
+        ${tp}${del}
+      </td>
+    </tr>`;
+  }).join("");
+
+  const cps = (all.checkpoints || []).map((cp, i) => `
+    <tr data-index="${i + 1}">
+      <td>#${i + 1}</td>
+      <td>${num(cp.x)}, ${num(cp.y)}, ${num(cp.z)}</td>
+      <td class="actions" style="display:flex;gap:6px">
+        <button class="btn" data-act="point-tp" data-x="${cp.x}" data-y="${cp.y}" data-z="${cp.z}">Ir</button>
+        <button class="btn ghost" data-act="point-del" data-kind="checkpoint" data-index="${i + 1}">Remover</button>
+      </td>
+    </tr>`).join("");
+
+  const test = state.test && state.test.track === t.id ? state.test : null;
+  const testLine = test
+    ? `<p class="sub">Último teste ${esc(test.finishedAt || "")}: ${
+        test.et != null ? `ET <b>${t3(test.et)}</b> s · RT ${t3(test.rt)} s · ${t2(test.trap)} km/h · ${Number(test.checkpoints) || 0} checkpoint(s)` : "não completou (DNF)"
+      }</p>`
+    : '<p class="sub">Nenhum teste feito nesta pista.</p>';
+
+  const cal = t.calibrated ? '<span class="tag ok">calibrada</span>' : '<span class="tag warn">sem pontos</span>';
+
+  return `<div class="card track-card" data-track="${esc(t.id)}">
+    <h3>${esc(t.label || t.id)} ${cal}</h3>
+    <p class="sub">${esc(t.id)} · ${Number(t.distance || 0).toFixed(2)} m · rumo ${Number(t.bearing || 0).toFixed(1)}°</p>
+
+    <div class="actions" style="margin-top:10px">
+      <button class="btn primary" data-act="test-start">Iniciar teste</button>
+      <button class="btn" data-act="test-stop">Encerrar teste</button>
+      <button class="btn" data-act="test-spawn">Ir para a largada</button>
+    </div>
+    ${testLine}
+
+    <h4 style="margin-top:14px">Pontos da pista</h4>
+    <table>
+      <thead><tr><th>Ponto</th><th>Posição</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+
+    <h4 style="margin-top:14px">Checkpoints (${(all.checkpoints || []).length})</h4>
+    ${cps
+      ? `<table><thead><tr><th>#</th><th>Posição</th><th></th></tr></thead><tbody>${cps}</tbody></table>`
+      : '<p class="sub">Sem checkpoints. Sem checkpoint, a chegada vale por si.</p>'}
+    <div class="actions" style="margin-top:8px">
+      <button class="btn" data-act="point-save" data-kind="checkpoint">Adicionar checkpoint aqui</button>
+    </div>
+
+    <details style="margin-top:14px">
+      <summary class="sub">Ajuste fino da largada (avançado)</summary>
+      <div class="form-row" style="margin-top:10px">
+        <label class="field">X <input data-field="x" type="number" step="0.1" value="${num(o.x)}"></label>
+        <label class="field">Y <input data-field="y" type="number" step="0.1" value="${num(o.y)}"></label>
+        <label class="field">Z <input data-field="z" type="number" step="0.1" value="${num(o.z)}"></label>
+        <label class="field">Rumo <input data-field="bearing" type="number" step="1" value="${num(t.bearing)}"></label>
+      </div>
+      <div class="actions" style="margin-top:8px">
+        <button class="btn" data-act="map-save">Salvar largada</button>
+        <button class="btn" data-act="map-here">Usar minha posição</button>
+        <button class="btn" data-act="map-tp">Teleportar</button>
+        <button class="btn" data-act="map-calibrate">Calibrar aqui</button>
+      </div>
+      <p class="sub" style="margin-top:8px">Sem largada/chegada cadastradas, a pista usa a geometria de <b>data/calibration.json</b>.</p>
+    </details>
+  </div>`;
+}
+
+function renderTracks() {
   if (!state.isStaff) {
     return `<div class="empty"><img src="assets/flag.svg" alt="">
       <h3>Área do staff</h3><p>Você não tem a permissão <b>srv1.arrancada</b>.</p></div>`;
   }
 
   const tracks = state.tracks || [];
-  const blipList = state.blips || [];
+  const blips = state.blips || [];
 
-  const num = (v) => Number(v || 0).toFixed(2);
-
-  const blipCards = blipList.map((b) => {
-    const moved = b.moved
-      ? '<span class="tag warn">movido</span>'
-      : '<span class="tag ok">na pista</span>';
-
-    return `<div class="card blip-card" data-blip="${esc(b.id)}">
-      <h3>Blip — ${esc(b.label || b.id)} ${moved}</h3>
-      <p class="sub">${esc(b.id)} · sprite ${Number(b.sprite) || 315} · cor ${Number(b.color) || 1} · escala ${Number(b.scale || 1).toFixed(1)}</p>
-      <div class="form-row" style="margin-top:10px">
-        <label class="field">Blip X
-          <input data-field="x" type="number" step="0.1" value="${num(b.x)}">
-        </label>
-        <label class="field">Y
-          <input data-field="y" type="number" step="0.1" value="${num(b.y)}">
-        </label>
-        <label class="field">Z
-          <input data-field="z" type="number" step="0.1" value="${num(b.z)}">
-        </label>
-      </div>
-      <div class="actions">
+  const blipRows = blips.map((b) => `<tr class="blip-card" data-blip="${esc(b.id)}">
+      <td><b>${esc(b.label || b.id)}</b><br><span class="sub">${b.moved ? "posição salva" : "sem posição própria"}</span></td>
+      <td>
+        <div class="form-row">
+          <label class="field">X <input data-field="x" type="number" step="0.1" value="${Number(b.x || 0).toFixed(2)}"></label>
+          <label class="field">Y <input data-field="y" type="number" step="0.1" value="${Number(b.y || 0).toFixed(2)}"></label>
+          <label class="field">Z <input data-field="z" type="number" step="0.1" value="${Number(b.z || 0).toFixed(2)}"></label>
+        </div>
+      </td>
+      <td class="actions" style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn primary" data-act="blip-save">Salvar blip</button>
         <button class="btn" data-act="blip-here">Usar minha posição</button>
-        <button class="btn" data-act="blip-tp">Ir até o blip</button>
-        <button class="btn ghost" data-act="blip-reset">Voltar para a pista</button>
-      </div>
-      <div class="actions" style="margin-top:6px">
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="x-" data-step="1">← X</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="x+" data-step="1">X →</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="y-" data-step="1">↓ Y</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="y+" data-step="1">Y ↑</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="z-" data-step="1">↓ Z</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="z+" data-step="1">Z ↑</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="x-" data-step="10">←10</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="x+" data-step="10">10→</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="y-" data-step="10">↓10</button>
-        <button class="btn ghost" data-act="blip-nudge" data-nudge="y+" data-step="10">10↑</button>
-      </div>
-      <p class="sub" style="margin-top:8px">O blip é independente da largada: salvar grava em <b>data/blips.json</b> e atualiza o mapa de todos na hora.</p>
-    </div>`;
-  }).join("");
-
-  const cards = tracks.map((t) => {
-    const o = t.origin || {};
-    const cal = t.calibrated
-      ? '<span class="tag ok">calibrada</span>'
-      : '<span class="tag warn">preset</span>';
-    const dist = Number(t.distance || 0).toFixed(2);
-    const bearing = Number(t.bearing || 0).toFixed(1);
-
-    return `<div class="card track-card" data-track="${esc(t.id)}">
-      <h3>Largada — ${esc(t.label || t.id)} ${cal}</h3>
-      <p class="sub">${esc(t.id)} · ${dist} m · rumo ${bearing}°</p>
-      <div class="form-row" style="margin-top:10px">
-        <label class="field">Largada X
-          <input data-field="x" type="number" step="0.1" value="${num(o.x)}">
-        </label>
-        <label class="field">Y
-          <input data-field="y" type="number" step="0.1" value="${num(o.y)}">
-        </label>
-        <label class="field">Z
-          <input data-field="z" type="number" step="0.1" value="${num(o.z)}">
-        </label>
-        <label class="field">Rumo (°)
-          <input data-field="bearing" type="number" step="1" min="0" max="360" value="${num(t.bearing)}">
-        </label>
-      </div>
-      <div class="actions">
-        <button class="btn primary" data-act="map-save">Salvar posição</button>
-        <button class="btn" data-act="map-here">Usar minha posição</button>
-        <button class="btn" data-act="map-tp">Teleportar</button>
-        <button class="btn" data-act="map-calibrate">Calibrar aqui</button>
-      </div>
-      <div class="actions" style="margin-top:6px">
-        <button class="btn ghost" data-act="map-nudge" data-nudge="x-" data-step="1">← X</button>
-        <button class="btn ghost" data-act="map-nudge" data-nudge="x+" data-step="1">X →</button>
-        <button class="btn ghost" data-act="map-nudge" data-nudge="y-" data-step="1">↓ Y</button>
-        <button class="btn ghost" data-act="map-nudge" data-nudge="y+" data-step="1">Y ↑</button>
-        <button class="btn ghost" data-act="map-nudge" data-nudge="bearing-" data-step="5">⟲ 5°</button>
-        <button class="btn ghost" data-act="map-nudge" data-nudge="bearing+" data-step="5">⟳ 5°</button>
-      </div>
-      <p class="sub" style="margin-top:8px">Isto move a <b>largada</b> (e o blip só se ele ainda não tiver posição própria). Salvar grava em <b>data/calibration.json</b>.</p>
-    </div>`;
-  }).join("");
+        <button class="btn" data-act="blip-tp">Ir</button>
+        <button class="btn ghost" data-act="blip-reset">Resetar</button>
+      </td>
+    </tr>`).join("");
 
   return `
     <div class="card">
-      <h3>Mapa da arrancada</h3>
-      <p class="sub">Mova cada <b>blip</b> no mapa um a um — é ele que aparece na minimapa. A largada é a linha de partida da pista.</p>
+      <h3>Pistas</h3>
+      <p class="sub">Cada pista tem seus próprios pontos, checkpoints e teste. Cadastre andando até o local e clicando em <b>Usar minha posição</b> — o servidor valida e grava.</p>
       <div class="actions" style="margin-top:10px">
-        <button class="btn primary" data-act="map-editor">Editor completo (props, peds, textos)</button>
+        <button class="btn" data-act="map-editor">Editor completo (props, peds, textos)</button>
         <button class="btn" data-act="map-build">Construir pistas</button>
         <button class="btn" data-act="map-clear">Limpar props</button>
         <button class="btn" data-act="map-preview">Preview aqui</button>
       </div>
-      <p class="sub" style="margin-top:8px">O editor completo abre dentro deste painel, com o mesmo ACE <b>srv1.arrancada</b>.</p>
     </div>
-    <div style="margin-top:14px">${blipCards || '<div class="empty"><h3>Sem blips</h3><p>Nenhuma pista com blip no config.</p></div>'}</div>
-    <div style="margin-top:14px">${cards || '<div class="empty"><h3>Sem pistas</h3></div>'}</div>`;
+
+    ${tracks.map(trackPointsCard).join("") || '<div class="empty"><h3>Sem pistas</h3></div>'}
+
+    <div class="card" style="margin-top:14px">
+      <h3>Blips das pistas</h3>
+      <p class="sub">Sem posição salva o blip fica na largada. Salvar grava em <b>data/blips.json</b> e atualiza o mapa de todos na hora.</p>
+      ${blipRows ? `<table style="margin-top:10px"><tbody>${blipRows}</tbody></table>` : '<p class="sub">Nenhuma pista com blip no config.</p>'}
+    </div>`;
 }
 
 function renderNpcs() {
@@ -1369,6 +1401,66 @@ content.addEventListener("click", async (ev) => {
     return;
   }
 
+  if (act === "point-save") {
+    const card = btn.closest(".track-card");
+    if (!card) return;
+    const kind = btn.dataset.kind || "start";
+    const here = await nui("racewars:here", {});
+    if (!here || !here.ok) {
+      toast("Não consegui pegar a sua posição.", "err");
+      return;
+    }
+    await runAction("pointSave", {
+      track: card.dataset.track, kind,
+      x: here.x, y: here.y, z: here.z, heading: here.heading,
+    });
+    return;
+  }
+
+  if (act === "point-del") {
+    const card = btn.closest(".track-card");
+    if (!card) return;
+    const index = btn.dataset.index ? Number(btn.dataset.index) : undefined;
+    await runAction("pointDelete", {
+      track: card.dataset.track, kind: btn.dataset.kind, index,
+    });
+    return;
+  }
+
+  if (act === "point-tp") {
+    const res = await nui("racewars:teleport", {
+      x: Number(btn.dataset.x), y: Number(btn.dataset.y), z: Number(btn.dataset.z),
+    });
+    toast(res && res.ok ? "Teleportado." : "Não consegui teleportar.", res && res.ok ? "ok" : "err");
+    return;
+  }
+
+  if (act === "test-start") {
+    const card = btn.closest(".track-card");
+    if (!card) return;
+    const res = await nui("action", { name: "testStart", args: { track: card.dataset.track } });
+    const ok = res && res.ok;
+    toast((res && res.msg) || (ok ? "teste iniciado" : "falhou"), ok ? "ok" : "err");
+    if (ok) nui("close", {});
+    else await load();
+    return;
+  }
+
+  if (act === "test-stop") {
+    await runAction("testStop", {});
+    return;
+  }
+
+  if (act === "test-spawn") {
+    const card = btn.closest(".track-card");
+    if (!card) return;
+    const res = await nui("action", { name: "testSpawn", args: { track: card.dataset.track } });
+    const ok = res && res.ok;
+    toast((res && res.msg) || (ok ? "teleportado" : "falhou"), ok ? "ok" : "err");
+    if (ok) nui("close", {});
+    return;
+  }
+
   if (act === "map-editor") {
     openMapFrame();
     return;
@@ -1513,7 +1605,9 @@ content.addEventListener("click", async (ev) => {
       "map-calibrate": "calibrate",
       "map-tp": "teleport",
     };
-    await runMapAction(map[act], btn.dataset.track);
+    const card = btn.closest(".track-card");
+    const track = btn.dataset.track || (card && card.dataset.track) || undefined;
+    await runMapAction(map[act], track);
     return;
   }
 
