@@ -87,10 +87,14 @@ orçamento e turbo; o painel mostra o orçamento usado e desabilita o que estour
 ## Dinamômetro
 
 - NPC da oficina → **"Rodar dinamometro"** (ou `/oficina dyno`), com o carro no local.
-- Custa R$ 500 (50% vai para o caixa da oficina) e leva ~8 s.
-- O carro fica travado, sobe RPM e a NUI mostra conta-giros e curva de potência.
+- Custa R$ 500 (50% vai para o caixa da oficina) e leva de 5,8 s a 11 s, conforme a potência.
+- O carro fica travado; câmera scripted acompanha o pull, RPM sobe até o pico e bate no limitador.
+- Overlay: ponteiro analógico, RPM/hp ao vivo, curva preenchida durante a varredura e
+  cartão de resultado com delta vs. última medição. Áudio próprio (rolo, bipe, limitador,
+  resultado) em `web/assets/audio/` — volume em `Oficina.dyno.volume`.
 - O resultado (hp e rpm de pico) fica salvo na build e aparece no painel.
-- A potência medida usa o build + ajuste fino + desgaste, com pequena variação de medição.
+- A potência medida usa o build + ajuste fino + desgaste, com pequena variação de medição;
+  o pico de rpm depende de motor, turbo e mapa de injeção.
 
 ## Progressão da oficina
 

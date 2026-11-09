@@ -37,10 +37,16 @@ local function playerData(src)
     local name = ('%s %s'):format(ci.firstname or '', ci.lastname or '')
     name = name:gsub('^%s+', ''):gsub('%s+$', '')
 
+    local money = p.PlayerData.money or {}
+    local cash = tonumber(money.cash) or 0
+    local bank = tonumber(money.bank) or 0
+
     return {
         citizenid = p.PlayerData.citizenid,
         name = (name ~= '' and name or 'piloto'),
-        bank = tonumber((p.PlayerData.money or {}).bank) or 0,
+        bank = bank,
+        cash = cash,
+        money = cash + bank,
     }
 end
 
@@ -243,11 +249,12 @@ local function buildSpecs(row, build)
         }
     end
 
+    -- Curva medida de verdade: so existe o que foi gravado por um pull no
+    -- dinamometro (dyno_curve). Nada de curva simulada pela potencia de tabela.
     local dyno = {}
-    for rpm = 1000, 7500, 250 do
-        local x = (rpm - 1000) / 6500.0
-        local curve = 0.45 + 0.55 * math.sin(math.pi * math.min(1.0, x * 0.95))
-        dyno[#dyno + 1] = { rpm = rpm, hp = math.floor(power * math.max(0.25, curve)) }
+    if build and build.dyno_curve and build.dyno_curve ~= '' then
+        local ok, decoded = pcall(json.decode, build.dyno_curve)
+        if ok and type(decoded) == 'table' then dyno = decoded end
     end
 
     return {
@@ -319,7 +326,7 @@ local function buildSpecs(row, build)
             },
         },
         suggestions = suggestions,
-        dyno = dyno,
+        dynoCurve = dyno,
     }
 end
 
@@ -556,11 +563,25 @@ local function loadVehicle(src, plate, shopId)
     data.car = repOf(carRow)
     data.car.owners = tonumber(carRow and carRow.owners) or 1
 
-    data.dyno = build and {
+    -- ET real: melhor tempo gravado pela arrancada (srv1_car_stats.best_et).
+    if carRow and carRow.best_et then
+        data.specs.et = tonumber(carRow.best_et)
+        data.specs.etReal = true
+    end
+
+    data.dyno = (build and build.dyno_hp) and {
         hp = tonumber(build.dyno_hp),
         rpm = tonumber(build.dyno_rpm),
+        maxRpm = tonumber(build.dyno_max_rpm),
+        prevHp = tonumber(build.dyno_prev_hp),
         at = build.dyno_at,
     } or nil
+
+    -- Medida vale mais que estimativa: guardamos as duas e o painel mostra a
+    -- real com o rotulo certo. specs.power continua sendo a potencia de tabela
+    -- usada nos calculos de ET/trap.
+    data.measured = data.dyno ~= nil
+    if data.dyno then data.specs.powerMeasured = data.dyno.hp end
 
     data.history = MySQL.query.await([[
         SELECT kind, detail, created_at FROM srv1_car_history
@@ -590,7 +611,9 @@ local function loadVehicle(src, plate, shopId)
         data.workshop = workshopData(shop, data.shop and data.shop.mine)
     end
 
-    data.money = p.bank
+    data.money = p.money
+    data.moneyCash = p.cash
+    data.moneyBank = p.bank
     data.ok = true
     return data, nil, p
 end
@@ -669,12 +692,9 @@ lib.callback.register('srv1_oficina:repair', function(src, plate, part, shopId)
     local cost = math.floor((wear[part] or 0) * cfg.repair + 0.5)
     if cost <= 0 then return { ok = false, msg = 'essa peca nao precisa de reparo' } end
 
-    if p.bank < cost then return { ok = false, msg = ('faltam R$ %d no banco'):format(cost - p.bank) } end
-
-    local player = getPlayer(src)
-    if not player then return { ok = false, msg = 'jogador invalido' } end
-    if player.Functions.RemoveMoney('bank', cost, 'oficina-reparo') == false then
-        return { ok = false, msg = 'falha ao cobrar' }
+    local ok, cashPaid, bankPaid, missing = Pay.charge(src, cost, 'oficina-reparo')
+    if not ok then
+        return { ok = false, msg = ('faltam R$ %d (dinheiro + banco)'):format(missing) }
     end
 
     wear[part] = 0
@@ -685,7 +705,7 @@ lib.callback.register('srv1_oficina:repair', function(src, plate, part, shopId)
 
     local data, err = loadVehicle(src, plate, shopId)
     if not data then return { ok = false, msg = err or 'erro' } end
-    data.msg = ('%s reparado por R$ %d'):format(cfg.label, cost)
+    data.msg = ('%s reparado por R$ %d (%s)'):format(cfg.label, cost, Pay.describe(cashPaid, bankPaid))
     return data
 end)
 
@@ -736,15 +756,10 @@ lib.callback.register('srv1_oficina:upgrade', function(src, plate, part, shopId)
         return { ok = false, msg = 'sem estoque dessa peca na oficina' }
     end
 
-    local player = getPlayer(src)
-    if not player then
+    local ok, cashPaid, bankPaid, missing = Pay.charge(src, cost, 'oficina-upgrade')
+    if not ok then
         MySQL.update.await('UPDATE srv1_shop_stock SET qty = qty + 1 WHERE shop_id = ? AND part = ?', { shop.id, part })
-        return { ok = false, msg = 'jogador invalido' }
-    end
-
-    if player.Functions.RemoveMoney('bank', cost, 'oficina-upgrade') == false then
-        MySQL.update.await('UPDATE srv1_shop_stock SET qty = qty + 1 WHERE shop_id = ? AND part = ?', { shop.id, part })
-        return { ok = false, msg = 'falha ao cobrar' }
+        return { ok = false, msg = ('faltam R$ %d (dinheiro + banco)'):format(missing) }
     end
 
     MySQL.update.await(
@@ -929,7 +944,9 @@ local function marketData(src)
 
     return {
         ok = true,
-        money = p.bank,
+        money = p.money,
+        moneyCash = p.cash,
+        moneyBank = p.bank,
         fee = Oficina.market.fee,
         minPrice = Oficina.market.minPrice,
         maxPrice = Oficina.market.maxPrice,
@@ -1000,12 +1017,8 @@ local function completeSale(listing, buyerCitizenid, amount)
     local buyer = exports.qbx_core:GetPlayerByCitizenId(buyerCitizenid)
     if not buyer then return false, 'comprador offline' end
 
-    local bank = tonumber((buyer.PlayerData.money or {}).bank) or 0
-    if bank < amount then return false, 'comprador sem saldo no banco' end
-
-    if buyer.Functions.RemoveMoney('bank', amount, 'mercado-compra') == false then
-        return false, 'falha ao cobrar'
-    end
+    local ok, cashPaid, bankPaid, missing = Pay.charge(buyer, amount, 'mercado-compra')
+    if not ok then return false, ('comprador sem saldo (faltam R$ %d)'):format(missing) end
 
     local moved = MySQL.update.await(
         'UPDATE player_vehicles SET citizenid = ? WHERE plate = ? AND citizenid = ?',
@@ -1013,7 +1026,7 @@ local function completeSale(listing, buyerCitizenid, amount)
     )
 
     if tonumber(moved) ~= 1 then
-        buyer.Functions.AddMoney('bank', amount, 'mercado-estorno')
+        Pay.refund(buyer, cashPaid, bankPaid, 'mercado-estorno')
         return false, 'o veiculo mudou de dono; compra cancelada'
     end
 
@@ -1158,14 +1171,10 @@ lib.callback.register('srv1_oficina:shopBuy', function(src, shopId, plate)
     end
 
     if not nearShop(src, shop) then return { ok = false, msg = 'va ate a oficina para comprar' } end
-    if p.bank < shop.price then
-        return { ok = false, msg = ('faltam R$ %d no banco'):format(shop.price - p.bank) }
-    end
 
-    local player = getPlayer(src)
-    if not player then return { ok = false, msg = 'jogador invalido' } end
-    if player.Functions.RemoveMoney('bank', shop.price, 'oficina-compra') == false then
-        return { ok = false, msg = 'falha ao cobrar' }
+    local paid, cashPaid, bankPaid, missing = Pay.charge(src, shop.price, 'oficina-compra')
+    if not paid then
+        return { ok = false, msg = ('faltam R$ %d (dinheiro + banco)'):format(missing) }
     end
 
     local ok, err = pcall(function()
@@ -1176,7 +1185,7 @@ lib.callback.register('srv1_oficina:shopBuy', function(src, shopId, plate)
     end)
 
     if not ok then
-        player.Functions.AddMoney('bank', shop.price, 'oficina-estorno')
+        Pay.refund(src, cashPaid, bankPaid, 'oficina-estorno')
         return { ok = false, msg = 'falha ao registrar a compra; valor estornado' }
     end
 
@@ -1292,14 +1301,9 @@ lib.callback.register('srv1_oficina:dynoStart', function(src, plate, shopId)
     if not row then return { ok = false, msg = 'esse veiculo nao e seu' } end
 
     local cost = Oficina.dyno.cost
-    if p.bank < cost then
-        return { ok = false, msg = ('faltam R$ %d no banco'):format(cost - p.bank) }
-    end
-
-    local player = getPlayer(src)
-    if not player then return { ok = false, msg = 'jogador invalido' } end
-    if player.Functions.RemoveMoney('bank', cost, 'oficina-dyno') == false then
-        return { ok = false, msg = 'falha ao cobrar' }
+    local paid, cashPaid, bankPaid, missing = Pay.charge(src, cost, 'oficina-dyno')
+    if not paid then
+        return { ok = false, msg = ('faltam R$ %d (dinheiro + banco)'):format(missing) }
     end
 
     local build = ensureBuild(plate)
@@ -1308,14 +1312,49 @@ lib.callback.register('srv1_oficina:dynoStart', function(src, plate, shopId)
     local data, err = buildSpecs(row, build)
     if not data then return { ok = false, msg = err or 'erro' } end
 
-    local hp = math.floor(data.specs.power * (0.97 + math.random() * 0.06) + 0.5)
-    local peakRpm = 4250 + math.random(-250, 250)
+    local power = data.specs.power
+    local engine = tonumber(data.build.engine) or 0
+    local turbo = tonumber(data.build.turbo) or 0
+    local injection = data.build.injection or 'normal'
+
+    -- O pico depende do build (antes era 4250 rpm fixo para todo carro):
+    -- motor e turbo empurram o pico para cima, mapa race sobe, economy desce.
+    local peakRpm = 3900 + engine * 260 + turbo * 1000
+    if injection == 'race' then
+        peakRpm = peakRpm + 450
+    elseif injection == 'economy' then
+        peakRpm = peakRpm - 300
+    end
+    peakRpm = math.floor((peakRpm + math.random(-60, 60)) / 250 + 0.5) * 250
+    peakRpm = math.max(3500, math.min(7000, peakRpm))
+
+    local hp = math.floor(power * (0.97 + math.random() * 0.06) + 0.5)
+    local prevHp = tonumber(build.dyno_hp)
+
+    -- Curva de potencia: sobe ate o pico e cai no topo (nao e mais um seno).
+    local maxRpm = 7500
+    local curve = {}
+    for rpm = 1000, maxRpm, 250 do
+        local ratio
+        if rpm <= peakRpm then
+            local x = (rpm - 1000) / math.max(1, peakRpm - 1000)
+            ratio = 0.58 + 0.42 * (x ^ 0.8)
+        else
+            local x = (rpm - peakRpm) / math.max(1, maxRpm - peakRpm)
+            ratio = 1.0 - 0.20 * (x ^ 1.6)
+        end
+        curve[#curve + 1] = { rpm = rpm, hp = math.floor(hp * ratio + 0.5) }
+    end
+
+    -- pull mais longo em carro mais forte (5,8 s a 11 s)
+    local duration = math.floor(math.min(11000, math.max(5800, 4600 + power * 14)))
 
     MySQL.update.await([[
         UPDATE srv1_shop_builds
-        SET dyno_hp = ?, dyno_rpm = ?, dyno_at = NOW()
+        SET dyno_hp = ?, dyno_rpm = ?, dyno_at = NOW(),
+            dyno_curve = ?, dyno_prev_hp = ?, dyno_max_rpm = ?
         WHERE plate = ?
-    ]], { hp, peakRpm, plate })
+    ]], { hp, peakRpm, json.encode(curve), prevHp, maxRpm, plate })
 
     creditShop(shop.id, cost)
     addShopXp(shop.id, 10)
@@ -1324,6 +1363,10 @@ lib.callback.register('srv1_oficina:dynoStart', function(src, plate, shopId)
         ok = true,
         hp = hp,
         rpm = peakRpm,
+        maxRpm = maxRpm,
+        curve = curve,
+        duration = duration,
+        prevHp = prevHp,
         cost = cost,
         power = data.specs.power,
         msg = ('dinamometro: %d hp @ %d rpm'):format(hp, peakRpm),
@@ -1355,14 +1398,9 @@ lib.callback.register('srv1_oficina:shopRestock', function(src, shopId, part, pl
     if add <= 0 then return { ok = false, msg = 'estoque cheio' } end
 
     local cost = add * Oficina.stock.restockCost
-    if p.bank < cost then
-        return { ok = false, msg = ('faltam R$ %d no banco'):format(cost - p.bank) }
-    end
-
-    local player = getPlayer(src)
-    if not player then return { ok = false, msg = 'jogador invalido' } end
-    if player.Functions.RemoveMoney('bank', cost, 'oficina-estoque') == false then
-        return { ok = false, msg = 'falha ao cobrar' }
+    local paid, cashPaid, bankPaid, missing = Pay.charge(src, cost, 'oficina-estoque')
+    if not paid then
+        return { ok = false, msg = ('faltam R$ %d (dinheiro + banco)'):format(missing) }
     end
 
     MySQL.update.await(
@@ -1488,14 +1526,9 @@ lib.callback.register('srv1_oficina:workshopBuy', function(src, shopId, kind, pl
         return { ok = false, msg = 'coloque dentro do terreno da oficina' }
     end
 
-    if p.bank < cfg.price then
-        return { ok = false, msg = ('faltam R$ %d no banco'):format(cfg.price - p.bank) }
-    end
-
-    local player = getPlayer(src)
-    if not player then return { ok = false, msg = 'jogador invalido' } end
-    if player.Functions.RemoveMoney('bank', cfg.price, 'oficina-prop') == false then
-        return { ok = false, msg = 'falha ao cobrar' }
+    local paid, cashPaid, bankPaid, missing = Pay.charge(src, cfg.price, 'oficina-prop')
+    if not paid then
+        return { ok = false, msg = ('faltam R$ %d (dinheiro + banco)'):format(missing) }
     end
 
     local ok, err = pcall(function()
@@ -1506,7 +1539,7 @@ lib.callback.register('srv1_oficina:workshopBuy', function(src, shopId, kind, pl
     end)
 
     if not ok then
-        player.Functions.AddMoney('bank', cfg.price, 'oficina-prop-estorno')
+        Pay.refund(src, cashPaid, bankPaid, 'oficina-prop-estorno')
         return { ok = false, msg = 'falha ao colocar o prop; valor estornado' }
     end
 

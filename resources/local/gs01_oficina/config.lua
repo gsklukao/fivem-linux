@@ -131,8 +131,9 @@ Oficina = {
         dailyUpgrades = 3,
     },
 
-    -- Sessao de dinamometro.
-    dyno = { cost = 500 },
+    -- Sessao de dinamometro. `volume` e o audio da NUI (nao obedece o slider
+    -- de SFX do jogo); 0 desliga o som do overlay.
+    dyno = { cost = 500, volume = 0.55 },
 
     -- Mercado de carros entre jogadores.
     market = {

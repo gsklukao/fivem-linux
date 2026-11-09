@@ -20,17 +20,27 @@ html, body {
   overflow: hidden;
   font-family: "Segoe UI", Roboto, Arial, sans-serif;
   color: var(--txt);
+  /* O ui_page carrega no start do resource e fica por cima do jogo mesmo com
+   * #app hidden: qualquer cor aqui vira tela preta. O fundo do painel mora em
+   * .app, que so existe quando o painel esta aberto. */
+  background: transparent;
+}
+
+.hidden { display: none !important; }
+
+.app {
+  height: 100vh;
+  padding: 18px;
+  display: grid;
+  place-items: center;
   background: radial-gradient(1100px 650px at 75% -10%, rgba(255, 59, 48, .10), transparent 60%),
               radial-gradient(900px 600px at 0% 110%, rgba(74, 163, 255, .08), transparent 55%),
               rgba(4, 6, 10, .97);
 }
 
-.hidden { display: none !important; }
-
-.app { height: 100vh; padding: 18px; display: grid; place-items: center; }
-
 .shell {
   width: min(1180px, 100%);
+  height: min(880px, calc(100vh - 36px));
   max-height: 100%;
   display: flex;
   flex-direction: column;
@@ -65,7 +75,7 @@ html, body {
 }
 .icon-btn:hover { color: var(--txt); }
 
-.content { padding: 18px 20px 22px; overflow-y: auto; }
+.content { flex: 1; min-height: 0; padding: 18px 20px 22px; overflow-y: auto; }
 
 .hero {
   display: flex; align-items: center; justify-content: space-between;
@@ -200,18 +210,66 @@ td.bad { color: var(--red); }
   background: rgba(4, 6, 10, .90);
 }
 .dyno-box {
-  width: min(780px, 90vw);
+  width: min(820px, 92vw);
   background: linear-gradient(180deg, var(--panel), #0a0d13);
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 22px;
   text-align: center;
 }
-.dyno-box h2 { font-size: 13px; letter-spacing: 4px; color: var(--muted); margin-bottom: 10px; }
-.dyno-rpm { font-size: 54px; font-weight: 800; line-height: 1; }
+.dyno-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dyno-box h2 { font-size: 13px; letter-spacing: 4px; color: var(--muted); margin-bottom: 0; }
+
+.dyno-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 26px;
+  margin: 6px 0 2px;
+}
+
+.dyno-gauge { width: 260px; height: 152px; flex: 0 0 auto; }
+.gauge-track, .gauge-fill {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 314.16;
+}
+.gauge-track { stroke: #0b0e14; }
+.gauge-fill {
+  stroke: #ff3b30;
+  stroke-dashoffset: 314.16;
+  filter: drop-shadow(0 0 6px rgba(255, 59, 48, .35));
+}
+#dyno-needle line { stroke: #e8ecf4; stroke-width: 3; stroke-linecap: round; }
+.gauge-hub { fill: #e8ecf4; }
+.gauge-label { fill: var(--muted); font-size: 10px; font-family: "Segoe UI", Arial, sans-serif; }
+.gauge-label.mid { text-anchor: middle; }
+
+.dyno-readout { text-align: left; }
+.dyno-hp { font-size: 20px; color: var(--amber); margin-top: 4px; }
+.dyno-hp b { font-size: 30px; }
+
+.dyno-rpm { font-size: 46px; font-weight: 800; line-height: 1; }
 .dyno-rpm small { font-size: 14px; color: var(--muted); font-weight: 600; }
-.dyno-bar { height: 10px; border-radius: 10px; background: #0b0e14; margin: 14px 0 18px; overflow: hidden; }
+.dyno-bar { height: 10px; border-radius: 10px; background: #0b0e14; margin: 14px 0 14px; overflow: hidden; }
 .dyno-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2ecc71, #ffb020, #ff3b30); }
+
+.dyno-result { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.dyno-stamp {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: var(--green);
+  border: 1px solid rgba(46, 204, 113, .45);
+  background: rgba(46, 204, 113, .08);
+  border-radius: 20px;
+  padding: 4px 12px;
+  margin-bottom: 8px;
+  transform: rotate(-2deg);
+}
 
 .service {
   position: fixed; inset: 0; z-index: 65;

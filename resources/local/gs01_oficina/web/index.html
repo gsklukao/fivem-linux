@@ -9,11 +9,36 @@
 <body>
   <div id="dyno" class="dyno hidden">
     <div class="dyno-box">
-      <h2>DINAMOMETRO</h2>
-      <div class="dyno-rpm"><span id="dyno-rpm">0</span> <small>rpm</small></div>
+      <div class="dyno-top">
+        <h2>DINAMÔMETRO</h2>
+        <span class="tag" id="dyno-cost">—</span>
+      </div>
+
+      <div class="dyno-stage">
+        <svg class="dyno-gauge" viewBox="0 0 260 152" aria-hidden="true">
+          <path class="gauge-track" d="M30 135 A 100 100 0 0 1 230 135"></path>
+          <path id="dyno-gauge-fill" class="gauge-fill" d="M30 135 A 100 100 0 0 1 230 135"></path>
+          <g id="dyno-needle"><line x1="130" y1="135" x2="130" y2="54"></line></g>
+          <circle class="gauge-hub" cx="130" cy="135" r="7"></circle>
+          <text class="gauge-label" x="22" y="151">0</text>
+          <text class="gauge-label mid" x="130" y="24">4k</text>
+          <text class="gauge-label" x="224" y="151">8k</text>
+        </svg>
+
+        <div class="dyno-readout">
+          <div class="dyno-rpm"><span id="dyno-rpm">0</span> <small>rpm</small></div>
+          <div class="dyno-hp"><b id="dyno-hp">0</b> <small>hp</small></div>
+        </div>
+      </div>
+
       <div class="dyno-bar"><i id="dyno-bar"></i></div>
-      <canvas id="dyno-curve" width="720" height="230"></canvas>
+      <canvas id="dyno-curve" width="720" height="210"></canvas>
       <div id="dyno-peak" class="sub">—</div>
+
+      <div id="dyno-result" class="dyno-result hidden">
+        <div class="dyno-stamp">APROVADO</div>
+        <div id="dyno-delta" class="sub">—</div>
+      </div>
     </div>
   </div>
 
@@ -67,8 +92,9 @@
             <div id="bars" class="bars"></div>
           </div>
           <div class="card">
-            <h3>Curva de potência (simulada)</h3>
-            <canvas id="dyno" width="560" height="250"></canvas>
+            <h3>Curva de potência medida</h3>
+            <canvas id="dyno-chart" width="560" height="250"></canvas>
+            <p id="dyno-meta" class="sub">Sem medição — rode o dinamômetro.</p>
           </div>
         </section>
 
@@ -173,6 +199,7 @@
       </main>
     </div>
   </div>
+  <script src="audio.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

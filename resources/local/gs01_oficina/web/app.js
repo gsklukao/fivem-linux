@@ -47,7 +47,8 @@ function renderBadges(d) {
     { text: `Motor ${wear.engine}%`, cls: wear.engine >= 20 ? "warn" : "ok" },
     { text: `Lataria ${wear.body}%`, cls: wear.body >= 30 ? "warn" : "" },
     { text: `Combustível ${wear.fuel}%`, cls: wear.fuel < 25 ? "bad" : "" },
-    { text: `Banco ${brl(d.money)}`, cls: "" },
+    { text: `Dinheiro ${brl(d.moneyCash == null ? d.money : d.moneyCash)}`, cls: "" },
+    { text: `Banco ${brl(d.moneyBank == null ? d.money : d.moneyBank)}`, cls: "" },
     ...(d.dyno && d.dyno.hp ? [{ text: `Dyno ${d.dyno.hp} hp`, cls: "ok" }] : []),
     ...(d.classTarget ? [{ text: `Alvo ${d.classTarget.label} ${d.classTarget.min}–${d.classTarget.max}s`, cls: "" }] : []),
   ];
@@ -59,12 +60,17 @@ function renderBadges(d) {
 
 function renderStats(d) {
   const s = d.specs;
+  const power = s.powerMeasured != null ? s.powerMeasured : s.power;
+  const powerSub = s.powerMeasured != null
+    ? `medida no dinamômetro${d.dyno && d.dyno.rpm ? ` @ ${d.dyno.rpm} rpm` : ""}`
+    : "estimada de tabela (sem dyno)";
+  const etSub = s.etReal ? "melhor tempo real na arrancada" : "estimado (sem corrida registrada)";
   const cards = [
-    ["Potência", `${s.power} hp`, "estimada"],
+    ["Potência", `${power} hp`, powerSub],
     ["Peso", `${s.weight} kg`, "com redução"],
-    ["Relação", `${fmt(s.pwr, 1)} hp/t`, "potência/peso"],
-    ["ET estimado", `${fmt(s.et, 2)} s`, "1/4 milha"],
-    ["Trap", `${s.trap} km/h`, "velocidade final"],
+    ["Relação", `${fmt(s.pwr, 1)} hp/t`, s.powerMeasured != null ? "medida/peso" : "potência/peso"],
+    ["ET", `${fmt(s.et, 2)} s`, etSub],
+    ["Trap", `${s.trap} km/h`, s.etReal ? "estimado pela potência" : "velocidade final (estimada)"],
   ];
 
   $("#stats").innerHTML = cards.map(([title, big, sub]) => `
@@ -94,8 +100,8 @@ function renderBars(d) {
 }
 
 function drawDyno(dyno) {
-  const canvas = $("#dyno");
-  if (!canvas) return;
+  const canvas = $("#dyno-chart");
+  if (!canvas || typeof canvas.getContext !== "function") return;
 
   const ctx = canvas.getContext("2d");
   const W = canvas.width;
@@ -105,6 +111,13 @@ function drawDyno(dyno) {
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#07090d";
   ctx.fillRect(0, 0, W, H);
+
+  if (!Array.isArray(dyno) || dyno.length < 2) {
+    ctx.fillStyle = "#8b93a7";
+    ctx.font = "12px Segoe UI";
+    ctx.fillText("Sem curva: rode o dinamometro para gerar.", m, H / 2);
+    return;
+  }
 
   const minRpm = dyno[0].rpm;
   const maxRpm = dyno[dyno.length - 1].rpm;
@@ -158,6 +171,21 @@ function drawDyno(dyno) {
   ctx.fillText(`${peak.hp} hp @ ${peak.rpm} rpm`, px - 40, py - 12);
 }
 
+function renderDynoMeta(d) {
+  const el = $("#dyno-meta");
+  if (!el) return;
+
+  const hit = d && d.dyno;
+  if (!hit || hit.hp == null) {
+    el.textContent = "Sem medição — rode o dinamômetro para gerar a curva real.";
+    return;
+  }
+
+  const at = hit.at ? String(hit.at).replace("T", " ").slice(0, 16) : "data desconhecida";
+  const delta = hit.prevHp != null ? ` · ${hit.hp - hit.prevHp >= 0 ? "+" : ""}${hit.hp - hit.prevHp} hp vs. anterior` : "";
+  el.textContent = `Medido em ${at}: ${hit.hp} hp @ ${hit.rpm} rpm${delta}`;
+}
+
 function renderInjection(d) {
   const current = d.injection.current;
   const options = d.injection.options || [];
@@ -179,30 +207,71 @@ function renderInjection(d) {
 }
 
 let dynoRaf = null;
+let dynoHideTimer = null;
+let dynoRunning = false;
+let dynoRun = null;
 
-function drawDynoCurve(canvas, d) {
+const DYNO_MAX_RPM = 8000;
+
+/* A mesma curva do client (client/dyno.lua) para o ponteiro e o som ficarem
+   casados com o RPM aplicado no veiculo: varredura so de subida + limitador. */
+function dynoRpmAt(t, peak, maxRpm) {
+  const top = Math.min(peak * 1.02, maxRpm);
+
+  if (t < 0.82) {
+    const x = t / 0.82;
+    const e = x * x * (3 - 2 * x);
+    return 1000 + (top - 1000) * e;
+  }
+
+  const bob = Math.sin((t - 0.82) * 62);
+  return Math.min(peak * 1.03, maxRpm) - 150 + bob * 110;
+}
+
+function dynoHpAt(curve, rpm) {
+  if (!Array.isArray(curve) || curve.length === 0) return 0;
+
+  let prev = curve[0];
+  for (const p of curve) {
+    if (p.rpm >= rpm) {
+      if (p.rpm === prev.rpm) return p.hp;
+      const f = (rpm - prev.rpm) / (p.rpm - prev.rpm);
+      return prev.hp + (p.hp - prev.hp) * f;
+    }
+    prev = p;
+  }
+
+  return prev.hp;
+}
+
+function fallbackDynoCurve(hp) {
+  const out = [];
+  for (let rpm = 1000; rpm <= 7500; rpm += 250) {
+    const x = (rpm - 1000) / 6500;
+    const curve = 0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, x * 0.95));
+    out.push({ rpm, hp: Math.max(6, hp * Math.max(0.25, curve)) });
+  }
+  return out;
+}
+
+function drawDynoRun(canvas, curve, rpm, maxRpm) {
+  if (!canvas || typeof canvas.getContext !== "function") return;
+
   const ctx = canvas.getContext("2d");
   const W = canvas.width;
   const H = canvas.height;
-  const m = 44;
+  const m = 40;
+  const maxHp = Math.max(...curve.map((p) => p.hp)) * 1.12 || 1;
+
+  const xOf = (v) => m + ((v - 1000) / (maxRpm - 1000)) * (W - m * 2);
+  const yOf = (hp) => H - m - (hp / maxHp) * (H - m * 2);
 
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#07090d";
   ctx.fillRect(0, 0, W, H);
 
-  const points = [];
-  for (let rpm = 1000; rpm <= 7500; rpm += 250) {
-    const x = (rpm - 1000) / 6500;
-    const curve = 0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, x * 0.95));
-    points.push({ rpm, hp: Math.max(6, d.hp * Math.max(0.25, curve)) });
-  }
-
-  const maxHp = Math.max(...points.map((p) => p.hp)) * 1.12;
-  const xOf = (rpm) => m + ((rpm - 1000) / 6500) * (W - m * 2);
-  const yOf = (hp) => H - m - (hp / maxHp) * (H - m * 2);
-
-  ctx.strokeStyle = "#1d2430";
-  ctx.fillStyle = "#8b93a7";
+  ctx.strokeStyle = "#161d28";
+  ctx.fillStyle = "#6d7688";
   ctx.font = "10px Segoe UI";
 
   for (let i = 0; i <= 4; i++) {
@@ -215,55 +284,173 @@ function drawDynoCurve(canvas, d) {
   }
 
   for (let i = 0; i <= 4; i++) {
-    const rpm = 1000 + (i / 4) * 6500;
-    ctx.fillText(`${Math.round(rpm / 1000)}k`, xOf(rpm) - 8, H - m + 16);
+    const v = 1000 + (i / 4) * (maxRpm - 1000);
+    ctx.fillText(`${Math.round(v / 1000)}k`, xOf(v) - 8, H - m + 16);
   }
 
+  /* curva completa, apagada */
   ctx.beginPath();
-  points.forEach((p, i) => {
+  curve.forEach((p, i) => {
     const x = xOf(p.rpm);
     const y = yOf(p.hp);
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
-  ctx.strokeStyle = "#ff3b30";
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#2a3242";
+  ctx.lineWidth = 1.5;
   ctx.stroke();
+
+  /* trecho ja varrido */
+  const done = curve.filter((p) => p.rpm <= rpm);
+  if (done.length > 1) {
+    ctx.beginPath();
+    done.forEach((p, i) => {
+      const x = xOf(p.rpm);
+      const y = yOf(p.hp);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = "#ff3b30";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
   ctx.lineWidth = 1;
 
-  const px = xOf(d.rpm);
-  const py = yOf(d.hp);
+  /* rpm atual */
+  const cx = xOf(rpm);
+  ctx.strokeStyle = "rgba(255, 176, 32, .35)";
+  ctx.beginPath();
+  ctx.moveTo(cx, m);
+  ctx.lineTo(cx, H - m);
+  ctx.stroke();
+
   ctx.fillStyle = "#ffb020";
   ctx.beginPath();
-  ctx.arc(px, py, 4, 0, Math.PI * 2);
+  ctx.arc(cx, yOf(dynoHpAt(curve, rpm)), 4, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function setDynoGauge(frac) {
+  const pct = Math.max(0, Math.min(1, frac));
+  const needle = $("#dyno-needle");
+  const fill = $("#dyno-gauge-fill");
+
+  if (needle) needle.setAttribute("transform", `rotate(${-90 + 180 * pct} 130 135)`);
+  if (fill) fill.style.strokeDashoffset = String(314.16 * (1 - pct));
+}
+
+function dynoAudio() {
+  return window.srv1Audio || null;
 }
 
 function showDyno(d) {
   const el = $("#dyno");
   if (!el) return;
 
-  el.classList.remove("hidden");
-  $("#dyno-peak").textContent = `${d.hp} hp @ ${d.rpm} rpm`;
-  drawDynoCurve($("#dyno-curve"), d);
+  const peak = Number(d.rpm) || 4250;
+  const maxRpm = Number(d.maxRpm) || DYNO_MAX_RPM;
+  const duration = Math.max(1500, Number(d.duration) || 8000);
+  const hp = Number(d.hp) || 0;
+  const volume = Math.max(0, Math.min(1, d.volume == null ? 0.55 : Number(d.volume)));
+  const curve = Array.isArray(d.curve) && d.curve.length >= 2 ? d.curve : fallbackDynoCurve(hp);
 
-  const duration = d.duration || 8000;
-  const start = performance.now();
+  if (dynoHideTimer) clearTimeout(dynoHideTimer);
+  dynoHideTimer = null;
+
+  el.classList.remove("hidden");
+  $("#dyno-result").classList.add("hidden");
+  $("#dyno-cost").textContent = d.cost ? brl(d.cost) : "—";
+  $("#dyno-peak").textContent = "medindo…";
+  $("#dyno-delta").textContent = "";
+  setDynoGauge(0);
+
+  const run = { curve, peak, maxRpm, hp, volume, started: performance.now() };
+  dynoRun = run;
+  dynoRunning = true;
+
+  const audio = dynoAudio();
+  if (audio) {
+    audio.play("dyno_beep", { volume: Math.min(1, volume * 1.1) });
+    audio.play("dyno_roll", { loop: true, volume: volume * 0.2 });
+  }
+
+  let limited = false;
 
   const loop = (now) => {
-    const t = Math.min(1, (now - start) / duration);
-    const rpm = 1000 + Math.sin(t * Math.PI) * 6500;
+    const t = Math.min(1, (now - run.started) / duration);
+    const rpm = dynoRpmAt(t, peak, maxRpm);
+    const frac = Math.max(0, Math.min(1, (rpm - 1000) / (maxRpm - 1000)));
+
+    setDynoGauge(frac);
     $("#dyno-rpm").textContent = String(Math.round(rpm));
-    $("#dyno-bar").style.width = `${((rpm - 1000) / 6500) * 100}%`;
+    $("#dyno-hp").textContent = String(Math.round(dynoHpAt(curve, rpm)));
+    $("#dyno-bar").style.width = `${frac * 100}%`;
+    drawDynoRun($("#dyno-curve"), curve, rpm, maxRpm);
+
+    if (audio) {
+      const roll = audio.get("dyno_roll");
+      if (roll) {
+        roll.volume = volume * (0.18 + frac * 0.5);
+        roll.playbackRate = 0.85 + frac * 0.55;
+      }
+    }
+
+    if (!limited && t >= 0.82) {
+      limited = true;
+      if (audio) audio.play("dyno_limit", { volume: Math.min(1, volume * 1.1) });
+    }
+
     if (t < 1) dynoRaf = requestAnimationFrame(loop);
+    else finishDyno(d);
   };
 
+  if (dynoRaf) cancelAnimationFrame(dynoRaf);
   dynoRaf = requestAnimationFrame(loop);
+}
+
+function finishDyno(d) {
+  if (!dynoRunning) return;
+  dynoRunning = false;
+
+  if (dynoRaf) cancelAnimationFrame(dynoRaf);
+  dynoRaf = null;
+
+  const run = dynoRun || {};
+  const hp = Math.round(Number((d && d.hp) != null ? d.hp : run.hp) || 0);
+  const peak = Number((d && d.rpm) || run.peak) || 0;
+  const prev = d && d.prevHp != null ? Number(d.prevHp) : null;
+  const volume = run.volume == null ? 0.55 : run.volume;
+
+  const audio = dynoAudio();
+  if (audio) {
+    audio.stop("dyno_roll");
+    audio.play("dyno_end", { volume });
+  }
+
+  setDynoGauge(1);
+  $("#dyno-peak").textContent = `${hp} hp @ ${peak} rpm`;
+  $("#dyno-delta").textContent = prev
+    ? `${hp - prev >= 0 ? "+" : ""}${hp - prev} hp vs. última medição (${prev} hp)`
+    : "primeira medição desse carro";
+  $("#dyno-result").classList.remove("hidden");
+
+  if (dynoHideTimer) clearTimeout(dynoHideTimer);
+  dynoHideTimer = setTimeout(hideDyno, 6500);
 }
 
 function hideDyno() {
   if (dynoRaf) cancelAnimationFrame(dynoRaf);
   dynoRaf = null;
+  dynoRunning = false;
+  dynoRun = null;
+
+  if (dynoHideTimer) clearTimeout(dynoHideTimer);
+  dynoHideTimer = null;
+
+  const audio = dynoAudio();
+  if (audio) audio.stopAll();
+
   const el = $("#dyno");
   if (el) el.classList.add("hidden");
 }
@@ -540,7 +727,8 @@ function render(d) {
   renderShop(d);
   renderStats(d);
   renderBars(d);
-  drawDyno(d.dyno || []);
+  drawDyno(d.dynoCurve || []);
+  renderDynoMeta(d);
   renderInjection(d);
   renderParts(d);
   renderStock(d);
@@ -779,6 +967,12 @@ window.addEventListener("message", (ev) => {
   if (data.type === "close") {
     $("#app").classList.add("hidden");
   }
+
+  /* overlays que rodam com o painel fechado (dinamometro e servicos) */
+  if (data.type === "dynoStart") showDyno(data);
+  if (data.type === "dynoEnd") finishDyno(data);
+  if (data.type === "serviceStart") showService(data.label, data.duration);
+  if (data.type === "serviceEnd") hideService();
 });
 
 /* preview fora do jogo: index.html?mock=1 */
@@ -872,7 +1066,7 @@ window.addEventListener("message", (ev) => {
       { text: "Sem turbo: o ganho de potência é o maior salto por custo nessa faixa.", level: "info" },
       { text: "Mapa de injeção Corrida rende mais potência, mas aquece e desgasta mais.", level: "info" },
     ],
-    dyno,
+    dynoCurve: dyno,
   };
 
   document.getElementById("app").classList.remove("hidden");
