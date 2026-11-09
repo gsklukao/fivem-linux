@@ -19,7 +19,7 @@ end
 local function clear(shopId)
     for _, obj in ipairs(objects[shopId] or {}) do
         if DoesEntityExist(obj) then
-            pcall(function() ox_target:removeLocalEntity(obj) end)
+            pcall(function() exports.ox_target:removeLocalEntity(obj) end)
             DeleteEntity(obj)
         end
     end
@@ -53,7 +53,7 @@ local function spawnProps(shopId, data)
 
                 if data.mine then
                     local propId = tonumber(row.id)
-                    ox_target:addLocalEntity(obj, {
+                    exports.ox_target:addLocalEntity(obj, {
                         {
                             name = 'oficina_prop_' .. tostring(propId),
                             label = 'Remover prop (50%)',

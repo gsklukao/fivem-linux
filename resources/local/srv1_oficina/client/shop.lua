@@ -26,7 +26,7 @@ local function spawnNpc(cfg)
     SetEntityInvincible(ped, true)
     SetBlockingOfNonTemporaryEvents(ped, true)
 
-    ox_target:addLocalEntity(ped, {
+    exports.ox_target:addLocalEntity(ped, {
         {
             name = 'oficina_' .. cfg.id,
             label = 'Abrir painel da oficina',
@@ -56,7 +56,7 @@ end
 local function despawnNpc(id)
     local ped = spawned[id]
     if ped and DoesEntityExist(ped) then
-        pcall(function() ox_target:removeLocalEntity(ped) end)
+        pcall(function() exports.ox_target:removeLocalEntity(ped) end)
         DeleteEntity(ped)
     end
     spawned[id] = nil

@@ -55,7 +55,7 @@ local function spawnOffice(cfg, status)
     end
 
     if monitor and status and status.mine then
-        ox_target:addLocalEntity(monitor, {
+        exports.ox_target:addLocalEntity(monitor, {
             {
                 name = 'oficina_office_' .. cfg.id,
                 label = 'Painel do dono',
@@ -81,7 +81,7 @@ local function despawnOffice(id)
 
     for _, obj in ipairs(list) do
         if DoesEntityExist(obj) then
-            pcall(function() ox_target:removeLocalEntity(obj) end)
+            pcall(function() exports.ox_target:removeLocalEntity(obj) end)
             DeleteEntity(obj)
         end
     end
