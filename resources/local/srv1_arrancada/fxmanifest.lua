@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_arrancada'
 author 'servidor-de-teste'
 description 'Arrancada + mapa do evento (pistas, props, peds, blips) num resource so'
-version '0.13.0'
+version '0.13.1'
 license 'MIT'
 
 ui_page 'web/index.html'
