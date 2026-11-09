@@ -88,6 +88,7 @@ export function ingestProject(db, { scope = 'fivem' } = {}) {
     else if (rel.startsWith('templates/')) kind = 'config';
     else if (rel === 'compactor') kind = 'history';
     else if (rel.startsWith('docs/')) kind = 'doc';
+    else if (rel.startsWith('resources/')) kind = rel.endsWith('.lua') ? 'code' : 'doc';
 
     try {
       const text = fs.readFileSync(file, 'utf8');
