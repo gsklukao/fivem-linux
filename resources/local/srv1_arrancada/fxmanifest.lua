@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_arrancada'
 author 'servidor-de-teste'
 description 'Arrancada + mapa do evento (pistas, props, peds, blips) num resource so'
-version '0.11.1'
+version '0.12.0'
 license 'MIT'
 
 ui_page 'web/index.html'
@@ -19,6 +19,8 @@ files {
     'web/assets/flag.svg',
     'web/assets/car.svg',
     'web/assets/trophy.svg',
+    'web/assets/clock.svg',
+    'web/assets/chip.svg',
     'web/map/index.html',
     'web/map/style.css',
     'web/map/app.js',
@@ -42,6 +44,7 @@ client_scripts {
     'client/builder.lua',
     'client/blips.lua',
     'client/markers.lua',
+    'client/points.lua',
     'client/commands.lua',
     'client/main.lua',
     'client/panel.lua',
@@ -58,6 +61,7 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'shared/pay.lua',
     'server/maps.lua',
+    'server/points.lua',
     'server/state.lua',
     'server/npcs.lua',
     'server/db.lua',

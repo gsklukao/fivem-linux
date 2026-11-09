@@ -17,7 +17,7 @@ end
 -- Colisao do terreno precisa estar carregada antes de achar o chao. Sem isso
 -- PlaceObjectOnGroundProperly falha e o NPC fica no z do config, flutuando.
 local function groundAt(x, y, z)
-    local found, gz = GetGroundZFor3dCoord(x, y, z + 60.0, false)
+    local found, gz = GetGroundZFor_3dCoord(x, y, z + 60.0, false)
     if found and gz and gz > -100.0 then return gz end
     return nil
 end
@@ -246,6 +246,17 @@ end
 
 local function replaceList(list)
     if type(list) ~= 'table' then return end
+
+    -- Presets do config desligados: so sobram NPCs que o staff criou/moveu
+    -- (source 'added'/'override') e os que ele restaurou explicitamente.
+    if not (Arrancada.presets and Arrancada.presets.npcs) then
+        local kept = {}
+        for _, npc in ipairs(list) do
+            if npc.source ~= 'config' then kept[#kept + 1] = npc end
+        end
+        list = kept
+    end
+
     npcs = list
     local ids = {}
     for id in pairs(spawned) do ids[#ids + 1] = id end

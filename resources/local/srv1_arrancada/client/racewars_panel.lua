@@ -203,12 +203,15 @@ end)
 RegisterNUICallback('racewars:here', function(_, cb)
     local ped = PlayerPedId()
     local coords = GetEntityCoords(ped)
-    local height = GetEntityHeightAboveGround(ped) or 0.0
-    cb({
-        ok = true,
-        x = coords.x, y = coords.y, z = coords.z - height,
-        heading = GetEntityHeading(ped),
-    })
+    local x, y, z = coords.x, coords.y, coords.z
+
+    -- Chao real sob o personagem (dentro do render); sem colisao, mantem o z.
+    local found, gz = GetGroundZFor_3dCoord(x, y, z + 2.5, false)
+    if found and gz and gz > -100.0 and math.abs(gz - z) < 50.0 then
+        z = gz + 0.05
+    end
+
+    cb({ ok = true, x = x, y = y, z = z, heading = GetEntityHeading(ped) })
 end)
 
 RegisterNUICallback('racewars:teleport', function(data, cb)

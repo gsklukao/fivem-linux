@@ -11,7 +11,7 @@ Racewars.defaults = {
     adminAce = (Arrancada.permissions and Arrancada.permissions.staff) or 'srv1.arrancada',
 
     settings = {
-        enabled = true,
+        enabled = false, -- preset desligado: staff liga na aba Ajustes do editor
         spawnProps = true,
         spawnPeds = true,
         spawnVehicles = true,

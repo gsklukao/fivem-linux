@@ -71,6 +71,18 @@ Arrancada = {
         { id = 'sandy_panel', track = 'sandy', d = -58.0, l = 12.0, face = 180.0 },
     },
 
+    -- Presets automaticos do mundo. Tudo desligado por padrao: o staff cria
+    -- NPCs, blips, marcadores e props pelo painel (/arr), na posicao que quiser.
+    -- O sistema de corrida em si nao depende de nenhum destes presets.
+    presets = {
+        npcs = false,     -- NPCs de operacao do config
+        panels = false,   -- posto (mesa + monitor) que abre o painel
+        markers = false,  -- marcadores de pista do config (largada/chegada/frenagem)
+        blips = false,    -- blip de pista sem posicao salva em data/blips.json
+        props = false,    -- props de pista (gates/edges/extras) no start
+        racewars = false, -- props/peds/veiculos do mapa do evento no start
+    },
+
     permissions = {
         staff = 'srv1.arrancada',
     },

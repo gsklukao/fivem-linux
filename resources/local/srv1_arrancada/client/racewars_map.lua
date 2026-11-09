@@ -197,7 +197,7 @@ local function spawnPed(def)
     RequestCollisionAtCoord(def.x, def.y, def.z)
 
     local ground
-    local found, gz = GetGroundZFor3dCoord(def.x, def.y, def.z + 60.0, false)
+    local found, gz = GetGroundZFor_3dCoord(def.x, def.y, def.z + 60.0, false)
     if found and gz and gz > -100.0 then ground = gz end
 
     local entity = CreatePed(4, hash, def.x, def.y, ground or def.z, def.heading or 0.0, false, false)
@@ -404,7 +404,7 @@ CreateThread(function()
             local def = index[highlight.kind] and index[highlight.kind][highlight.uid]
             if def then
                 DrawMarker(1, def.x, def.y, def.z - 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                    1.5, 1.5, 2.5, 255, 130, 20, 120, false, true, 2, nil, nil, false)
+                    1.5, 1.5, 2.5, 255, 130, 20, 120, false, true, 2, false, nil, nil, false)
             end
             Wait(0)
         else
