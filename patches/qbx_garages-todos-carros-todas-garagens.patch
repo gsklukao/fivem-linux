@@ -1,0 +1,223 @@
+servidor-de-teste - qbx_garages: todos os carros em todas as garagens + blip em todas
+resource: Qbox-project/qbx_garages (config/server.lua)
+
+Pedido do dono: a garagem deve mostrar todos os carros em qualquer garagem
+(skipGarageCheck = true) e todas as garagens devem aparecer no mapa (blip
+nos accessPoints que nao tinham, hoje so as de job/gang). Nao mexe em codigo,
+so no config.
+
+----------------------------------------------------------------------------
+--- a/config/server.lua
++++ b/config/server.lua
+@@ -41,6 +41,7 @@
+         motelgarage = {
+             label = 'Motel Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -56,6 +57,7 @@
+         sapcounsel = {
+             label = 'San Andreas Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -71,6 +73,7 @@
+         spanishave = {
+             label = 'Spanish Ave Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -101,6 +104,7 @@
+         littleseoul = {
+             label = 'Little Seoul Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -116,6 +120,7 @@
+         lagunapi = {
+             label = 'Laguna Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -131,6 +136,7 @@
+         airportp = {
+             label = 'Airport Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -146,6 +152,7 @@
+         beachp = {
+             label = 'Beach Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -161,6 +168,7 @@
+         themotorhotel = {
+             label = 'The Motor Hotel Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -176,6 +184,7 @@
+         liqourparking = {
+             label = 'Liqour Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -191,6 +200,7 @@
+         shoreparking = {
+             label = 'Shore Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -206,6 +216,7 @@
+         haanparking = {
+             label = 'Bell Farms Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -221,6 +232,7 @@
+         dumbogarage = {
+             label = 'Dumbo Private Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -236,6 +248,7 @@
+         pillboxgarage = {
+             label = 'Pillbox Garage Parking',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -251,6 +264,7 @@
+         intairport = {
+             label = 'Airport Hangar',
+             vehicleType = VehicleType.AIR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -266,6 +280,7 @@
+         higginsheli = {
+             label = 'Higgins Helitours',
+             vehicleType = VehicleType.AIR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -281,6 +296,7 @@
+         airsshores = {
+             label = 'Sandy Shores Hangar',
+             vehicleType = VehicleType.AIR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -296,6 +312,7 @@
+         lsymc = {
+             label = 'LSYMC Boathouse',
+             vehicleType = VehicleType.SEA,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -311,6 +328,7 @@
+         paleto = {
+             label = 'Paleto Boathouse',
+             vehicleType = VehicleType.SEA,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -326,6 +344,7 @@
+         millars = {
+             label = 'Millars Boathouse',
+             vehicleType = VehicleType.SEA,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             accessPoints = {
+                 {
+                     blip = {
+@@ -343,9 +362,11 @@
+         police = {
+             label = 'Police',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             groups = 'police',
+             accessPoints = {
+                 {
++                    blip = { name = 'Police', sprite = 357, color = 3 }, -- servidor-de-teste: garagem visivel no mapa
+                     coords = vec4(454.6, -1017.4, 28.4, 0),
+                     spawn = vec4(438.4, -1018.3, 27.7, 90.0),
+                 }
+@@ -356,9 +377,11 @@
+         ballas = {
+             label = 'Ballas',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             groups = 'ballas',
+             accessPoints = {
+                 {
++                    blip = { name = 'Ballas', sprite = 357, color = 3 }, -- servidor-de-teste: garagem visivel no mapa
+                     coords = vec4(98.50, -1954.49, 20.84, 0),
+                     spawn = vec4(98.50, -1954.49, 20.75, 335.73),
+                 }
+@@ -367,9 +390,11 @@
+         families = {
+             label = 'La Familia',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             groups = 'families',
+             accessPoints = {
+                 {
++                    blip = { name = 'La Familia', sprite = 357, color = 3 }, -- servidor-de-teste: garagem visivel no mapa
+                     coords = vec4(-811.65, 187.49, 72.48, 0),
+                     spawn = vec4(-818.43, 184.97, 72.28, 107.85),
+                 }
+@@ -378,9 +403,11 @@
+         lostmc = {
+             label = 'Lost MC',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             groups = 'lostmc',
+             accessPoints = {
+                 {
++                    blip = { name = 'Lost MC', sprite = 357, color = 3 }, -- servidor-de-teste: garagem visivel no mapa
+                     coords = vec4(957.25, -129.63, 74.39, 0),
+                     spawn = vec4(957.25, -129.63, 74.39, 199.21),
+                 }
+@@ -389,9 +416,11 @@
+         cartel = {
+             label = 'Cartel',
+             vehicleType = VehicleType.CAR,
++            skipGarageCheck = true, -- servidor-de-teste: todos os carros em todas as garagens
+             groups = 'cartel',
+             accessPoints = {
+                 {
++                    blip = { name = 'Cartel', sprite = 357, color = 3 }, -- servidor-de-teste: garagem visivel no mapa
+                     coords = vec4(1407.18, 1118.04, 114.84, 0),
+                     spawn = vec4(1407.18, 1118.04, 114.84, 88.34),
+                 }
