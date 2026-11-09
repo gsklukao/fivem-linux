@@ -3,9 +3,15 @@
 
 local spawned = {}
 
+local function groundAt(x, y, z)
+    local found, gz = GetGroundZFor3dCoord(x, y, z + 60.0, false)
+    if found and gz and gz > -100.0 then return gz end
+    return nil
+end
+
 local function pointOf(cfg)
     local ok, p = pcall(function()
-        return exports.srv1_arrancada_maps:getPoint(cfg.track, cfg.d, cfg.l)
+        return Geometry.trackPoint(cfg.track, cfg.d, cfg.l)
     end)
     if not ok or not p then return nil end
     return p
@@ -13,7 +19,7 @@ end
 
 local function headingOf(cfg)
     local ok, rot = pcall(function()
-        return exports.srv1_arrancada_maps:getRotation(cfg.track)
+        return Geometry.rotation(Tracks[cfg.track] or { bearing = 0.0 })
     end)
     if not ok or not rot then rot = 0.0 end
     return (rot + (cfg.face or 0.0)) % 360.0
@@ -35,6 +41,17 @@ local function loadModel(model)
 end
 
 local function spawn(cfg, p)
+    local ground = groundAt(p.x, p.y, p.z)
+    if not ground then return end
+
+    RequestCollisionAtCoord(p.x, p.y, ground)
+    local deadline = GetGameTimer() + 2000
+    while not HasCollisionLoadedAroundEntity(PlayerPedId()) and GetGameTimer() < deadline do
+        Wait(50)
+    end
+
+    p = { x = p.x, y = p.y, z = ground }
+
     local tableHash = loadModel('prop_table_04')
     local monitorHash = loadModel('prop_monitor_01a')
     if not monitorHash then return end
@@ -68,7 +85,7 @@ local function spawn(cfg, p)
     FreezeEntityPosition(monitor, true)
     SetEntityAsMissionEntity(monitor, true, true)
 
-    ox_target:addLocalEntity(monitor, {
+    exports.ox_target:addLocalEntity(monitor, {
         {
             name = 'arr_panel_' .. cfg.id,
             label = 'Abrir painel da arrancada',
@@ -87,7 +104,7 @@ local function despawn(id)
     if not entry then return end
 
     if entry.monitor and DoesEntityExist(entry.monitor) then
-        pcall(function() ox_target:removeLocalEntity(entry.monitor) end)
+        pcall(function() exports.ox_target:removeLocalEntity(entry.monitor) end)
         DeleteEntity(entry.monitor)
     end
 
@@ -97,6 +114,14 @@ local function despawn(id)
 
     spawned[id] = nil
 end
+
+-- Pista recalibrada: mesa/monitor ficavam presos no ponto antigo ate o jogador
+-- sair do raio. Agora some na hora e o loop reconstroi no ponto novo.
+RegisterNetEvent('srv1_arrancada:calibrationChanged', function()
+    local ids = {}
+    for id in pairs(spawned) do ids[#ids + 1] = id end
+    for _, id in ipairs(ids) do despawn(id) end
+end)
 
 CreateThread(function()
     Wait(3500)

@@ -27,28 +27,8 @@ local function sortedIds()
     return ids
 end
 
-local function previewTrack(origin, bearing)
-    return {
-        id = 'preview',
-        label = 'Preview',
-        origin = origin,
-        bearing = bearing,
-        distance = 402.34,
-        gates = {
-            { model = 'prop_barrier_work05', d = 0.0,    l = -9.0, rot = 90.0, collision = true },
-            { model = 'prop_barrier_work05', d = 0.0,    l = 9.0,  rot = 90.0, collision = true },
-            { model = 'prop_barrier_work05', d = 402.34, l = -9.0, rot = 90.0, collision = true },
-            { model = 'prop_barrier_work05', d = 402.34, l = 9.0,  rot = 90.0, collision = true },
-        },
-        edges = {
-            { model = 'prop_mp_cone_01', from = 6.0, to = 396.0, step = 12.0, l = 7.0, collision = false },
-        },
-        extras = {},
-    }
-end
-
 local function showHelp()
-    notify('Uso: /pista info | origem | rumo | testar | limpar | construir | salvar | tp <id>', 'inform')
+    notify('Uso: /pista info | origem | rumo | testar | limpar | construir | salvar | gravar <id> | tp <id>', 'inform')
 end
 
 local function showInfo()
@@ -77,15 +57,13 @@ end
 
 local function testPreview()
     CreateThread(function()
-        Builder.clear(true)
-
         local origin = pending.origin or GetEntityCoords(PlayerPedId())
         local bearing = pending.bearing
         if not bearing then
             bearing = (360.0 - GetEntityHeading(PlayerPedId())) % 360.0
         end
 
-        Builder.build(previewTrack(origin, bearing), { preview = true, silent = true })
+        Calibration.previewAt(origin, bearing)
         notify(('preview em %.1f, %.1f | rumo %.1f | 402 m'):format(origin.x, origin.y, bearing))
     end)
 end
@@ -103,7 +81,25 @@ local function saveBlock()
     print('        calibrated = true,')
     print('--------------------------------------------------------------------')
 
-    notify('bloco impresso no console (F8). Depois: restart srv1_arrancada_maps', 'success')
+    notify('bloco impresso no console (F8). Para persistir sem editar Lua: /pista gravar <id>', 'success')
+end
+
+-- Persiste a calibração no servidor (data/calibration.json) e reconstrói em
+-- todos os clientes. É o mesmo caminho do botão "Calibrar aqui" do painel.
+local function saveTrack(args)
+    local id = args[2]
+    local track = id and Tracks[id]
+
+    if not track then
+        notify('uso: /pista gravar lsia | sandy', 'error')
+        return
+    end
+
+    local origin, bearing = pending.origin, pending.bearing
+    if not origin then origin, bearing = Calibration.here() end
+
+    local ok, msg = Calibration.calibrateHere(id, origin, bearing)
+    notify(ok and msg or (msg or 'falhou'), ok and 'success' or 'error')
 end
 
 local function teleport(args)
@@ -154,6 +150,8 @@ RegisterCommand('pista', function(_, args)
         end)
     elseif sub == 'salvar' then
         saveBlock()
+    elseif sub == 'gravar' then
+        saveTrack(args)
     elseif sub == 'tp' then
         teleport(args)
     else
@@ -162,5 +160,5 @@ RegisterCommand('pista', function(_, args)
 end, false)
 
 TriggerEvent('chat:addSuggestion', '/pista', 'Ferramentas da pista de arrancada', {
-    { name = 'sub', help = 'info | origem | rumo | testar | limpar | construir | salvar | tp <id>' },
+    { name = 'sub', help = 'info | origem | rumo | testar | limpar | construir | salvar | gravar <id> | tp <id>' },
 })

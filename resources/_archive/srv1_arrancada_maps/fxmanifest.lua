@@ -5,7 +5,7 @@ lua54 'yes'
 name 'srv1_arrancada_maps'
 author 'servidor-de-teste'
 description 'Pistas de arrancada (LSIA/Sandy): props, blips, markers e calibracao'
-version '0.1.1'
+version '0.3.0'
 license 'MIT'
 
 shared_scripts {
@@ -15,6 +15,7 @@ shared_scripts {
 }
 
 client_scripts {
+    'client/calibration.lua',
     'client/builder.lua',
     'client/blips.lua',
     'client/markers.lua',

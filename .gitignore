@@ -44,8 +44,8 @@ kb/sources/
 
 # Pacotes de terceiro (binário de origem). A versão usada fica registrada em
 # /opt/fivem/packages/SHA256SUMS; o zip em si não precisa ir para o git.
-packages/*.zip
-packages/*.tar.gz
+packages/
+
 
 # ============================================================================
 # Ruído de ferramentas e temporários
@@ -73,3 +73,9 @@ Thumbs.db
 tmp/
 .tmp/
 *.tmp
+
+# estado de runtime (não versionar)
+resources/local/srv1_arrancada/data/calibration.json
+resources/local/srv1_arrancada/data/racewars.json
+resources/local/srv1_arrancada/data/npcs.json
+resources/local/srv1_galpoes/data/state.json

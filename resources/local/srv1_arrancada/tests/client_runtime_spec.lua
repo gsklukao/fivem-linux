@@ -49,12 +49,7 @@ HasModelLoaded = function() return true end
 SetModelAsNoLongerNeeded = function() end
 Wait = function() end
 
-exports = {
-    srv1_arrancada_maps = {
-        getPoint = function() return { x = 10.0, y = 20.0, z = 30.0 } end,
-        getRotation = function() return 90.0 end,
-    },
-}
+exports = {}
 
 ox_target = {
     addLocalEntity = function() end,
@@ -102,6 +97,8 @@ lib = {
 
 -- ---------------------------------------------------------------- carga
 dofile('config.lua')
+dofile('config/tracks.lua')
+dofile('shared/geometry.lua')
 dofile('client/main.lua')
 dofile('client/panel.lua')
 dofile('client/npc.lua')

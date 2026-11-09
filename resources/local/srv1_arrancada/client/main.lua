@@ -273,14 +273,14 @@ end)
 
 RegisterNetEvent('srv1_arrancada:tp', function(trackId, d, l)
     local ok, p = pcall(function()
-        return exports.srv1_arrancada_maps:getPoint(trackId, d, l)
+        return Geometry.trackPoint(trackId, d, l)
     end)
     if not ok or not p then
         notify('Nao consegui pegar a posicao da pista.', 'error')
         return
     end
 
-    local rot = exports.srv1_arrancada_maps:getRotation(trackId)
+    local rot = Geometry.rotation(Tracks[trackId] or { bearing = 0.0 })
     local ped = PlayerPedId()
     local veh = GetVehiclePedIsIn(ped, false)
     local ent = veh ~= 0 and veh or ped

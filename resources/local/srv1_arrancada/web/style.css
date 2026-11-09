@@ -21,19 +21,32 @@ html, body {
   overflow: hidden;
   font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--txt);
-  background: radial-gradient(1200px 700px at 70% -10%, rgba(255, 59, 48, .10), transparent 60%),
-              radial-gradient(900px 600px at 0% 110%, rgba(74, 163, 255, .08), transparent 55%),
-              rgba(4, 6, 10, .96);
+  /* O ui_page carrega no start do resource e fica por cima do jogo mesmo com
+   * #app hidden: qualquer cor aqui vira tela preta. O fundo do painel mora em
+   * .app, que so existe quando o painel esta aberto. */
+  background: transparent;
 }
 
 .hidden { display: none !important; }
 
 .app {
   display: grid;
-  grid-template-columns: 224px 1fr;
+  place-items: center;
   height: 100vh;
   padding: 18px;
+  background: radial-gradient(1200px 700px at 70% -10%, rgba(255, 59, 48, .10), transparent 60%),
+              radial-gradient(900px 600px at 0% 110%, rgba(74, 163, 255, .08), transparent 55%),
+              rgba(4, 6, 10, .96);
+}
+
+/* Painel centralizado: ocupa no maximo 1400x880 e sobra jogo nas bordas. */
+.shell {
+  display: grid;
+  grid-template-columns: 224px 1fr;
   gap: 18px;
+  width: min(1400px, 100%);
+  height: min(880px, calc(100vh - 36px));
+  min-height: 0;
 }
 
 /* ---------------------------------------------------------------- sidebar */
@@ -45,6 +58,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-height: 0;
 }
 
 .brand {
@@ -61,7 +75,7 @@ html, body {
 .brand-txt strong { font-size: 17px; letter-spacing: 2px; }
 .brand-txt span { font-size: 9px; color: var(--muted); letter-spacing: 2.4px; }
 
-.nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.nav { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; overflow-y: auto; }
 
 .nav-item {
   display: flex;
@@ -106,7 +120,7 @@ html, body {
 }
 
 /* ---------------------------------------------------------------- main */
-.main { display: flex; flex-direction: column; min-width: 0; }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 .head {
   display: flex;
@@ -381,6 +395,7 @@ select:focus, input:focus { border-color: #3a4458; }
   border-radius: 14px;
   padding: 20px;
 }
+.modal-card.wide { width: 560px; max-width: calc(100vw - 40px); }
 .modal-card h3 { font-size: 16px; margin-bottom: 8px; }
 .modal-card p { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
@@ -496,3 +511,16 @@ select:focus, input:focus { border-color: #3a4458; }
 
 td.win { color: var(--green); }
 td.lose { color: var(--red); }
+
+/* Editor completo do mapa do evento (iframe) */
+.map-frame { position: fixed; inset: 0; z-index: 80; background: #06070b; }
+.map-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+.map-frame.hidden { display: none; }
+.map-frame-close {
+  position: fixed; top: 12px; right: 14px; z-index: 81;
+  padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.18);
+  background: rgba(10,12,18,.9); color: #e7ecf5;
+  font: 600 12px/1 "Inter", system-ui, sans-serif;
+}
+.map-frame-close:hover { background: rgba(30,36,50,.95); }

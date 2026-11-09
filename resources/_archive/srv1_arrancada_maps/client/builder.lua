@@ -155,7 +155,13 @@ function Builder.buildAll()
 end
 
 CreateThread(function()
-    Wait(1000)
+    -- Espera a calibração persistida chegar (data/calibration.json) para não
+    -- construir o preset e reconstruir 1 s depois. Deadline: 5 s.
+    local deadline = GetGameTimer() + 5000
+    while not (Calibration and Calibration.ready) and GetGameTimer() < deadline do
+        Wait(50)
+    end
+    Wait(200)
     Builder.buildAll()
 end)
 

@@ -21,6 +21,16 @@ function DB.getOpenEvent()
     ]])
 end
 
+function DB.setEventFee(id, fee, prize)
+    return MySQL.update.await([[
+        UPDATE srv1_drag_events SET entry_fee = ?, prize_pool = ? WHERE id = ?
+    ]], { tonumber(fee) or 0, tonumber(prize) or 0, id })
+end
+
+function DB.markPrizePaid(id)
+    return MySQL.update.await('UPDATE srv1_drag_events SET prize_paid = 1 WHERE id = ?', { id })
+end
+
 function DB.setEventStatus(id, status)
     if status == 'running' then
         return MySQL.update.await(
@@ -37,15 +47,23 @@ function DB.setEventStatus(id, status)
     return MySQL.update.await('UPDATE srv1_drag_events SET status = ? WHERE id = ?', { status, id })
 end
 
-function DB.addEntry(eventId, citizenid, name, vehicle, plate)
+function DB.addEntry(eventId, citizenid, name, vehicle, plate, cashPaid, bankPaid)
     local ok, id = pcall(function()
-        return MySQL.insert.await(
-            'INSERT INTO srv1_drag_entries (event_id, citizenid, name, vehicle, plate) VALUES (?, ?, ?, ?, ?)',
-            { eventId, citizenid, name, vehicle, plate }
-        )
+        return MySQL.insert.await([[
+            INSERT INTO srv1_drag_entries
+                (event_id, citizenid, name, vehicle, plate, cash_paid, bank_paid)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ]], {
+            eventId, citizenid, name, vehicle, plate,
+            tonumber(cashPaid) or 0, tonumber(bankPaid) or 0,
+        })
     end)
     if not ok then return nil end
     return id
+end
+
+function DB.setEntryStatus(entryId, status)
+    return MySQL.update.await('UPDATE srv1_drag_entries SET status = ? WHERE id = ?', { status, entryId })
 end
 
 function DB.removeEntry(entryId)
@@ -84,6 +102,14 @@ function DB.finishRun(runId, d)
         d.winner, d.etA, d.etB, d.rtA, d.rtB, d.trapA, d.trapB,
         d.status or 'finished', runId,
     })
+end
+
+function DB.editRunResult(runId, d)
+    return MySQL.update.await([[
+        UPDATE srv1_drag_runs
+        SET winner = ?, et_a = ?, et_b = ?, status = ?
+        WHERE id = ?
+    ]], { d.winner, d.etA, d.etB, d.status or 'finished', runId })
 end
 
 function DB.abortRun(runId)
@@ -165,12 +191,16 @@ end
 
 -- ---------------------------------------------------------------- apostas
 
-function DB.addBet(eventId, runId, citizenid, name, lane, amount, odds)
+function DB.addBet(eventId, runId, citizenid, name, lane, amount, odds, cashPaid, bankPaid)
     local ok, id = pcall(function()
         return MySQL.insert.await([[
-            INSERT INTO srv1_drag_bets (event_id, run_id, citizenid, name, lane, amount, odds)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        ]], { eventId, runId, citizenid, name, lane, amount, odds })
+            INSERT INTO srv1_drag_bets
+                (event_id, run_id, citizenid, name, lane, amount, odds, cash_paid, bank_paid)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ]], {
+            eventId, runId, citizenid, name, lane, amount, odds,
+            tonumber(cashPaid) or 0, tonumber(bankPaid) or 0,
+        })
     end)
     if not ok then return nil end
     return id
@@ -222,6 +252,30 @@ function DB.claims(citizenid)
         SELECT id, payout FROM srv1_drag_bets
         WHERE citizenid = ? AND status = 'claim' AND payout IS NOT NULL
     ]], { citizenid })
+end
+
+function DB.addPrize(eventId, citizenid, name, place, amount, status)
+    return MySQL.insert.await([[
+        INSERT INTO srv1_drag_prizes (event_id, citizenid, name, place, amount, status, paid_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    ]], {
+        eventId, citizenid, name, place, amount, status or 'paid',
+        status == 'claim' and nil or os.date('%Y-%m-%d %H:%M:%S'),
+    })
+end
+
+function DB.prizeClaims(citizenid)
+    return MySQL.query.await([[
+        SELECT id, amount FROM srv1_drag_prizes
+        WHERE citizenid = ? AND status = 'claim'
+    ]], { citizenid })
+end
+
+function DB.payPrizeClaim(id)
+    return MySQL.update.await([[
+        UPDATE srv1_drag_prizes SET status = 'paid', paid_at = NOW()
+        WHERE id = ? AND status = 'claim'
+    ]], { id })
 end
 
 function DB.payClaim(id)

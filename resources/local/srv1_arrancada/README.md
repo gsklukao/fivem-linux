@@ -1,10 +1,11 @@
 # srv1_arrancada
 
 Núcleo da arrancada para Qbox: evento, inscrição, chave, árvore, medição de tempo, pontos e
-recordes. Versão **0.4.0**.
+recordes — **e também o mapa do evento** (pistas, props, peds, veículos, blips e textos 3D).
+Versão **0.11.0**.
 
-A pista (props, blips, markers) vem do [srv1_arrancada_maps](../srv1_arrancada_maps). Este
-resource cuida da corrida em si e do banco.
+Os antigos `srv1_arrancada_maps` e `srv1_racewars` foram fundidos aqui: um resource, um
+painel (`/arr`) e um ACE (`srv1.arrancada`).
 
 ## Instalação
 
@@ -12,10 +13,9 @@ resource cuida da corrida em si e do banco.
 scripts/install-local.sh srv1_arrancada
 ```
 
-No `server.cfg`, **depois** do mapa:
+No `server.cfg`:
 
 ```cfg
-ensure srv1_arrancada_maps
 ensure srv1_arrancada
 ```
 
@@ -38,7 +38,9 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 
 | Comando | Quem | O que faz |
 |---|---|---|
-| `/arr` | todos | abre o menu do piloto |
+| `/arr` | staff → painel completo · piloto → menu | staff abre o painel NUI (todas as abas, inclusive Mapa/Gestão); piloto recebe o menu de contexto |
+| `/arr menu` | todos | força o menu de contexto |
+| `/arr painel` | staff | abre o painel NUI |
 | `/arr info` | todos | estado do evento |
 | `/arr criar <pista> <modo> [classe]` | staff | cria evento |
 | `/arr abrir` / `fechar` | staff | controla inscrição |
@@ -46,6 +48,11 @@ Depende de `ox_lib`, `oxmysql`, `qbx_core`.
 | `/arr chamar` | staff | leva o par ao staging |
 | `/arr iniciar` | staff | dispara a bateria |
 | `/arr cancelar` | staff | aborta e devolve a bateria para a fila |
+| `/arr finalizar` | staff | encerra o evento e paga a premiação |
+| `/arr dq <id\|citizenid>` | staff | desclassifica e aplica W.O. nas pendentes |
+| `/arr resultado <bateria> <a\|b\|0> [etA] [etB]` | staff | corrige o resultado |
+| `/arr inscrever <id\|citizenid>` | staff | inscrição manual (sem taxa) |
+| `/arr taxa <inscricao> [premio]` | staff | define taxa e premiação |
 | `/arr chave` | staff | lista as baterias |
 | `/arr ranking` | todos | pontuação geral |
 | `/arr recordes [pista] [classe]` | todos | melhores tempos |
@@ -62,7 +69,18 @@ Permissão de staff: `add_ace group.admin srv1.arrancada allow`.
 - **Chave** — rodadas em colunas, vencedor destacado e ET de cada faixa.
 - **Ranking** e **Recordes** — pontos e melhores tempos.
 - **Apostas** — placeholder da próxima versão.
-- **Gestão** — criar evento, abrir/fechar inscrições, sortear, chamar, iniciar e cancelar.
+- **Gestão** — criar evento, abrir/fechar inscrições, sortear, chamar, iniciar,
+  cancelar, finalizar (paga o prêmio) e definir taxa de inscrição/premiação.
+- **Inscritos** — staff vê DQ por piloto e inscrição manual (ID ou citizenid).
+- **Chave** — staff corrige o vencedor de qualquer bateria (A/B/anular).
+- **Mapa** (staff) — editor numérico da largada (X/Y/Z e rumo, com nudge de 1 m / 5°),
+  salvar/usar minha posição, construir/limpar props, preview na posição atual,
+  teleportar para a largada e abrir o **editor completo** (props, peds, veículos,
+  blips e textos) dentro do mesmo painel. A calibração fica em
+  `data/calibration.json`; o editor completo persiste em `data/racewars.json`.
+- **NPCs** (staff) — lista os NPCs de operação, adiciona na posição atual, edita
+  modelo/label/função, move para a posição do staff, remove/restaura e exclui
+  adicionados. O estado fica em `data/npcs.json` e vale para todos os clientes.
 
 Prévia das telas: `docs/img/panel-dashboard.png`, `panel-staff.png`, `panel-bracket.png`,
 `panel-ranking.png`.
@@ -92,7 +110,8 @@ servidor.
 ## Apostas (escrow)
 
 - 1x1, odds fixas 2.00, taxa da casa 10% sobre o prêmio, mínimo/máximo em `config.bets`.
-- O dinheiro sai do `cash` no ato, fica preso no servidor e trava no verde.
+- O pagamento soma **dinheiro na mão + banco**: debita o que tem em espécie e completa no
+  banco; o escrow guarda o split (`cash_paid`/`bank_paid`) para estornar na mesma fonte.
 - Piloto não aposta na própria bateria; uma aposta por piloto por bateria.
 - Vitória paga `valor × odds × (1 − taxa)`; cancelamento estorna; quem está offline recebe no
   caixa.
@@ -149,6 +168,15 @@ A inscrição guarda a placa; ao fim da bateria a arrancada chama o desgaste da 
 No boot, o resource imprime um diagnóstico: versão, distância/rumo/calibração de cada pista e
 quantos eventos existem no banco.
 
+## Taxa e premiação
+
+- A taxa é cobrada na inscrição com `Pay.charge` (dinheiro na mão + banco) e
+  estornada na mesma fonte se o piloto sair antes do fechamento.
+- O prêmio é pago no encerramento: 70% campeão, 30% vice (100% se não houver vice).
+  Quem estiver offline fica com o valor no caixa do NPC (claim).
+- Tabelas: `srv1_drag_events.entry_fee/prize_pool` e `srv1_drag_prizes`
+  (migração 026).
+
 ## Banco (migrations 006–010)
 
 | Tabela | Uso |
@@ -167,7 +195,7 @@ Aplicar em ordem: `mariadb qbox < scripts/migrations/006-arrancada-core.sql` …
 ## Limitações desta versão
 
 - `dupla` em **equipe de 2 pilotos** ainda não; a dupla eliminação está pronta.
-- Árvore é texto (PREPARE/GO), não semáforo gráfico.
+- O editor completo de mapa roda num iframe da mesma NUI (web/map).
 - O painel abre por comando e pelo monitor do posto; o MLO dedicado ainda não existe.
 - Categorias são só rótulo (`livre`, `street`, `pro`), sem vistoria de build.
 

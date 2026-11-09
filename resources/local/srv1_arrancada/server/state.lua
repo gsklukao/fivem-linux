@@ -8,7 +8,7 @@ CreateThread(function()
 
     for _, id in ipairs(Arrancada.tracks or {}) do
         local ok, track = pcall(function()
-            return exports.srv1_arrancada_maps:getTrack(id)
+            return Tracks[id]
         end)
 
         if ok and track then

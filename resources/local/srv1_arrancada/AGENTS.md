@@ -1,14 +1,22 @@
 # AGENTS.md — srv1_arrancada
 
 ## O que é
-- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.9.0.
+- Tipo: client + server (Qbox), com NUI (painel). Versão: 0.11.0.
 - Instalado em `/opt/fivem/server-data/resources/[local]/srv1_arrancada`.
-- Depende de `srv1_arrancada_maps` (geometria da pista) e `oxmysql`.
+- Depende de `ox_lib`, `oxmysql`, `ox_target` e `qbx_core` (pistas e mapa do evento sao internos).
 
 ## Mapa
 ```text
 srv1_arrancada/
 ├── config.lua            modos, árvore, timing, pontos, permissão
+├── config/tracks.lua     pistas (origem, rumo, distância, lanes)
+├── shared/geometry.lua   trackPoint/rotation
+├── config/racewars_*.lua venue, props, peds, veículos, carros e limites do mapa
+├── server/maps.lua       calibração persistida (data/calibration.json) + SaveTrackCalibration
+├── server/racewars_*     estado do mapa (data/racewars.json) e callbacks do editor
+├── client/calibration.lua / builder.lua / blips.lua / markers.lua
+├── client/racewars_*.lua thumbs, placement, map, extras, panel do editor
+├── server/npcs.lua       NPCs editáveis (config + data/npcs.json)
 ├── server/db.lua         SQL (oxmysql); nenhuma regra de negócio
 ├── server/timing.lua     amostragem + interpolação (autoridade do tempo)
 ├── server/bets.lua       escrow, liquidação e caixa
@@ -19,7 +27,8 @@ srv1_arrancada/
 ├── client/panel.lua      ponte NUI (load/action/close)
 ├── client/npc.lua        NPCs locais (bilheteria, bookie, caixa, vistoria)
 ├── client/control.lua    posto (mesa + monitor) que abre o painel
-└── web/                  painel NUI (index, style, app, assets/svg)
+├── web/                  painel NUI (index, style, app, assets/svg)
+└── web/map/              editor completo de mapa (iframe da mesma NUI)
 ```
 
 ## Regras locais
@@ -31,6 +40,21 @@ srv1_arrancada/
 - Teste offline do motor de chave: `lua tests/double_spec.lua`.
 - Teste de carga do client: `lua tests/client_load_spec.lua`.
 - Teste de runtime do client: `lua tests/client_runtime_spec.lua`.
+- A aba **Mapa** usa `Builder`/`Calibration` locais (sem export de outro resource).
+  A posição da pista é salva por `SaveTrackCalibration` (server/maps.lua), que valida
+  coordenadas e rumo antes de gravar. O editor completo abre `web/map/index.html`
+  num iframe e conversa com o cliente pelos callbacks `racewars:*`.
+- `Racewars.defaults.adminAce` é `srv1.arrancada`: o mesmo ACE do painel libera o mapa.
+- Não voltar a criar `/racewars` nem um segundo ACE — um comando (`/arr`) e um ACE.
+- A aba **NPCs** usa `server/npcs.lua`: config é a base, overrides/removidos/
+  adicionados ficam em `data/npcs.json` (runtime, ignorado pelo git). Posição
+  final é validada no server; o cliente só recebe a lista efetiva.
+- NPC novo é criado na posição do staff; “Mover aqui” regrava x/y/z/heading.
+  O modelo e a função são validados (`ticket`, `bookie`, `cashier`,
+  `inspector`, `crowd`).
+- NUI: fundo opaco só em `.app`, **nunca** em `html, body` — o `ui_page` carrega
+  no start do resource e cobre o jogo mesmo com `#app hidden`. Ver
+  `docs/BUGS/nui-fundo-opaco-cobre-tela.md`.
 
 ## Onde mais olhar
 - `docs/_lab/f5b-arrancada-core.md`

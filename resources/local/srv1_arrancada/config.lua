@@ -1,10 +1,10 @@
 -- config.lua — regras do nucleo da arrancada (compartilhado client/server).
 
 Arrancada = {
-    version = '0.1.0',
+    version = '0.11.0',
 
-    -- ids válidos (precisam existir no servidor_arrancada_maps)
-    tracks = { 'lsia', 'sandy' },
+    -- ids válidos (precisam existir em config/tracks.lua)
+    tracks = { 'lsia', 'sandy', 'dragclean' },
 
     modes = {
         solo = { label = 'Solo (time attack)', bracket = false, points = true },
