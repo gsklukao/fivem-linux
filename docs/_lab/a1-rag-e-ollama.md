@@ -63,6 +63,10 @@ em vez de fingir que é da época.
 | snapshot do canal de artefatos | 1 |
 | **total** | **7.707** |
 
+O `ingest project` também cobre `resources/local/` (Lua novo entra como `code`,
+`README`/docs como `doc`); `web/`, `data/`, `packages/` e `backups/` ficam
+fora do índice (NUI e runtime são ruído).
+
 Embeddings: 1.291 chunks (tudo menos natives) com `nomic-embed-text`
 (768 dimensões). Natives ficam fora porque são lookup por nome exato — o FTS5
 resolve e economiza minutos de GPU.
