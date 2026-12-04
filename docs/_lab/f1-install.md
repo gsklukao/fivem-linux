@@ -4,7 +4,7 @@
 - **Host:** servidor de teste
 - **Status:** **F1 concluída** — servidor no ar, join validado pela LAN, systemd e console prontos
 - **Exposição WAN:** nenhuma. Firewall revisado na F1b; 30120 e 40120 só na LAN/tailnet.
-- **Logs de boot:** [`../../logs/f1-manual.log`](../../logs/f1-manual.log) e [`f1-manual-svlan.log`](../../logs/f1-manual-svlan.log)
+- **Logs de boot:** não publicados (contêm PID e caminhos da máquina); o essencial está resumido neste capítulo.
 
 ---
 
