@@ -1,0 +1,45 @@
+name: Sugestão de documentação
+description: Passo confuso, link quebrado, informação faltando ou errada
+title: "[doc] "
+labels: ["documentação"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Documentação deste repositório segue a forma **sintoma → causa → correção → como evitar**.
+        Se o problema for falha de segurança, **não** use este modelo: veja
+        [`SECURITY.md`](https://github.com/gsklukao/fivem-linux/blob/main/SECURITY.md).
+
+  - type: input
+    id: arquivo
+    attributes:
+      label: Arquivo ou seção
+      placeholder: "ex.: docs/01-instalacao.md §7"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que está confuso ou errado
+      placeholder: "o comando X falha no Ubuntu 24.04 porque…"
+    validations:
+      required: true
+
+  - type: textarea
+    id: sugestao
+    attributes:
+      label: Como deveria ficar
+      description: Se puder, escreva o texto ou o comando corrigido.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: Confirmações
+      options:
+        - label: Procurei issues existentes e não encontrei a mesma sugestão.
+          required: true
+        - label: Removi dados pessoais, IP real e segredos deste relato.
+          required: true

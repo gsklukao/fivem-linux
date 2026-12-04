@@ -1,0 +1,82 @@
+name: Erro em resource
+description: O servidor sobe, mas um resource não funciona como esperado
+title: "[resource] "
+labels: ["resource"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de abrir: veja [`docs/VALIDACAO.md`](https://github.com/gsklukao/fivem-linux/blob/main/docs/VALIDACAO.md)
+        — pode ser um teste que ainda ninguém fez em jogo.
+
+        **Nunca cole license key, senha de banco, token, webhook ou IP público real.**
+
+  - type: input
+    id: resource
+    attributes:
+      label: Resource
+      placeholder: "ex.: qbx_police"
+    validations:
+      required: true
+
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do resource
+      placeholder: "ex.: 1.2.3 (ou commit)"
+    validations:
+      required: false
+
+  - type: input
+    id: artefato
+    attributes:
+      label: Build do artefato e framework
+      placeholder: "ex.: 38055 · Qbox 1.24.1"
+    validations:
+      required: true
+
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. entrar no servidor
+        2. abrir o painel da polícia
+        3. aplicar multa
+    validations:
+      required: true
+
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu
+      description: Inclua o F8 do cliente e o trecho do console do servidor.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log do servidor
+      description: "`journalctl -u fivem -n 200 --no-pager` — recorte o trecho relevante."
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: Confirmações
+      options:
+        - label: Removi license key, senhas, tokens e IP público real deste relato.
+          required: true
+        - label: Testei com o resource atualizado e o erro continua.
+          required: true

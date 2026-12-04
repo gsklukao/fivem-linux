@@ -1,0 +1,79 @@
+name: Erro na instalação
+description: Falha antes do servidor subir (pacote, artefato, systemd, permissão)
+title: "[instalação] "
+labels: ["instalação"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de abrir: confira [`docs/COMO-COMECAR.md`](https://github.com/gsklukao/fivem-linux/blob/main/docs/COMO-COMECAR.md)
+        e o capítulo [`docs/01-instalacao.md`](https://github.com/gsklukao/fivem-linux/blob/main/docs/01-instalacao.md).
+
+        **Nunca cole license key, senha de banco, token ou IP público real.**
+
+  - type: input
+    id: artefato
+    attributes:
+      label: Build do artefato
+      placeholder: "ex.: 38055"
+    validations:
+      required: true
+
+  - type: input
+    id: distro
+    attributes:
+      label: Distribuição e versão
+      placeholder: "ex.: Ubuntu 24.04.1 LTS"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: etapa
+    attributes:
+      label: Em que etapa falhou?
+      options:
+        - Pacotes / dependências
+        - Criação de usuário e diretórios
+        - Download ou verificação do artefato
+        - Primeiro boot manual
+        - Serviço systemd
+        - Firewall / nftables
+        - Outra
+    validations:
+      required: true
+
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que você esperava
+      placeholder: "o servidor subir e responder em /info.json"
+    validations:
+      required: true
+
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu
+      description: Cole o erro literal, sem resumir.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "Saída de `journalctl -u fivem -n 100 --no-pager` ou do boot manual."
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: Confirmações
+      options:
+        - label: Removi license key, senhas, tokens e IP público real deste relato.
+          required: true
+        - label: Li o capítulo de instalação e não pulei nenhum passo.
+          required: true

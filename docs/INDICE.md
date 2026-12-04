@@ -2,8 +2,15 @@
 
 Ordem: o código manda; este índice só aponta. Divergiu → corrige o índice.
 
-## Estado e fases
+## Entrada
 - `README.md` — stack, o que está no ar, portas, fases.
+- `docs/COMO-COMECAR.md` — porta de entrada: pré-requisitos, mapa e caminho mínimo.
+- `docs/01-instalacao.md` — F1 consolidada, em ordem de execução.
+- `docs/03-wan-f3.md` — F3: decidir/liberar WAN (DDNS, portas, CGNAT, DMZ) + `scripts/wan-check`.
+- `docs/VALIDACAO.md` — testes que só quem está no jogo pode confirmar.
+- `CONTRIBUTING.md` · `SECURITY.md` — como contribuir e como reportar falha.
+
+## Estado e fases
 - `docs/GUIA-RECURSOS.md` — lista dos resources no ar + como testar cada um no jogo.
 - `docs/_lab/pipeline-fases.md` — F0…F4, gates e definição de pronto.
 - `docs/SEGREDOS.md` — política de segredo/convar e checklist antes do push (repo público).
