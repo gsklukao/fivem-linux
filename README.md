@@ -2,6 +2,8 @@
 
 **by XxKingxX**
 
+[![CI](https://github.com/gsklukao/fivem-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/gsklukao/fivem-linux/actions/workflows/ci.yml)
+
 Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
 
 > **Status:** **F4 inteira concluída em bancada (08/11/2026) — F0…F2b, F4, F4b…F4r; só falta o teste do jogador nas fases marcadas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0**, **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`/`qbx_prison`/`ox_doorlock`** (polícia/cadeia), **`Renewed-Banking`** (banco), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos), **`qbx_spawn`/`qbx_properties`** (spawn/casas), **`srv1_hud`/`qbx_radialmenu`** (HUD/radial), **`qbx_medical`/`qbx_ambulancejob`** (saúde/morte/respawn + interior do Pillbox), **`mri_Qadmin`** (painel admin), **`npwd`/`screenshot-basic`/`pma-voice`** (celular/voz), **`srv1_drops`** (bolsa de drop como prop + alvo **E**), **`srv1_noradio`** (rádio de música do carro desligado). Interações só até **3 m** (`ox_target:maxDistance`). **46 resources**, boot limpo, selftest **79/79**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
