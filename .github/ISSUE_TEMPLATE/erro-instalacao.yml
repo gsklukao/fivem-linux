@@ -1,7 +1,7 @@
 name: Erro na instalação
 description: Falha antes do servidor subir (pacote, artefato, systemd, permissão)
 title: "[instalação] "
-labels: ["instalação"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
