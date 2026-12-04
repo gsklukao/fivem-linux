@@ -46,6 +46,11 @@ Sem ela a multa continua sendo cobrada do jogador e o repasse falha em
 silêncio (o patch já trata o retorno). Contas de outras corporações
 (`ambulance`, `mechanic`, ...) seguem o mesmo padrão quando os jobs entrarem.
 
+Desde 10/11/2026 isso está na migration `027-db-hardening.sql`, que semeia
+`police`, `ambulance`, `mechanic` e `cardealer` com `INSERT IGNORE`
+(`fivem db migrate`). Aplicar a migration num banco novo; o `INSERT` manual
+acima fica só como referência.
+
 ## Verificação
 
 `srv1_selftest` → **56/56 ok** (inclui `recurso ox_doorlock` e as portas 13/14/15).
