@@ -340,7 +340,7 @@ async function fetchPage(url, { force = false } = {}) {
   if (!force && age < 3 * 86400e3) return { html: fs.readFileSync(cache, 'utf8'), cached: true };
   const res = await fetch(url, {
     signal: AbortSignal.timeout(30_000),
-    headers: { 'user-agent': 'fivemkb/0.1 (local RAG; servidor-de-teste)' },
+    headers: { 'user-agent': 'fivemkb/0.1 (local RAG)' },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const html = await res.text();
@@ -410,7 +410,7 @@ export async function ingestArtifacts(db, { scope = 'fivem', force = false } = {
       `latest_txadmin: ${json.latest_txadmin}`,
       `latest_download: ${json.latest_download}`,
       '',
-      'No servidor-de-teste o artefato em produção no momento da coleta: ' + (currentBuild() || 'desconhecido'),
+      'Artefato em produção no momento da coleta: ' + (currentBuild() || 'desconhecido'),
     ].join('\n');
     upsertDoc(db, {
       scope,
