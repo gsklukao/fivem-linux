@@ -364,6 +364,7 @@ Cada fase tem a sua própria seção de erros, com a saída real e o que resolve
 | F4b | [`f4b-aparencia.md`](docs/_lab/f4b-aparencia.md) §4 | `No such export GetCoreObject in resource qb-core` (ordem do `ensure`), `version "main"` no manifest |
 | F4c | [`f4c-documentos.md`](docs/_lab/f4c-documentos.md) §3 | ordem `ox_inventory` → `qbx_idcard`; `starterItems` volta a dar `assert` se o `qbx_idcard` não estiver rodando |
 | A1 | [`a1-rag-e-ollama.md`](docs/_lab/a1-rag-e-ollama.md) §7 | limitações medidas do 3B local: formato ignorado, classificação errada, alucinação de nome |
+| Rede | [`rede-diagnostico.md`](docs/_lab/rede-diagnostico.md) §2–§5 | porta aberta na WAN (regra sem `iif`), DNS lento por perda de pacotes, relógio sem sincronismo, PPPoE caindo |
 
 ## Links úteis
 
