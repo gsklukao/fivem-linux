@@ -1,7 +1,7 @@
 # F0 — Baseline do host
 
 - **Data:** 2026-10-31 15:06 -03
-- **Host:** servidor de teste (Ubuntu 26.04 LTS, kernel kernel LTS)
+- **Host:** servidor de teste (Ubuntu LTS x86-64)
 - **Operador:** administrador do host, via OpenCode
 - **Escopo:** coleta **somente leitura** (sem instalar, sem abrir porta, sem alterar firewall)
 - **Log bruto:** não publicado — a saída crua de `hostnamectl`/`dmidecode`/`ss -p`
@@ -13,75 +13,81 @@
 
 ## 1. Veredito rápido
 
-| Dimensão | Resultado | Status |
+> Os valores abaixo são de **um host de teste modesto** e servem de exemplo de
+> leitura: o que importa é o método e o veredito de cada dimensão. Meça o seu.
+
+| Dimensão | Exemplo medido | Como ler |
 |---|---|---|
-| SO / kernel | Ubuntu 26.04, kernel kernel LTS | OK |
-| CPU | 4 vCPU, 4C/8T, 3.4–3.8 GHz, **sem AVX2** | ATENÇÃO |
-| RAM | RAM suficiente, com folga, swap 4 GiB | OK |
-| Disco | disco suficiente, com folga (24% usado) | OK |
-| Upload | **114,5 Mbps** | OK |
-| Download | **567,7 Mbps** | OK |
-| Latência | ~15 ms até 1.1.1.1, 0% perda | OK |
-| IP público | 203.0.113.10 (Provedor Local, Cidade Exemplo/MG) | OK |
+| SO / kernel | Ubuntu LTS (26.04 na época), kernel LTS | OK — qualquer LTS x86-64 atual serve |
+| CPU | 4 vCPU, **sem AVX2** | ATENÇÃO — FXServer exige SSE4.2; resource que compila com AVX2 pode falhar |
+| RAM | folga para 32 slots | OK |
+| Disco | folga de sobra para artefato + `server-data` | OK |
+| Upload | link residencial comum (~100 Mbps) | OK para dezenas de slots |
+| Download | link residencial comum (~500 Mbps) | OK |
+| Latência | ~15 ms até `1.1.1.1`, 0% perda | OK |
+| IP público | do provedor (exemplo `203.0.113.10`) | confirmar se é CGNAT |
 | Entrada WAN | TCP 30120 acessível de 4 países; UDP a validar no join real | OK (TCP) |
-| Firewall | 30120 LAN liberado; 40120 só UDP (txAdmin é TCP) | ATENÇÃO |
-| Serviços | 1 failed: `upower.service` | ATENÇÃO |
+| Firewall | 30120 liberado na LAN; 40120 com protocolo errado | ATENÇÃO |
+| Serviços | 1 failed (`upower.service`, irrelevante num servidor) | ATENÇÃO |
 | Pacotes | `restic`, `mariadb-server`, `iotop` ausentes | OK (previsto) |
 | Updates | Nenhum upgrade pendente | OK |
 
-**Conclusão:** o host tem folga para **32 slots** (upload e RAM), mas o CPU é o limite real. O próximo passo obrigatório é testar se a operadora deixa entrar conexão na 30120.
+**Conclusão:** o host tem folga para **32 slots** (upload e RAM), mas o CPU é o
+limite real. O próximo passo obrigatório é testar se a operadora deixa entrar
+conexão na 30120.
 
 ---
 
 ## 2. Hardware
 
-| Item | Valor |
+| Item | Exemplo (substitua pelo seu) |
 |---|---|
-| Placa | placa comum (BIOS 4.6.5, 2021-09-26) |
-| CPU | Intel Core 4 vCPU @ 3.40 GHz (geração antiga, 4 núcleos / 8 threads) |
-| Cache | L3 8 MiB |
+| Placa | desktop/VM comum, BIOS de 2021 |
+| CPU | 4 vCPU / 4C8T, ~3,4 GHz, **sem AVX2** |
 | Flags | `sse4_2`, `avx`, `aes`, `vmx` — **sem `avx2`** |
-| RAM | RAM suficiente |
-| Swap | 4 GiB (`/swap.img`), 0 em uso |
-| Disco | SSD comum (`sda`), LVM em `sda3`, `/` com disco suficiente |
-| GPU | GPU dedicada (driver proprietário, `driver proprietário` ativo) |
+| RAM | suficiente para o número de slots (4 GiB+) |
+| Swap | `swapfile` de 4 GiB, 0 em uso |
+| Disco | SSD, `/` com espaço livre |
+| GPU | GPU dedicada com driver proprietário (não é necessária para o servidor) |
 
-**Leitura:** o FXServer exige SSE4.2, então deve rodar. Recursos que compilam binários com AVX2 (alguns anticheats/voice/ML) podem falhar — testar na F1/F4.
+**Leitura:** o FXServer exige SSE4.2, então deve rodar. Resources que compilam
+binários com AVX2 (alguns anticheats/voice/ML) podem falhar — testar na F1/F4.
 
 ---
 
 ## 3. Sistema operacional
 
-| Item | Valor |
+| Item | Exemplo |
 |---|---|
-| Distro | Ubuntu 26.04 LTS (Resolute Raccoon) |
-| Kernel | kernel LTS-generic |
+| Distro | Ubuntu LTS (26.04 na época) |
+| Kernel | kernel LTS do Ubuntu |
 | systemd | 259 |
-| nftables | 1.1.6 |
-| Timezone | America/Sao_Paulo (-03) |
-| NTP | chrony sincronizado (offset ~0,6 ms) |
+| nftables | 1.1.x |
+| Timezone | `America/Sao_Paulo` (-03) |
+| NTP | chrony sincronizado (offset sub-milissegundo) |
 | Audit | `auditd` ativo |
-| Fail2ban | ativo, jail `sshd`, 0 banidos, 2 falhas totais |
-| Unbound | 1.24.2 |
-| Kea DHCP | 3.0.3 |
+| Fail2ban | ativo, jail `sshd`, 0 banidos |
+| Unbound | 1.2x |
+| Kea DHCP | 3.0.x |
 
 ---
 
 ## 4. Rede e ISP
 
-| Item | Valor |
+| Item | Exemplo |
 |---|---|
-| WAN | `wan0`, MTU 1492, IP 203.0.113.10 |
+| WAN | `wan0` com o IP público do provedor, MTU conforme o link |
 | LAN | `lan1` 192.168.1.1/24 |
-| WAN física | `wan1` 192.168.0.2/24 |
-| Tailscale | 100.64.0.10 |
+| WAN física | `wan1` 192.168.0.2/24 (modem → servidor) |
+| VPN | IP de CGNAT da tailnet (`100.64.0.0/10`) |
 | IPv6 global | não (só link-local) |
-| PTR | `203-0-113-10.example.net` |
-| ASN | AS64512 — Provedor Local S/A |
+| PTR | `203-0-113-10.example.net` (documentação) |
+| ASN | AS64512 — Provedor Exemplo S/A |
 | Cidade | Cidade Exemplo/MG |
 | CGNAT | **não** — o IP do `wan0` é o mesmo visto na saída |
 
-**Observação:** o IP é público e não parece CGNAT, mas isso **não prova** que a operadora aceita conexão de entrada. O teste da 30120 continua pendente.
+**Observação:** o IP é público e não parece CGNAT, mas isso **não prova** que a
+operadora aceita conexão de entrada. O teste da 30120 continua pendente.
 
 ---
 
@@ -200,7 +206,7 @@ Ausentes (previstos): `restic`, `mariadb-server`, `iotop`.
 
 - **Sintoma:** padrão de desktop.
 - **Causa:** Ubuntu default.
-- **Correção:** para servidor com RAM suficiente, testar `vm.swappiness=10` na F5.
+- **Correção:** em servidor com folga de RAM, testar `vm.swappiness=10` na F5.
 - **Status:** pendente (hardening).
 
 ### 9.9 `gestor-shopee` em `0.0.0.0`
@@ -217,7 +223,7 @@ Ausentes (previstos): `restic`, `mariadb-server`, `iotop`.
 | Recurso | Cálculo | Veredito |
 |---|---|---|
 | Upload | 114 Mbps; jogo usa pouco, pico é download inicial | OK |
-| RAM | RAM suficiente; Qbox + MariaDB + FXServer ≈ 6–8 GiB | OK |
+| RAM | folgada; Qbox + MariaDB + FXServer ≈ 6–8 GiB | OK |
 | CPU | 4C/8T sem AVX2; main thread do FXServer pesa | **Limite** |
 | Disco | com folga; base + assets + backups | OK, monitorar |
 | Conntrack | 301/262144 (0,11%) | OK |
