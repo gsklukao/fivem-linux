@@ -1,7 +1,7 @@
 name: Erro em resource
 description: O servidor sobe, mas um resource não funciona como esperado
 title: "[resource] "
-labels: ["resource"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
