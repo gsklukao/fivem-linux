@@ -42,8 +42,7 @@ cp -a templates/resources-local resources/local/srv1_meu_resource
 
 `resources/local/<resource>/` é a **única** fonte de verdade. Não guarde cópia
 do resource aqui dentro: cópia em `templates/` vira código velho (foi o que
-aconteceu com o `srv1_jobblips` 1.2.0, removido em 01/11/2026 — backup em
-`$HOME/cleanup-backup/2026-11-01/`).
+aconteceu com o `srv1_jobblips` 1.2.0, removido em 01/11/2026).
 
 ## Créditos
 
