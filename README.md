@@ -388,3 +388,8 @@ Cada fase tem a sua própria seção de erros, com a saída real e o que resolve
 
 - Texto: CC BY-SA 4.0
 - Scripts: MIT
+
+O `LICENSE` (MIT) cobre o código e os scripts deste repositório
+(`scripts/`, `templates/`, `resources/local/`, `kb/src/`, `tools/`). Os
+capítulos de documentação em `docs/` são CC BY-SA 4.0. Recursos de terceiros
+(`resources/`, `packages/`, `patches/`) mantêm as licenças de origem.
