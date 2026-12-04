@@ -24,7 +24,6 @@ set -uo pipefail
 export LC_ALL=C
 
 SERVICE=fivem
-FIFO=/run/fivem/stdin
 INFO="http://127.0.0.1:30120"
 DATA=/opt/fivem/server-data
 YES=0
@@ -241,7 +240,8 @@ cmd_db() {
         backup|dump)
             db_up || { echo "MariaDB nao responde" >&2; return 1; }
             install -d -m 750 "$DB_BACKUPS"
-            local out="$DB_BACKUPS/$DB_NAME-$(date +%Y%m%d-%H%M%S).sql.gz"
+            local out
+            out="$DB_BACKUPS/$DB_NAME-$(date +%Y%m%d-%H%M%S).sql.gz"
             if ! mysqldump --single-transaction --quick --routines --events \
                     --default-character-set=utf8mb4 "$DB_NAME" | gzip -9 > "$out"; then
                 rm -f "$out"; echo "falhou o dump" >&2; return 1
