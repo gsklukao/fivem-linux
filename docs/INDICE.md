@@ -26,7 +26,6 @@ Ordem: o código manda; este índice só aponta. Divergiu → corrige o índice.
 
 ## Ferramentas de desenvolvimento
 - `docs/_lab/a1-rag-e-ollama.md` — RAG local (`fivemkb`) + Ollama (`localai`), custo de token.
-- `compactor` — reduz log antes de virar decisão.
 
 ## Decisões e bugs (append-only)
 - `docs/DECISOES/` — uma ADR curta por decisão tomada.

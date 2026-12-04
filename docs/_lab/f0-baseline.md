@@ -2,10 +2,11 @@
 
 - **Data:** 2026-10-31 15:06 -03
 - **Host:** servidor de teste (Ubuntu 26.04 LTS, kernel kernel LTS)
-- **Operador:** root, via OpenCode
+- **Operador:** administrador do host, via OpenCode
 - **Escopo:** coleta **somente leitura** (sem instalar, sem abrir porta, sem alterar firewall)
-- **Log bruto:** [`f0-baseline-20261031-150609.txt`](f0-baseline-20261031-150609.txt)
-- **Backup do firewall:** [`../../backups/nftables.conf.f0-20261031-150527`](../../backups/nftables.conf.f0-20261031-150527)
+- **Log bruto:** não publicado — a saída crua de `hostnamectl`/`dmidecode`/`ss -p`
+  traz Machine ID, UUID e PIDs da máquina. Ficou só o resumo abaixo;
+  reproduza no seu host com `scripts/f0-baseline.sh`.
 - **Script:** [`../../scripts/f0-baseline.sh`](../../scripts/f0-baseline.sh)
 
 ---
@@ -247,7 +248,8 @@ Ausentes (previstos): `restic`, `mariadb-server`, `iotop`.
 - **Conclusão:** a operadora **não bloqueia** entrada TCP na 30120 e o IP **não é CGNAT**.
 - **Pendente:** validar **UDP** com o cliente FiveM real (F1/F2), porque este teste foi apenas TCP.
 
-Evidência: [`f0-inbound-20261031-150850.txt`](f0-inbound-20261031-150850.txt).
+Evidência: o relatório do check-host não é publicado (contém o IP de origem do
+ teste); os números acima são o resumo do que ele retornou.
 
 ## 13. Pendências do F0
 
