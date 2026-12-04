@@ -132,8 +132,8 @@ Nunca confie em uma só. Rodar `curl` na própria máquina prova nada.
 | 2. Externo | [check-host.net](https://check-host.net/check-tcp) no seu IP:30120 | o mundo alcança |
 | 3. Humano | celular no **4G/5G** (Wi-Fi desligado) | o cliente conecta de verdade |
 
-O script [`scripts/wan-check`](../scripts/wan-check) automatiza as camadas 1 e 2
-e imprime o teste da camada 3:
+O script [`scripts/wan-check`](../scripts/wan-check) automatiza a camada 1 e as
+checagens locais, e imprime os testes das camadas 2 e 3:
 
 ```bash
 sudo scripts/wan-check --port 30120
