@@ -1,9 +1,10 @@
 // ─── cli.js ───────────────────────────────────────────────────────────
 // fivemkb init | ingest | embed | search | ask | sources | status | mcp
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { openDb, ensureSchema, logIngest, status as dbStatus, misses } from './db.js';
-import { ensureDirs, DB_PATH, DEFAULT_SCOPE, currentBuild, EMBED_MODEL } from './paths.js';
+import { ensureDirs, DB_PATH, DEFAULT_SCOPE, currentBuild, EMBED_MODEL, PROJECT_ROOT } from './paths.js';
 import { ingestAll, SOURCES } from './ingest.js';
 import { embedTexts, toBlob } from './embed.js';
 import { search, formatResults, getDoc, listSources } from './search.js';
@@ -309,11 +310,11 @@ async function cmdDoctor() {
   }
 
   // MCP registrado no opencode?
-  const cfg = '$HOME/.config/opencode/opencode.jsonc';
+  const cfg = path.join(os.homedir(), '.config/opencode/opencode.jsonc');
   let mcpOk = false;
   try {
     const txt = fs.readFileSync(cfg, 'utf8');
-    mcpOk = txt.includes('"fivem-kb"') && txt.includes('$HOME/FIVEM/kb/src/cli.js');
+    mcpOk = txt.includes('"fivem-kb"') && txt.includes(path.join(PROJECT_ROOT, 'kb/src/cli.js'));
   } catch {
     /* sem config */
   }
@@ -324,10 +325,10 @@ async function cmdDoctor() {
   add(alive, 'ollama', alive ? 'respondendo (embeddings vetoriais)' : 'fora do ar', 'systemctl start ollama');
 
   add(
-    fs.existsSync('$HOME/.config/opencode/skills/fivem-rag/SKILL.md'),
+    fs.existsSync(path.join(os.homedir(), '.config/opencode/skills/fivem-rag/SKILL.md')),
     'skill fivem-rag',
-    fs.existsSync('$HOME/.config/opencode/skills/fivem-rag/SKILL.md') ? 'instalada' : 'ausente',
-    'criar $HOME/.config/opencode/skills/fivem-rag/SKILL.md',
+    fs.existsSync(path.join(os.homedir(), '.config/opencode/skills/fivem-rag/SKILL.md')) ? 'instalada' : 'ausente',
+    'criar ~/.config/opencode/skills/fivem-rag/SKILL.md',
   );
 
   if (showJson) return out({ scope, checks });

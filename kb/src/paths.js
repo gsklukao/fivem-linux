@@ -13,7 +13,7 @@ export const DB_PATH = process.env.KB_DB || path.join(DATA_DIR, 'fivemkb.sqlite'
 // Escopo default: cada projeto pode exportar KB_SCOPE no shell/skill.
 export const DEFAULT_SCOPE = (process.env.KB_SCOPE || 'fivem').trim().toLowerCase();
 
-export const PROJECT_ROOT = '$HOME/FIVEM';
+export const PROJECT_ROOT = process.env.KB_PROJECT_ROOT || path.resolve(KB_ROOT, '..');
 export const SERVER_DATA = '/opt/fivem/server-data';
 export const ARTIFACTS_DIR = '/opt/fivem/artifacts';
 

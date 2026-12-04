@@ -80,3 +80,8 @@ resources/local/srv1_arrancada/data/blips.json
 resources/local/srv1_arrancada/data/racewars.json
 resources/local/srv1_arrancada/data/npcs.json
 resources/local/srv1_galpoes/data/state.json
+
+# arquivos locais do mantenedor (não públicos)
+AGENTS.md
+compactor
+docs/_lab/*.txt

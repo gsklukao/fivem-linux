@@ -12,7 +12,9 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 
 > **Status:** **F4 inteira concluída em bancada (08/11/2026) — F0…F2b, F4, F4b…F4r; só falta o teste do jogador nas fases marcadas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0**, **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`/`qbx_prison`/`ox_doorlock`** (polícia/cadeia), **`Renewed-Banking`** (banco), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos), **`qbx_spawn`/`qbx_properties`** (spawn/casas), **`srv1_hud`/`qbx_radialmenu`** (HUD/radial), **`qbx_medical`/`qbx_ambulancejob`** (saúde/morte/respawn + interior do Pillbox), **`mri_Qadmin`** (painel admin), **`npwd`/`screenshot-basic`/`pma-voice`** (celular/voz), **`srv1_drops`** (bolsa de drop como prop + alvo **E**), **`srv1_noradio`** (rádio de música do carro desligado). Interações só até **3 m** (`ox_target:maxDistance`). **46 resources**, boot limpo, selftest **79/79**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
 >
-> **Host de referência:** máquina de teste — Ubuntu LTS, 4 vCPU, RAM suficiente, disco suficiente.
+> **Requisitos de referência:** Ubuntu LTS x86-64, 2 vCPU, 4 GiB de RAM e 40 GB de disco
+> como ponto de partida (o tutorial foi executado num host modesto, com folga).
+> Dimensione para cima conforme slots e resources — nenhum passo depende de hardware específico.
 >
 > **Stack alvo:** FXServer 38055 + txAdmin + Qbox + MariaDB 11.8 + `ox_lib`/`oxmysql`/`ox_inventory`/`ox_target`, 32 slots.
 
@@ -25,8 +27,6 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 ├── docs/
 │   ├── _lab/                 # medições, baselines e evidências
 │   │   ├── f0-baseline.md
-│   │   ├── f0-baseline-20261031-150609.txt
-│   │   ├── f0-inbound-20261031-150850.txt
 │   │   ├── f1-install.md
 │   │   ├── f2-txadmin.md
 │   │   ├── f2b-artifact-38055.md
@@ -75,7 +75,6 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 │   ├── install-local.sh      # copia resources/local/* para o server-data
 │   ├── gen-pontos.lua        # gera os pontos de interação do srv1_jobblips
 │   └── migrations/           # SQL aplicado à mão (playerskins)
-├── backups/                  # cópias de configuração antes de mudanças
 └── README.md
 ```
 
@@ -157,9 +156,9 @@ em `secrets.cfg`). Ver `docs/_lab/f4j3-auditoria-celular.md` e
 | Upload | ~100 Mbps (exemplo medido) |
 | Download | ~500 Mbps (exemplo medido) |
 | Latência (1.1.1.1) | ~15 ms, 0% perda (exemplo) |
-| RAM | RAM suficiente (com folga) |
-| Disco | disco suficiente (com folga) |
-| Conntrack | uso baixo (menos de 1%) |
+| RAM | 4 GiB+ (o host de teste tinha folga) |
+| Disco | 40 GB+ (artefato + `server-data` ocupam poucos GB) |
+| Conntrack | uso baixíssimo com 1 servidor (`nf_conntrack_count`) |
 | Entrada WAN TCP 30120 | 4/4 nós externos OK |
 | Porta após o teste | fechada novamente (auto-rollback) |
 
@@ -171,12 +170,12 @@ Detalhes e erros/correções: [`docs/_lab/f0-baseline.md`](docs/_lab/f0-baseline
 |---|---|
 | Artefato | FXServer **38055** (`current` → `artifacts/38055`), SHA-256 local no `MANIFEST`; **35245** mantido para rollback |
 | Dados | `cfx-server-data` @ `c6afa39` (20 resources, com `chat` copiado) |
-| Usuário | `fivem` (uid dedicado) / grupo `fivemadm` (gid dedicado), sem shell |
-| Serviço | `fivem.service` (systemd, sandbox, cgroup 6 CPU / 8 GiB, `KillMode=mixed`) |
+| Usuário | `fivem` (sem shell) / grupo `fivemadm` |
+| Serviço | `fivem.service` (systemd, sandbox, cgroup com limite de CPU/RAM, `KillMode=mixed`) |
 | Logs | `journalctl -u fivem` + `server-data/txData/default/logs/` |
 | Jogo | `30120` TCP+UDP — **somente LAN** |
 | txAdmin | **v8.1.2** embutido — `40120/tcp`, **somente LAN/tailnet** |
-| Painel | `http://192.168.1.1:40120` (LAN) · `http://100.64.0.10:40120` (tailnet) |
+| Painel | `http://192.168.1.10:40120` (LAN) · `http://<IP-da-tailnet>:40120` (VPN) |
 | Admin | conta `admin` (login Cfx.re), `txData/admins.json` |
 | txData | `/opt/fivem/server-data/txData` (via `TXHOST_DATA_PATH`) |
 | WAN | **nenhuma porta aberta** |
@@ -251,15 +250,15 @@ backup: /opt/fivem/backups/db/qbox-20261031-165032.sql.gz (4.0K)
 retencao: 1 arquivos em /opt/fivem/backups/db
 ```
 
-Consulta direta (somente leitura, roda como root no host):
+Consulta direta (somente leitura, como administrador — `sudo`):
 
 ```bash
 mariadb qbox -e "SELECT citizenid, name, job, JSON_EXTRACT(money,'\$.cash') AS cash FROM players;"
 ```
 
-Painel: `http://192.168.1.1:40120` — console, players, config e logs do jogo.
+Painel: `http://192.168.1.10:40120` — console, players, config e logs do jogo.
 
-No cliente (mesma LAN): **F8** → `connect 192.168.1.1:30120`.
+No cliente (mesma LAN): **F8** → `connect 192.168.1.10:30120`.
 
 ## Ferramentas de desenvolvimento
 
