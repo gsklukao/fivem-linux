@@ -252,7 +252,7 @@ async function handle(msg) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
         instructions:
-          'Acervo FiveM local (servidor-de-teste). Comece por kb_answer (resposta extrativa curta) e só abra kb_get quando precisar do texto literal; '
+          'Acervo FiveM local. Comece por kb_answer (resposta extrativa curta) e só abra kb_get quando precisar do texto literal; '
           + 'kb_search mode=brief devolve trechos com orçamento de chars. '
           + 'Sempre isole o projeto (scope) e use as_of/build quando a pergunta for sobre outra época. '
           + 'Cite source/version/valid_from dos trechos usados e marque o que vier de fora do acervo.',
