@@ -253,9 +253,224 @@ cmd_db() {
             ls -1t "$DB_BACKUPS"/"$DB_NAME"-*.sql.gz 2>/dev/null | tail -n +$((DB_KEEP+1)) | xargs -r rm -f
             printf 'retencao: %s arquivos em %s\n' "$(ls -1 "$DB_BACKUPS"/*.sql.gz 2>/dev/null | wc -l)" "$DB_BACKUPS"
             ;;
+        migrate|migracoes)
+            shift; db_migrate "$@" ;;
+        collate|collation)
+            db_collate ;;
+        verify|check)
+            db_verify ;;
         *)
-            echo "uso: fivem db [status|backup]" >&2; return 1 ;;
+            echo "uso: fivem db [status|backup|migrate|collate|verify]" >&2; return 1 ;;
     esac
+}
+
+# --- migrations versionadas + convergencia de schema -------------------------
+# O schema tem duas origens: os .sql de cada resource (CREATE TABLE IF NOT
+# EXISTS no boot) e scripts/migrations/NNN-*.sql, aplicadas em ordem.
+# O runner registra o que ja rodou em schema_migrations e nunca repete.
+DB_MIGRATIONS=${FIVEM_MIGRATIONS:-$HOME/FIVEM/scripts/migrations}
+DB_COLLATION=utf8mb4_unicode_ci
+
+db_sql() { mariadb -N -B "$DB_NAME" "$@"; }
+
+db_mig_sha() { sha256sum "$1" | cut -d' ' -f1; }
+
+db_mig_table() {
+    mariadb "$DB_NAME" <<'SQL' >/dev/null
+CREATE TABLE IF NOT EXISTS `schema_migrations` (
+  `version`    varchar(64) NOT NULL,
+  `checksum`   char(64)    DEFAULT NULL,
+  `origin`     varchar(16) NOT NULL DEFAULT 'runner',
+  `applied_at` timestamp   NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SQL
+}
+
+db_migrate() {
+    local baseline="" f v applied n=0 skip=0
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --baseline)  baseline="${2:-}"; shift 2 ;;
+            --baseline=*) baseline="${1#*=}"; shift ;;
+            *) echo "uso: fivem db migrate [--baseline NNN]" >&2; return 1 ;;
+        esac
+    done
+    db_up || { echo "MariaDB nao responde" >&2; return 1; }
+    [ -d "$DB_MIGRATIONS" ] || { echo "sem diretorio de migrations: $DB_MIGRATIONS" >&2; return 1; }
+    db_mig_table
+    applied="$(db_sql -e 'SELECT version FROM schema_migrations')"
+
+    if [ -z "$applied" ]; then
+        local tem_players
+        tem_players="$(db_sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME' AND table_name='players'")"
+        if [ -z "$baseline" ] && [ "$tem_players" != "0" ]; then
+            echo "o banco $DB_NAME ja tem schema e o runner nunca rodou aqui." >&2
+            echo "rode uma vez:  fivem db migrate --baseline 026" >&2
+            return 1
+        fi
+        if [ -n "$baseline" ]; then
+            for f in "$DB_MIGRATIONS"/*.sql; do
+                [ -e "$f" ] || continue
+                v="$(basename "$f" .sql)"
+                [ "$((10#${v%%-*}))" -le "$((10#$baseline))" ] || continue
+                mariadb "$DB_NAME" -e \
+                    "INSERT IGNORE INTO schema_migrations (version,checksum,origin) VALUES ('$v','$(db_mig_sha "$f")','baseline')"
+            done
+            applied="$(db_sql -e 'SELECT version FROM schema_migrations')"
+            printf 'baseline: 001..%s marcadas como aplicadas (%s)\n' \
+                "$baseline" "$(printf '%s\n' "$applied" | wc -l)"
+        fi
+    fi
+
+    for f in "$DB_MIGRATIONS"/*.sql; do
+        [ -e "$f" ] || continue
+        v="$(basename "$f" .sql)"
+        if printf '%s\n' "$applied" | grep -qxF "$v"; then
+            skip=$((skip+1)); continue
+        fi
+        printf '== aplicando %s\n' "$v"
+        if ! mariadb --default-character-set=utf8mb4 "$DB_NAME" < "$f"; then
+            echo "FALHOU $v — corrija e rode de novo (as anteriores ja estao registradas)" >&2
+            return 1
+        fi
+        mariadb "$DB_NAME" -e \
+            "INSERT INTO schema_migrations (version,checksum,origin) VALUES ('$v','$(db_mig_sha "$f")','runner')"
+        n=$((n+1))
+    done
+    printf '%s aplicada(s), %s ja estavam no banco\n' "$n" "$skip"
+}
+
+# convergencia de charset/collation: o schema nasceu com tres collations
+# (unicode_ci, uca1400_ai_ci, general_ci) e JOIN entre elas estoura com
+# "Illegal mix of collations". Idempotente: converte so o que diverge.
+# Colunas `utf8mb4_bin` ficam como estao: sao payload JSON comparado binario
+# (qbx_vehicles/qbx_properties declaram assim de proposito).
+db_collate() {
+    db_up || { echo "MariaDB nao responde" >&2; return 1; }
+    local lote ntab ncol
+    ntab="$(db_sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME' AND table_type='BASE TABLE' AND table_collation <> '$DB_COLLATION'")"
+    ncol="$(db_sql -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='$DB_NAME' AND collation_name IS NOT NULL AND collation_name NOT IN ('$DB_COLLATION','utf8mb4_bin')")"
+    if [ "$ntab" = "0" ] && [ "$ncol" = "0" ]; then
+        printf 'collation: tudo em %s\n' "$DB_COLLATION"; return 0
+    fi
+    printf 'convergindo: %s tabela(s), %s coluna(s)\n' "$ntab" "$ncol"
+    lote="$(mktemp)"; trap 'rm -f "${lote:-}"' RETURN
+    {
+        printf 'SET SESSION foreign_key_checks=0//\n'
+        # 1) coluna com COLLATE explicito: CONVERT TO nao toca nelas, entao
+        #    normaliza uma a uma. Nao precisa derrubar FK (nao mexe em coluna
+        #    de FK por construcao: as de FK seguem a tabela pai).
+        mariadb -N -B "$DB_NAME" <<'SQL'
+SELECT CONCAT('ALTER TABLE `', TABLE_NAME, '` MODIFY `', COLUMN_NAME, '` ', COLUMN_TYPE,
+              ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci',
+              IF(IS_NULLABLE = 'YES', ' NULL', ' NOT NULL'),
+              IF(COLUMN_DEFAULT IS NULL, '', CONCAT(' DEFAULT ', COLUMN_DEFAULT)),
+              IF(EXTRA IN ('', 'DEFAULT_GENERATED'), '', CONCAT(' ', EXTRA)),
+              IF(COLUMN_COMMENT = '', '', CONCAT(' COMMENT ', QUOTE(COLUMN_COMMENT))),
+              '//')
+  FROM information_schema.columns
+ WHERE table_schema = DATABASE()
+   AND collation_name IS NOT NULL
+   AND collation_name NOT IN ('utf8mb4_unicode_ci', 'utf8mb4_bin');
+SQL
+        # 2) tabela inteira: derruba FK, converte, recria (a ordem importa:
+        #    se o lote morrer no meio, o lote inteiro e abortado e nada muda).
+        if [ "$ntab" != "0" ]; then
+            mariadb -N -B "$DB_NAME" <<'SQL'
+SELECT CONCAT('ALTER TABLE `', table_name, '` DROP FOREIGN KEY `', constraint_name, '`//')
+  FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE();
+SQL
+            mariadb -N -B "$DB_NAME" <<'SQL'
+SELECT CONCAT('ALTER TABLE `', table_name, '` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci//')
+  FROM information_schema.tables
+ WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_collation <> 'utf8mb4_unicode_ci';
+SQL
+            mariadb -N -B "$DB_NAME" <<'SQL'
+SET SESSION group_concat_max_len = 1048576;
+SELECT CONCAT('ALTER TABLE `', rc.table_name, '` ADD CONSTRAINT `', rc.constraint_name,
+              '` FOREIGN KEY (', GROUP_CONCAT(CONCAT('`', k.column_name, '`') ORDER BY k.ordinal_position),
+              ') REFERENCES `', rc.referenced_table_name, '` (',
+              GROUP_CONCAT(CONCAT('`', k.referenced_column_name, '`') ORDER BY k.ordinal_position),
+              ') ON DELETE ', rc.delete_rule, ' ON UPDATE ', rc.update_rule, '//')
+  FROM information_schema.referential_constraints rc
+  JOIN information_schema.key_column_usage k
+    ON k.constraint_schema = rc.constraint_schema
+   AND k.constraint_name = rc.constraint_name
+   AND k.table_name = rc.table_name
+ WHERE rc.constraint_schema = DATABASE()
+ GROUP BY rc.constraint_name, rc.table_name, rc.referenced_table_name, rc.delete_rule, rc.update_rule;
+SQL
+        fi
+    } > "$lote"
+    if ! mariadb --delimiter='//' --default-character-set=utf8mb4 "$DB_NAME" < "$lote"; then
+        echo "falhou a conversao; lote preservado em $lote" >&2
+        trap - RETURN
+        return 1
+    fi
+    db_verify
+}
+
+# retrato do schema: o que ainda diverge do padrao e o que esta quebrado.
+db_verify() {
+    db_up || { echo "MariaDB nao responde" >&2; return 1; }
+    local fail=0
+    printf 'Banco %s (%s)\n' "$DB_NAME" "$(mariadb -N -e "SELECT VERSION()")"
+
+    printf '  tabelas  : %s (%s MB)\n' \
+        "$(db_sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME'")" \
+        "$(db_sql -e "SELECT ROUND(IFNULL(SUM(data_length+index_length),0)/1048576,2) FROM information_schema.tables WHERE table_schema='$DB_NAME'")"
+
+    local sempk
+    sempk="$(db_sql -e "
+        SELECT t.table_name FROM information_schema.tables t
+        LEFT JOIN information_schema.key_column_usage k
+          ON k.table_schema=t.table_schema AND k.table_name=t.table_name AND k.constraint_name='PRIMARY'
+        WHERE t.table_schema='$DB_NAME' AND t.table_type='BASE TABLE'
+        GROUP BY t.table_name HAVING COUNT(k.column_name)=0")"
+    if [ -n "$sempk" ]; then
+        printf '  SEM PK   : %s\n' "$(printf '%s' "$sempk" | tr '\n' ' ')"; fail=1
+    else
+        printf '  PK       : todas as tabelas\n'
+    fi
+
+    local col
+    col="$(db_sql -e "SELECT table_collation, COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME' GROUP BY table_collation")"
+    if [ "$(printf '%s\n' "$col" | wc -l)" -gt 1 ]; then
+        printf '  COLLATION: divergente ->\n%s\n' "$(printf '%s\n' "$col" | sed 's/^/             /')"; fail=1
+    else
+        printf '  collation: %s\n' "$(printf '%s' "$col" | cut -f1)"
+    fi
+
+    local ncol
+    ncol="$(db_sql -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='$DB_NAME' AND collation_name IS NOT NULL AND collation_name NOT IN ('$DB_COLLATION','utf8mb4_bin')")"
+    if [ "$ncol" != "0" ]; then
+        printf '  COLUNAS  : %s fora de %s (utf8mb4_bin e intencional)\n' "$ncol" "$DB_COLLATION"; fail=1
+    else
+        printf '  colunas  : %s (exceto utf8mb4_bin dos payloads JSON)\n' "$DB_COLLATION"
+    fi
+
+    printf '  FKs      : %s\n' "$(db_sql -e "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema='$DB_NAME'")"
+    printf '  engine   : %s\n' "$(db_sql -e "SELECT GROUP_CONCAT(DISTINCT engine) FROM information_schema.tables WHERE table_schema='$DB_NAME'")"
+
+    # migrations: drift de arquivo depois de aplicado
+    db_mig_table
+    local v sha atual
+    while IFS=$'\t' read -r v sha; do
+        [ -n "$v" ] || continue
+        [ -e "$DB_MIGRATIONS/$v.sql" ] || { printf '  migration: %s registrada e o arquivo sumiu\n' "$v"; fail=1; continue; }
+        atual="$(db_mig_sha "$DB_MIGRATIONS/$v.sql")"
+        [ "$atual" = "$sha" ] || { printf '  migration: %s mudou depois de aplicada\n' "$v"; fail=1; }
+    done < <(db_sql -e 'SELECT version, checksum FROM schema_migrations ORDER BY version')
+    printf '  migrations: %s registradas\n' "$(db_sql -e 'SELECT COUNT(*) FROM schema_migrations')"
+
+    # integridade fisica
+    local ruim
+    ruim="$(mariadb -N -B "$DB_NAME" -e "CHECK TABLE $(db_sql -e "SELECT GROUP_CONCAT(CONCAT('\`',table_name,'\`')) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'")" 2>&1 | awk -F'\t' '$NF!="OK"' || true)"
+    if [ -n "$ruim" ]; then printf '  CHECK    :\n%s\n' "$ruim"; fail=1; else printf '  CHECK    : ok\n'; fi
+
+    [ "$fail" -eq 0 ] || { echo "  => pendencias acima (rode 'fivem db collate')"; return 1; }
+    return 0
 }
 
 cmd_help() {
@@ -273,6 +488,9 @@ fivem — operacao do FXServer (servidor)
   fivem players         jogadores online
   fivem db              estado do banco (versao, tabelas, tamanho, backup)
   fivem db backup       gera dump comprimido em /opt/fivem/backups/db
+  fivem db migrate      aplica scripts/migrations/*.sql pendentes (uma vez cada)
+  fivem db collate      converge charset/collation do schema (idempotente)
+  fivem db verify       PK, collation, FKs, drift de migration, CHECK TABLE
   fivem say "texto"     mensagem no chat (so no modo classico)
   fivem send "cmd"      comando cru (so no modo classico)
   fivem edit [arquivo]  edita config (padrao server.cfg)
