@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# ============================================================================
+# wan-check — verifica a exposição da porta do FiveM nas 3 camadas
+#
+#   1) local   → o servidor responde na própria máquina
+#   2) externo → o mundo alcança (check-host.net)
+#   3) humano  → um celular no 4G consegue conectar
+#
+# Somente leitura: não altera firewall, nftables nem o servidor.
+#
+# Uso:
+#   sudo ./wan-check                 # porta 30120
+#   ./wan-check --port 30120         # sem sudo (pula checagem de firewall)
+#   ./wan-check --yes                # não pergunta nada
+# ============================================================================
+set -uo pipefail
+export LC_ALL=C
+
+PORT=30120
+HOST=127.0.0.1
+ASSUME_YES=0
+
+usage() {
+    cat <<EOF
+uso: $(basename "$0") [--port N] [--yes]
+
+  --port N   porta a testar (padrão: 30120)
+  --yes      não pedir confirmação
+  -h|--help  esta ajuda
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --port)   PORT="${2:-}"; shift 2 ;;
+        --port=*) PORT="${1#*=}"; shift ;;
+        -y|--yes) ASSUME_YES=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "argumento desconhecido: $1" >&2; usage >&2; exit 1 ;;
+    esac
+done
+
+case "$PORT" in
+    ''|*[!0-9]*) echo "porta inválida: $PORT" >&2; exit 1 ;;
+esac
+
+falhou=0
+ok()   { printf '  [ok]   %s\n' "$1"; }
+warn() { printf '  [aviso] %s\n' "$1"; }
+bad()  { printf '  [falha] %s\n' "$1"; falhou=1; }
+
+echo "== 1. Identidade do link ================================"
+
+pub=""
+if command -v curl >/dev/null 2>&1; then
+    pub="$(curl -fsS --max-time 8 https://api.ipify.org 2>/dev/null || true)"
+fi
+
+if [ -z "$pub" ]; then
+    warn "não consegui descobrir o IP público (sem internet ou curl ausente)"
+else
+    ok "IP público: $pub"
+fi
+
+locais="$(ip -4 -br addr show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1)"
+if [ -z "$locais" ]; then
+    warn "nenhum IPv4 global nas interfaces"
+else
+    echo "  interfaces:"
+    printf '    %s\n' $locais
+fi
+
+if [ -n "$pub" ]; then
+    achou=0
+    for ip in $locais; do
+        [ "$ip" = "$pub" ] && achou=1
+    done
+    if [ "$achou" -eq 1 ]; then
+        ok "o IP público está numa interface: sem NAT na frente"
+    else
+        warn "o IP público NÃO está nas interfaces: NAT/CGNAT ou roteador na frente"
+        warn "se for CGNAT, nenhuma regra de porta resolve — veja docs/03-wan-f3.md §6"
+    fi
+fi
+
+echo
+echo "== 2. O servidor está escutando? ========================"
+
+if command -v ss >/dev/null 2>&1; then
+    tcp="$(ss -lntH 2>/dev/null | awk -v p=":$PORT" '$4 ~ p {print $4}' | head -1)"
+    udp="$(ss -lnuH 2>/dev/null | awk -v p=":$PORT" '$4 ~ p {print $4}' | head -1)"
+
+    [ -n "$tcp" ] && ok "TCP escutando em $tcp" || bad "nenhum listener TCP na porta $PORT"
+    [ -n "$udp" ] && ok "UDP escutando em $udp" || warn "nenhum listener UDP na porta $PORT (o FiveM usa UDP)"
+else
+    warn "ss ausente: pulei a checagem de listener"
+fi
+
+if command -v curl >/dev/null 2>&1; then
+    code="$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 5 "http://$HOST:$PORT/info.json" 2>/dev/null || true)"
+    if [ "$code" = "200" ]; then
+        ok "HTTP local em /info.json responde 200"
+    else
+        warn "HTTP local em /info.json não respondeu 200 (código: ${code:-sem resposta})"
+        warn "se a porta não for 30120, ignore esta linha"
+    fi
+fi
+
+echo
+echo "== 3. Firewall =========================================="
+
+if [ "$(id -u)" -ne 0 ]; then
+    warn "sem root: não consigo ler o nftables (rode com sudo para checar)"
+elif command -v nft >/dev/null 2>&1; then
+    regras="$(nft list ruleset 2>/dev/null | grep -c "dport $PORT" || true)"
+    if [ "${regras:-0}" -gt 0 ]; then
+        ok "$regras regra(s) mencionando dport $PORT"
+        if nft list ruleset 2>/dev/null | grep "dport $PORT" | grep -q 'iifname'; then
+            ok "as regras usam iifname (restritas a uma interface)"
+        else
+            warn "há regra sem iifname: ela vale para TODAS as interfaces, inclusive WAN"
+        fi
+    else
+        warn "nenhuma regra com dport $PORT no nftables"
+    fi
+else
+    warn "nft ausente"
+fi
+
+echo
+echo "== 4. Teste externo (manual) ============================"
+if [ -n "$pub" ]; then
+    echo "  Abra no navegador (de qualquer lugar):"
+    echo "    http://$pub:$PORT/info.json"
+    echo "  Ou teste de vários países:"
+    echo "    https://check-host.net/check-tcp?host=$pub:$PORT"
+else
+    echo "  Descubra seu IP público e use:"
+    echo "    https://check-host.net/check-tcp?host=<IP>:$PORT"
+fi
+echo "  Será que um estranho consegue conectar agora?"
+if [ "$ASSUME_YES" -eq 0 ] && [ -t 0 ]; then
+    printf '  Se sim, a porta está aberta na WAN — pressione ENTER para continuar. '
+    read -r _
+fi
+
+echo
+echo "== 5. Teste humano (o único que vale) ==================="
+echo "  No celular, com Wi-Fi DESLIGADO (4G/5G):"
+echo "    1. abra http://$pub:$PORT/info.json  (deve devolver JSON)"
+echo "    2. conecte no cliente FiveM pelo mesmo endereço"
+echo "  Se a camada 1 passa e a 2 falha: redirecionamento, firewall ou CGNAT."
+echo "  Se a 2 passa e a 3 falha: cliente, DNS em cache ou versão do jogo."
+
+echo
+if [ "$falhou" -eq 0 ]; then
+    echo "Resumo: camadas locais OK. Falta o teste externo e o humano."
+else
+    echo "Resumo: há falha local — resolva antes de testar de fora."
+fi
+exit "$falhou"

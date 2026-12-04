@@ -23,8 +23,9 @@ jobs:
         run: |
           bash -n scripts/fivem
           bash -n templates/fivem
+          bash -n scripts/wan-check
       - name: ShellCheck
-        run: shellcheck -S warning scripts/fivem templates/fivem
+        run: shellcheck -S warning scripts/fivem templates/fivem scripts/wan-check
 
   gitleaks:
     name: Varredura de segredos (gitleaks)

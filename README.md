@@ -4,6 +4,10 @@
 
 [![CI](https://github.com/gsklukao/fivem-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/gsklukao/fivem-linux/actions/workflows/ci.yml)
 
+> **Comece por aqui:** [`docs/COMO-COMECAR.md`](docs/COMO-COMECAR.md) — mapa,
+> pré-requisitos e o caminho mínimo em 5 passos.
+> O que ainda **não** foi testado em jogo: [`docs/VALIDACAO.md`](docs/VALIDACAO.md).
+
 Tutorial completo (instalação, configuração, hardening, operação e desenvolvimento) para montar um servidor FiveM no Linux — escrito a partir de um host real, com erros e correções registrados.
 
 > **Status:** **F4 inteira concluída em bancada (08/11/2026) — F0…F2b, F4, F4b…F4r; só falta o teste do jogador nas fases marcadas** — servidor de RP no ar com 32 slots, **somente LAN**, systemd + **txAdmin v8.1.2** no painel `40120` (LAN/tailnet), artefato **38055**, **MariaDB 11.8.6** local, **Qbox 1.24.1** (`ox_lib`, `oxmysql`, `ox_inventory`, `ox_target`), **`illenium-appearance` 5.7.0**, **`qbx_idcard`/`qbx_cityhall`/`MugShotBase64`** (identidade/CNH), **`qbx_police`/`qbx_prison`/`ox_doorlock`** (polícia/cadeia), **`Renewed-Banking`** (banco), **`qbx_garages`/`qbx_vehicleshop`/`qbx_vehiclekeys`** (veículos), **`qbx_spawn`/`qbx_properties`** (spawn/casas), **`srv1_hud`/`qbx_radialmenu`** (HUD/radial), **`qbx_medical`/`qbx_ambulancejob`** (saúde/morte/respawn + interior do Pillbox), **`mri_Qadmin`** (painel admin), **`npwd`/`screenshot-basic`/`pma-voice`** (celular/voz), **`srv1_drops`** (bolsa de drop como prop + alvo **E**), **`srv1_noradio`** (rádio de música do carro desligado). Interações só até **3 m** (`ox_target:maxDistance`). **46 resources**, boot limpo, selftest **79/79**, banco conectado. **F3 (WAN)** só com aprovação. Nada exposto na WAN.
@@ -37,7 +41,16 @@ Tutorial completo (instalação, configuração, hardening, operação e desenvo
 │   │   └── a1-rag-e-ollama.md
 │   ├── _fontes/              # material bruto de pesquisa
 │   │   └── informacoes.md
-│   └── (capítulos 00–13)     # em construção
+│   ├── COMO-COMECAR.md       # porta de entrada: mapa e caminho mínimo
+│   ├── 01-instalacao.md      # F1 consolidada, em ordem de execução
+│   ├── 03-wan-f3.md          # F3: liberar WAN (DDNS, portas, CGNAT, DMZ)
+│   ├── VALIDACAO.md          # o que só quem está no jogo pode testar
+│   ├── GUIA-RECURSOS.md      # resources no ar e como testar cada um
+│   ├── SEGREDOS.md           # política de senha/key/convar
+│   ├── INDICE.md             # índice da memória do projeto
+│   ├── DECISOES/             # ADRs (uma por decisão)
+│   ├── BUGS/                 # um arquivo por bug real
+│   └── AUDITORIA/            # auditoria estática da base
 ├── kb/                       # RAG local (FTS5 + embeddings Ollama)
 │   ├── src/                  # ingest, search, cli, mcp
 │   ├── data/fivemkb.sqlite   # base (fora do Git)
