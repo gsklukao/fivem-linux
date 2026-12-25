@@ -18,7 +18,7 @@
 #   fivem edit [arquivo]  -> edita config (padrao: server.cfg)
 #   fivem help            -> ajuda
 #
-# Roda como root (systemctl + journalctl). Nao abre nada na WAN.
+# Roda como root (systemctl + journalctl). Nao altera o firewall.
 # =============================================================================
 set -uo pipefail
 export LC_ALL=C
@@ -82,11 +82,18 @@ uptime_human() {
 }
 
 wan_state() {
-    if nft list chain inet filter input 2>/dev/null | grep -qE 'iifname "ppp\*" (tcp|udp) dport 30120'; then
-        echo "ABERTA (cuidado)"
-    else
-        echo "fechada"
-    fi
+    local regras tcp=0 udp=0
+    [ "$(id -u)" -eq 0 ] || { echo "rode com sudo para ver"; return; }
+    regras="$(nft list chain inet filter input 2>/dev/null)" \
+        || { echo "sem a tabela inet filter (docs/02-firewall-nftables.md)"; return; }
+    grep -qE 'tcp dport 30120 .*accept' <<<"$regras" && tcp=1
+    grep -qE 'udp dport 30120 .*accept' <<<"$regras" && udp=1
+    case "$tcp$udp" in
+        11) echo "30120 liberada (tcp+udp)" ;;
+        10) echo "falta liberar 30120/udp" ;;
+        01) echo "falta liberar 30120/tcp" ;;
+        *)  echo "30120 fechada" ;;
+    esac
 }
 
 wait_ready() {
@@ -112,20 +119,20 @@ cmd_status() {
             printf '  servico : NO AR (ha %s)\n' "$(uptime_human)"
             printf '  versao  : %s\n' "$ver"
             printf '  online  : %s/%s\n' "$(player_count)" "$(server_slots)"
-            printf '  portas  : 30120 tcp+udp (LAN)\n'
-            printf '  txAdmin : %s\n' "$(txadmin_up && echo 'http://192.168.1.1:40120' || echo 'fora do ar')"
-            printf '  WAN     : %s\n' "$(wan_state)"
+            printf '  portas  : 30120 tcp+udp\n'
+            printf '  txAdmin : %s\n' "$(txadmin_up && echo 'no ar (http://localhost:40120 pelo tunel SSH)' || echo 'fora do ar')"
+            printf '  firewall: %s\n' "$(wan_state)"
         else
             printf 'FiveM / servidor\n'
             printf '  servico : ATIVO, mas o servidor (30120) nao responde\n'
-            printf '  txAdmin : %s\n' "$(txadmin_up && echo 'http://192.168.1.1:40120' || echo 'fora do ar')"
-            printf '  WAN     : %s\n' "$(wan_state)"
+            printf '  txAdmin : %s\n' "$(txadmin_up && echo 'no ar (http://localhost:40120 pelo tunel SSH)' || echo 'fora do ar')"
+            printf '  firewall: %s\n' "$(wan_state)"
             printf '\n  ver o motivo: fivem log     (ou o painel do txAdmin)\n'
         fi
     else
         printf 'FiveM / servidor\n'
         printf '  servico : PARADO\n'
-        printf '  WAN     : %s\n' "$(wan_state)"
+        printf '  firewall: %s\n' "$(wan_state)"
         printf '\n  iniciar: fivem start\n'
     fi
 }
@@ -179,7 +186,7 @@ cmd_log() {
 require_classic() {
     if txadmin_up; then
         echo "modo txAdmin ativo: o FIFO vai para o monitor, nao para o servidor." >&2
-        echo "use o console do painel: http://192.168.1.1:40120 (ou 100.64.0.10 na tailnet)" >&2
+        echo "use o console do painel: http://localhost:40120 (pelo tunel SSH, docs/04-txadmin.md)" >&2
         return 1
     fi
     return 0
@@ -498,7 +505,7 @@ fivem — operacao do FXServer (servidor)
 
 Com o txAdmin ativo, comandos do jogo vao pelo console do painel (40120);
 o FIFO do modo classico fala com o monitor, nao com o servidor.
-Nada e publicado na WAN: 30120 fica so na LAN/tailnet.
+O painel nao fica exposto: acesse por tunel SSH (docs/04-txadmin.md).
 EOF
 }
 

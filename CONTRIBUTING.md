@@ -1,14 +1,16 @@
 # Como contribuir
 
-Obrigado pelo interesse. Este repositório é um **registro de laboratório**: o
-valor está em documentar o que funcionou, o que falhou e por quê — não em ter o
-"pack definitivo".
+Obrigado pelo interesse. O repositório tem duas partes, com regras diferentes:
+
+- **Tutorial** (`docs/01` a `docs/09`): passo a passo para quem está montando o
+  próprio servidor.
+- **Diário** (`docs/_lab/`, `docs/BUGS/`, `docs/DECISOES/`): histórico do que foi
+  testado, com datas, versões e erros.
 
 ## Antes de abrir qualquer coisa
 
 1. Leia [`docs/COMO-COMECAR.md`](docs/COMO-COMECAR.md) e confira se o seu caso já
-   está em [`docs/VALIDACAO.md`](docs/VALIDACAO.md) (pode ser algo que ninguém
-   testou em jogo ainda).
+   está na tabela "Problemas comuns" do capítulo.
 2. Procure nas issues existentes.
 3. Se for **falha de segurança**, **não** abra issue pública: siga
    [`SECURITY.md`](SECURITY.md).
@@ -22,7 +24,7 @@ Nunca cole em issue, PR, print ou commit:
 - webhook do Discord, token de bot, chave de API;
 - IP público real, hostname interno, Machine ID ou UUID da sua máquina.
 
-Use valores de exemplo: IP `203.0.113.10`, LAN `192.168.1.10`. Se um segredo já
+No tutorial, use marcadores como `<IP_DA_VPS>`; em logs, o IP `203.0.113.10`. Se um segredo já
 entrou, **rotacione primeiro** e depois abra o PR.
 
 ## Abrindo uma issue
@@ -71,7 +73,17 @@ tipo(escopo): resumo no imperativo
 
 Tipos usados: `feat`, `fix`, `docs`, `chore`, `security`, `refactor`, `test`.
 
-## Estilo das notas de bancada
+## Estilo do tutorial
+
+- Escreva como instrução ("instale", "confira"), não como relato ("instalei", "no
+  meu host era assim").
+- Cada passo tem o comando e o resultado esperado.
+- O que o leitor precisa trocar vai entre `< >` e entra na tabela de
+  [`COMO-COMECAR.md`](docs/COMO-COMECAR.md).
+- O cenário é uma VPS com IP público. Data, versão testada e histórico vão para o
+  diário.
+
+## Estilo do diário
 
 Toda nota em `docs/_lab/` segue a mesma forma:
 

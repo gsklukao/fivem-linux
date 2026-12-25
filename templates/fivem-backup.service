@@ -1,0 +1,8 @@
+# Instalar em /etc/systemd/system/fivem-backup.service (docs/08-operacao.md)
+[Unit]
+Description=Backup do servidor FiveM (txData + banco)
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fivem-backup

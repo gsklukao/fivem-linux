@@ -1,22 +1,19 @@
-# Validação em jogo — o que só quem joga pode confirmar
+# Checklist de testes no jogo
 
-Bancada prova que o servidor **sobe**: boot limpo, `selftest`, banco conectado,
-nenhum `Access denied`. Não prova que a mecânica **funciona para o jogador** —
-isso só um personagem em jogo confirma.
-
-Este arquivo existe para acabar com o "concluído (falta teste em jogo)": cada
-linha é um teste objetivo, com a tecla, o esperado e uma caixa para marcar.
-
-**Regra:** nada é anunciado como funcionando sem a caixa marcada. Se o teste
-falhar, abra uma issue `Erro em resource` com o log — não apague a linha.
+O log limpo prova que o servidor **sobe**. Só um jogador prova que a mecânica
+**funciona**. Use esta lista depois de instalar os recursos do
+[capítulo 6](06-recursos.md) e antes de abrir para o público.
 
 ## Como usar
 
-1. Entre no servidor com **dois** personagens quando o teste pedir (celular,
-   voz, WhatsApp).
-2. Faça o teste, marque `[x]` no seu fork/PR e diga a versão do artefato.
-3. Se o resultado for diferente do esperado, anexe `journalctl -u fivem -n 200`
-   e o F8 do cliente.
+1. Pule as linhas de recursos que você não instalou.
+2. Use **dois** personagens quando o teste pedir (celular, voz, WhatsApp).
+3. Faça o teste e marque a caixa na sua cópia.
+4. Se der diferente do esperado, veja `fivem log 200` e o `F8` do jogo.
+
+A coluna **Fase** aponta para a nota técnica em [`_lab/`](_lab/README.md). Alguns
+resultados (morte em dois estágios, cemitério, tela de morte) dependem dos patches e
+resources `srv1_*` do projeto.
 
 ## Núcleo e interface
 
@@ -78,5 +75,5 @@ falhar, abra uma issue `Erro em resource` com o log — não apague a linha.
 
 - Carga real (32 jogadores simultâneos): precisa de teste de estresse, não de
   um personagem.
-- WAN: depende do provedor — ver [`03-wan-f3.md`](03-wan-f3.md).
-- Backup/restauração: é ensaio de operação, não de jogo (F5).
+- Acesso pela internet: ver [`07-publicar.md`](07-publicar.md).
+- Backup e restauração: ver [`08-operacao.md`](08-operacao.md).

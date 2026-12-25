@@ -79,7 +79,7 @@ if [ -n "$pub" ]; then
         ok "o IP público está numa interface: sem NAT na frente"
     else
         warn "o IP público NÃO está nas interfaces: NAT/CGNAT ou roteador na frente"
-        warn "se for CGNAT, nenhuma regra de porta resolve — veja docs/03-wan-f3.md §6"
+        warn "em algumas VPS isso é normal (NAT 1:1): confirme com o teste externo"
     fi
 fi
 
@@ -115,13 +115,20 @@ elif command -v nft >/dev/null 2>&1; then
     regras="$(nft list ruleset 2>/dev/null | grep -c "dport $PORT" || true)"
     if [ "${regras:-0}" -gt 0 ]; then
         ok "$regras regra(s) mencionando dport $PORT"
-        if nft list ruleset 2>/dev/null | grep "dport $PORT" | grep -q 'iifname'; then
-            ok "as regras usam iifname (restritas a uma interface)"
-        else
-            warn "há regra sem iifname: ela vale para TODAS as interfaces, inclusive WAN"
-        fi
+        for proto in tcp udp; do
+            if nft list ruleset 2>/dev/null | grep -qE "$proto dport $PORT .*accept"; then
+                ok "$PORT/$proto liberada"
+            else
+                bad "$PORT/$proto não está liberada — veja docs/02-firewall-nftables.md"
+            fi
+        done
     else
-        warn "nenhuma regra com dport $PORT no nftables"
+        bad "nenhuma regra com dport $PORT no nftables — veja docs/02-firewall-nftables.md"
+    fi
+    if nft list ruleset 2>/dev/null | grep -qE 'dport (40120|3306) .*accept'; then
+        bad "txAdmin (40120) ou MariaDB (3306) liberado no firewall: remova a regra"
+    else
+        ok "txAdmin (40120) e MariaDB (3306) sem regra de entrada"
     fi
 else
     warn "nft ausente"
@@ -149,7 +156,7 @@ echo "== 5. Teste humano (o único que vale) ==================="
 echo "  No celular, com Wi-Fi DESLIGADO (4G/5G):"
 echo "    1. abra http://$pub:$PORT/info.json  (deve devolver JSON)"
 echo "    2. conecte no cliente FiveM pelo mesmo endereço"
-echo "  Se a camada 1 passa e a 2 falha: redirecionamento, firewall ou CGNAT."
+echo "  Se a camada 1 passa e a 2 falha: nftables ou firewall do provedor."
 echo "  Se a 2 passa e a 3 falha: cliente, DNS em cache ou versão do jogo."
 
 echo
