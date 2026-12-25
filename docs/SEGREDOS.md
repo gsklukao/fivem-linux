@@ -52,8 +52,7 @@ servidor expõe `sv_licenseKeyToken`.
 1. **Troque o segredo no provedor** — remover do commit não basta, o objeto
    antigo continua acessível.
 2. Só depois limpe o histórico (`git filter-repo`), se o repo já foi público.
-3. Registre a rotação no `README.md` (houve uma: license key apareceu numa
-   saída de terminal durante o diagnóstico da F4).
+3. Atualize o `secrets.cfg` e reinicie com `fivem restart`.
 
 ## 4. Antes de cada push
 

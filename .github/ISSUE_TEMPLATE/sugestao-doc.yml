@@ -14,7 +14,7 @@ body:
     id: arquivo
     attributes:
       label: Arquivo ou seção
-      placeholder: "ex.: docs/01-instalacao.md §7"
+      placeholder: "ex.: docs/03-instalar-fxserver.md, passo 7"
     validations:
       required: true
 

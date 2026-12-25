@@ -1,9 +1,8 @@
-# Guia rápido — o que tem no servidor e como testar no jogo
+# Teclas, comandos e como testar cada recurso
 
-Mapa dos resources que sobem hoje (`/opt/fivem/server-data/server.cfg`) e o
-caminho mais curto para testar cada um dentro do jogo. Ordem de boot: o
-`server.cfg` manda; se um resource não estiver listado aqui, ele não está
-rodando.
+Use este guia depois do [capítulo 6](06-recursos.md): para cada recurso, ele diz para
+que serve e o jeito mais curto de testar no jogo. Só vale o que você instalou e
+ligou com `ensure` no `server.cfg`.
 
 ## Base (não se testa, só existe)
 
@@ -39,7 +38,7 @@ rodando.
 | `qbx_vehiclekeys` | chaves e tranca | **L** tranca/destranca perto do carro |
 | `qbx_vehicleshop` | loja de veículos | ir na loja (blip) e comprar |
 | `qbx_garages` | garagens | blip de garagem, guardar/retirar |
-| `srv1_garagem` | garagem própria do projeto | `/darcarro` |
+| `srv1_garagem` | dá um carro de teste para admin | `/darcarro` |
 
 ## Serviços / trabalhos
 
@@ -70,7 +69,7 @@ rodando.
 
 | Resource | O que é | Como testar |
 |---|---|---|
-| `srv1_selftest` | checagem no boot (`[SELFTEST] OK/FALHA`) | ver o log do servidor no boot; resumo `79/79 ok` |
+| `srv1_selftest` | checagem no boot (`[SELFTEST] OK/FALHA`) | ver o log do servidor no boot; todas as linhas `OK` (ele confere o conjunto completo de recursos) |
 | `srv1_duty` | força `onduty = false` ao deslogar/cair | entrar de serviço, deslogar, voltar e conferir que está fora de serviço |
 
 ## Teclas de atalho (padrão do projeto)

@@ -1,220 +1,148 @@
-# 01 — Instalação base e primeiro boot (LAN only)
+# 3. Instalar o FXServer
 
-Este capítulo condensa a fase **F1** em ordem de execução. O log completo, com
-saídas reais e tentativas que falharam, está em [`_lab/f1-install.md`](_lab/f1-install.md).
+**Ao final:** o FXServer está instalado em `/opt/fivem`, com usuário próprio e
+license key válida, e subiu uma vez à mão.
 
-**Objetivo:** FXServer rodando por `systemd`, com usuário dedicado, artefato
-verificável, firewall fechado e zero exposição na WAN.
+Rode tudo como root (`sudo -i`).
 
-> Tempo estimado: 30–45 min. Pré-requisitos em [`COMO-COMECAR.md`](COMO-COMECAR.md).
-> Convenção: interface WAN chamada `wan0` e LAN `lan1`. Ajuste aos seus nomes
-> (`ens18`, `eth0`, `enp1s0`…).
+## Passo 1: crie o usuário do serviço
 
----
-
-## 1. Baseline (5 minutos que economizam horas)
-
-Antes de instalar, registre o "antes":
-
-```bash
-hostnamectl > $HOME/baseline.txt
-lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINT >> $HOME/baseline.txt
-free -h >> $HOME/baseline.txt
-ip -br addr >> $HOME/baseline.txt
-ss -lntup >> $HOME/baseline.txt
-systemd-analyze blame | head -20 >> $HOME/baseline.txt
-```
-
-Checagens que já derrubaram instalação alheia:
-
-```bash
-grep -o 'sse4_2' /proc/cpuinfo | head -1     # precisa retornar sse4_2
-nproc && free -g && df -h /
-```
-
-## 2. Pacotes e ajustes do sistema
-
-```bash
-apt-get update -qq
-apt-get install -y restic iotop curl ca-certificates
-```
-
-Desligue o que não serve em headless (o `upower` falha com
-`user.max_user_namespaces = 0`):
-
-```bash
-systemctl mask --now upower.service
-```
-
-## 3. Usuário e grupo dedicados
-
-Nunca rode o FXServer como `root`.
+O servidor nunca roda como root. Este usuário não faz login:
 
 ```bash
 groupadd --system fivemadm
 useradd --system --gid fivemadm --no-create-home \
-        --home-dir /opt/fivem --shell /usr/sbin/nologin fivem
-id fivem    # uid dedicado, gid dedicado (exemplo)
+  --home-dir /opt/fivem --shell /usr/sbin/nologin fivem
+id fivem
 ```
 
-## 4. Layout de diretórios
+## Passo 2: crie as pastas
+
+```bash
+install -d -o root  -g fivemadm -m 750 /opt/fivem /opt/fivem/artifacts /opt/fivem/backups
+install -d -o fivem -g fivemadm -m 750 /opt/fivem/logs /opt/fivem/packages
+```
+
+A estrutura final fica assim:
 
 ```text
 /opt/fivem/
-├── artifacts/
-│   ├── 38055/                 # binários (root:fivemadm, 750)
-│   ├── packages/fx-38055.tar.xz
-│   ├── MANIFEST               # build, URL, SHA-256, data
-│   └── SHA256SUMS
-├── current -> artifacts/38055 # troca de versão = troca de symlink
-├── server-data/               # fivem:fivemadm, 750
-│   ├── resources/
-│   ├── server.cfg             # 640
-│   └── secrets.cfg            # 600  (fora do git)
-├── logs/                      # fivem:fivemadm, 750
-└── backups/                   # root:fivemadm, 750
+├── artifacts/<BUILD>/          binários do FXServer, uma pasta por versão
+├── current -> artifacts/<BUILD>  versão em uso
+├── server-data/                configuração, resources e dados do txAdmin
+├── packages/                   pacotes baixados e seus hashes
+├── logs/
+└── backups/
 ```
 
-Separar binário de dados é o que permite **rollback sem perder nada**: basta
-reapontar `current`.
+Binários e dados ficam separados. Trocar de versão é só apontar `current` para
+outra pasta.
 
-## 5. Artefato com hash conferido
+## Passo 3: baixe o artefato recomendado
 
-Baixe do [servidor de artefatos](https://runtime.fivem.net/artifacts/fivem/build_proot_linux/master/)
-e confira o SHA-256 **antes** de extrair:
+A API do Cfx.re informa a versão recomendada e o link:
 
 ```bash
-cd /opt/fivem/artifacts/packages
-curl -fLO https://runtime.fivem.net/artifacts/fivem/build_proot_linux/master/<BUILD>/<COMMIT>/fx.tar.xz
-sha256sum fx.tar.xz | tee -a ../SHA256SUMS
-mkdir -p /opt/fivem/artifacts/<BUILD>
-tar -xJf fx.tar.xz -C /opt/fivem/artifacts/<BUILD>
-ln -sfn /opt/fivem/artifacts/<BUILD> /opt/fivem/current
+API=https://changelogs-live.fivem.net/api/changelog/versions/linux/server
+BUILD=$(curl -fsS "$API" | jq -r .recommended)
+URL=$(curl -fsS "$API" | jq -r .recommended_download)
+echo "build: $BUILD"
+echo "url:   $URL"
 ```
 
-Na referência: build **38055**, ~67 MiB. Guarde no `MANIFEST` build, URL, hash e
-data — é o que permite responder "qual versão estava no ar quando quebrou?".
+As duas linhas precisam ter valor. Baixe, teste e registre o hash:
 
-## 6. `server-data` e arquivos de configuração
+```bash
+cd /opt/fivem/packages
+curl -fL -o "fx-$BUILD.tar.xz" "$URL"
+xz -t "fx-$BUILD.tar.xz" && sha256sum "fx-$BUILD.tar.xz" | tee -a SHA256SUMS
+```
+
+O Cfx.re não publica hash oficial. O registro serve para você perceber se o
+arquivo mudar depois.
+
+## Passo 4: extraia e ative
+
+```bash
+mkdir "/opt/fivem/artifacts/$BUILD"
+tar -xJf "fx-$BUILD.tar.xz" -C "/opt/fivem/artifacts/$BUILD" --no-same-owner
+chown -R root:fivemadm "/opt/fivem/artifacts/$BUILD"
+chmod -R g+rX,o-rwx "/opt/fivem/artifacts/$BUILD"
+ln -sfn "artifacts/$BUILD" /opt/fivem/current
+ls -l /opt/fivem/current/run.sh
+```
+
+O último comando deve listar o `run.sh`.
+
+## Passo 5: baixe os resources básicos
 
 ```bash
 git clone --depth 1 https://github.com/citizenfx/cfx-server-data.git /opt/fivem/server-data
+install -d "/opt/fivem/server-data/resources/[system]"
+cp -a /opt/fivem/current/alpine/opt/cfx-server/citizen/system_resources/chat \
+  "/opt/fivem/server-data/resources/[system]/"
 ```
 
-> O `cfx-server-data` está **arquivado** pelo próprio CitizenFX. Serve para o
-> boot vanilla; para produção o caminho é o recipe do txAdmin/Qbox (F4).
+O `chat` é copiado à parte porque vem dentro do artefato, e não no
+`cfx-server-data`.
 
-Permissões e segredo:
+## Passo 6: crie a license key
+
+1. Entre em <https://portal.cfx.re/servers/registration-keys> com a sua conta.
+2. Crie uma key nova.
+3. Copie o valor. Ele é secreto: não cole em chat, print ou commit.
+
+## Passo 7: configure
+
+```bash
+cd "$HOME/FIVEM"
+install -m 640 templates/server-minimo.cfg   /opt/fivem/server-data/server.cfg
+install -m 600 templates/secrets.cfg.example /opt/fivem/server-data/secrets.cfg
+nano /opt/fivem/server-data/secrets.cfg
+```
+
+Preencha a linha da license key e salve (`Ctrl+O`, `Enter`, `Ctrl+X`):
+
+```cfg
+set sv_licenseKey "<SUA_LICENSE_KEY>"
+```
+
+Deixe o resto como está; a senha do banco entra no capítulo 5. Ajuste o dono dos
+arquivos:
 
 ```bash
 chown -R fivem:fivemadm /opt/fivem/server-data
-chmod 640 /opt/fivem/server-data/server.cfg
-install -m 600 /dev/null /opt/fivem/server-data/secrets.cfg
-printf '# no git, modo 600\nset sv_licenseKey "COLE_AQUI"\n' > /opt/fivem/server-data/secrets.cfg
 ```
 
-E no topo do `server.cfg`:
-
-```cfg
-exec secrets.cfg
-```
-
-Regra do projeto: license key e senha de banco **só** existem dentro de
-`secrets.cfg`. Política completa em [`SEGREDOS.md`](SEGREDOS.md).
-
-## 7. Primeiro boot — e o erro que todo mundo encontra
-
-Antes de criar serviço, teste à mão para ver o log na sua frente:
+## Passo 8: suba uma vez à mão
 
 ```bash
-runuser -u fivem -- bash -c 'cd /opt/fivem/server-data && \
-  /opt/fivem/current/run.sh +exec server.cfg'
+cd /opt/fivem/server-data
+runuser -u fivem -- env HOME=/opt/fivem /opt/fivem/current/run.sh +exec server.cfg
 ```
 
-Se aparecer:
+Procure por estas linhas:
 
 ```text
-This server does not have a license key specified. Please set the sv_licenseKey
-console variable to a key from https://portal.cfx.re/servers/registration-keys.
-[svadhesive] Error: This server does not have a license key specified.
+Server license key authentication succeeded. Welcome!
+Started resource chat
 ```
 
-…não é bug seu. **`sv_lan` não dispensa a license key** nos builds recentes,
-apesar do que diz a documentação antiga. Testado com `+set sv_lan 1` e o
-resultado foi o mesmo. Crie a key em <https://portal.cfx.re> e coloque no
-`secrets.cfg`.
-
-Boot correto:
-
-```text
-[svadhesive] Authenticating server license key...
-[svadhesive] Server license key authentication succeeded. Welcome!
-[resources] Started resource mapmanager / spawnmanager / baseevents / chat
-```
-
-## 8. `systemd`
-
-Unidade versionada em [`templates/fivem.service`](../templates/fivem.service).
-O que importa:
-
-- `User=fivem`, `Group=fivemadm`, `WorkingDirectory=/opt/fivem/server-data`;
-- sandbox: `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`,
-  `NoNewPrivileges`, `CapabilityBoundingSet=` (vazio), `RestrictAddressFamilies`,
-  `SystemCallFilter=@system-service`;
-- **sem** `MemoryDenyWriteExecute` (o JIT do V8 precisa de página executável);
-- limites: `CPUQuota`, `MemoryHigh`, `MemoryMax`, `TasksMax`, `LimitNOFILE`.
+Em **outro terminal** da VPS, confira se ele responde:
 
 ```bash
-install -m 644 templates/fivem.service /etc/systemd/system/fivem.service
-systemctl daemon-reload
-systemctl enable --now fivem
-systemctl status fivem --no-pager
-```
-
-Se a unit reiniciar em loop com `start-limit-hit`, o motivo está no `journalctl`
-— quase sempre key ausente ou permissão de escrita no `server-data`.
-
-## 9. Firewall: LAN sim, WAN não
-
-O erro clássico é abrir `30120` "para testar" e esquecer. A regra precisa ser
-explícita na interface **interna**:
-
-```nft
-iifname { "lan1", "tailscale0" } tcp dport 30120 accept
-iifname { "lan1", "tailscale0" } udp dport 30120 accept
-iifname { "lan1", "tailscale0" } tcp dport 40120 accept   # txAdmin
-```
-
-`40120` é HTTP/**TCP** — não precisa de UDP. Valide antes de aplicar:
-
-```bash
-nft -c -f /etc/nftables.conf   # -c = check, não aplica
-nft -f /etc/nftables.conf      # aplica de forma atômica
-```
-
-> Se houver Tailscale na máquina, **nunca** use `flush ruleset`: apaga as
-> tabelas da VPN e você perde o acesso.
-
-## 10. Verificação final
-
-```bash
-ss -lntup | grep -E '30120|40120'
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:30120/info.json
-systemctl is-active fivem
-journalctl -u fivem -b --no-pager | tail -20
 ```
 
-Esperado: `30120` em TCP e UDP, `/info.json` respondendo `200`, serviço `active`,
-nenhum `Access denied` no boot.
+O esperado é `200`. Volte ao terminal do servidor e pare com `Ctrl+C`.
 
-## Erros desta fase (todos já vividos)
+## Problemas comuns
 
-| Sintoma | Causa | Correção |
+| Mensagem | Causa | Correção |
 |---|---|---|
-| `This server does not have a license key` | key ausente; `sv_lan` não dispensa | preencher `secrets.cfg` |
-| `start-limit-hit` em loop | key ausente ou erro de permissão no `server-data` | ler `journalctl`, corrigir e `systemctl reset-failed fivem` |
-| `status=217/USER` no `upower` | `user.max_user_namespaces = 0` | `systemctl mask --now upower.service` |
-| Porta aberta "só para testar" | regra sem `iifname` na interface | ver [`03-wan-f3.md`](03-wan-f3.md) |
-| Servidor não aparece na lista | `sv_lan true` (proposital) | é esperado: só LAN até a F3 |
+| `does not have a license key specified` | key vazia ou `secrets.cfg` não lido | confira o passo 7 e a linha `exec secrets.cfg` |
+| `Couldn't find resource chat` | o `chat` não foi copiado | repita o passo 5 e o `chown` do passo 7 |
+| `Permission denied` | dono errado | repita o `chown` do passo 7 e o passo 4 |
+| `curl` não devolve `200` | o servidor não terminou de subir, ou caiu | leia as últimas linhas do terminal do servidor |
 
-Próximo passo: [`_lab/f2-txadmin.md`](_lab/f2-txadmin.md).
+**Próximo:** [4. Serviço e txAdmin](04-txadmin.md)

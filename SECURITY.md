@@ -29,16 +29,15 @@ pedindo contato e a conversa continua em privado.
 
 ## O que já é esperado por design
 
-- O servidor de referência é **LAN-only**; a F3 é opcional e documentada em
-  [`docs/03-wan-f3.md`](docs/03-wan-f3.md).
-- `sv_lan true` faz o servidor não aparecer na lista pública. É proposital.
+- SSH e a porta do jogo (`30120` TCP e UDP) ficam abertas na internet; o resto é
+  bloqueado. Ver [`docs/02-firewall-nftables.md`](docs/02-firewall-nftables.md).
 - A license key vive só em `secrets.cfg` (modo `600`, fora do git).
 
 ## Boas práticas que o repositório cobra
 
 - Nunca rode o FXServer como `root`.
 - Nunca exponha o txAdmin (`40120`) na internet.
-- Nunca use `flush ruleset` em máquina com Tailscale.
+- Nunca use `flush ruleset` no `nftables.conf`: apaga regras de outros programas.
 - Rotacione qualquer segredo que tenha aparecido em print, chat ou log.
 
 ## Prazo de resposta

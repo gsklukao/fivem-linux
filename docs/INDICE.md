@@ -2,15 +2,16 @@
 
 Ordem: o código manda; este índice só aponta. Divergiu → corrige o índice.
 
-## Entrada
-- `README.md` — stack, o que está no ar, portas, fases.
-- `docs/COMO-COMECAR.md` — porta de entrada: pré-requisitos, mapa e caminho mínimo.
-- `docs/01-instalacao.md` — F1 consolidada, em ordem de execução.
-- `docs/03-wan-f3.md` — F3: decidir/liberar WAN (DDNS, portas, CGNAT, DMZ) + `scripts/wan-check`.
-- `docs/VALIDACAO.md` — testes que só quem está no jogo pode confirmar.
+## Tutorial (VPS)
+- `README.md` — apresentação e lista dos capítulos.
+- `docs/COMO-COMECAR.md` — requisitos, valores a trocar e ordem dos capítulos.
+- `docs/01-preparar-vps.md` · `02-firewall-nftables.md` · `03-instalar-fxserver.md` · `04-txadmin.md`
+- `docs/05-banco-e-qbox.md` · `06-recursos.md` · `07-publicar.md` · `08-operacao.md`
+- `docs/VALIDACAO.md` — checklist de testes no jogo.
 - `CONTRIBUTING.md` · `SECURITY.md` — como contribuir e como reportar falha.
 
 ## Estado e fases
+- `docs/_lab/estado-do-projeto.md` — o que está no ar no laboratório, versões, fases e pendências.
 - `docs/GUIA-RECURSOS.md` — lista dos resources no ar + como testar cada um no jogo.
 - `docs/_lab/pipeline-fases.md` — F0…F4, gates e definição de pronto.
 - `docs/SEGREDOS.md` — política de segredo/convar e checklist antes do push (repo público).
