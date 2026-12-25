@@ -21,6 +21,7 @@ Ubuntu**: firewall, txAdmin, MariaDB, Qbox, recursos, backup e atualização.
 | 6 | [Recursos de roleplay](docs/06-recursos.md) | roupas, documentos, carros, polícia, celular |
 | 7 | [Publicar o servidor](docs/07-publicar.md) | testa de fora, domínio e lista pública |
 | 8 | [Operação do dia a dia](docs/08-operacao.md) | backup, restauração, atualização e diagnóstico |
+| 9 | [Segurança e governança](docs/09-seguranca-e-governanca.md) | papéis, auditoria, privacidade e incidentes |
 
 ## O que você vai ter
 
@@ -49,7 +50,7 @@ VPS com Ubuntu 24.04, 2 vCPU, 4 GB de RAM, 40 GB de disco e IPv4 público (recom
 | Pasta | Conteúdo |
 |---|---|
 | [`docs/`](docs/) | o tutorial e guias de apoio |
-| [`templates/`](templates/) | arquivos prontos: nftables, systemd, `server.cfg`, MariaDB |
+| [`templates/`](templates/) | arquivos prontos: nftables, systemd, `server.cfg`, MariaDB e modelos de governança |
 | [`scripts/`](scripts/) | backup, verificação de portas e migrations do banco |
 | [`patches/`](patches/README.md) | ajustes em resources de terceiros |
 | [`resources/local/`](resources/local/) | resources próprios (`srv1_*`) |

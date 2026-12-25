@@ -185,3 +185,5 @@ nft list chain inet filter input       # firewall
 3. Atualize o `secrets.cfg` e rode `fivem restart`.
 
 Mais detalhes em [`SEGREDOS.md`](SEGREDOS.md).
+
+**Próximo:** [9. Segurança e governança](09-seguranca-e-governanca.md)

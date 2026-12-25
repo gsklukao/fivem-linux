@@ -33,6 +33,8 @@ Sempre que aparecer algo entre `< >`, troque pelo seu valor, sem os sinais:
 | `<SUA_CHAVE_PUBLICA>` | a linha do arquivo `.pub` da sua chave SSH |
 | `<SUA_LICENSE_KEY>` | a key criada no portal Cfx.re |
 | `<SEU_ID_FIVEM>` | o seu número de identificação FiveM (capítulo 5) |
+| `<EX_MEMBRO>` | o usuário de quem saiu da equipe (capítulo 9) |
+| `<NOME_DO_SERVIDOR>` | o nome público do seu servidor |
 | `<ARQUIVO>`, `<RESOURCE>`, `<BUILD_ANTERIOR>` | o nome que o comando anterior listou |
 
 ## Os capítulos
@@ -47,6 +49,7 @@ Sempre que aparecer algo entre `< >`, troque pelo seu valor, sem os sinais:
 | 6 | [Recursos de roleplay](06-recursos.md) | roupas, documentos, carros, polícia, celular |
 | 7 | [Publicar o servidor](07-publicar.md) | jogadores entram pela internet |
 | 8 | [Operação do dia a dia](08-operacao.md) | backup, atualização e diagnóstico |
+| 9 | [Segurança e governança](09-seguranca-e-governanca.md) | acessos, registros e resposta a incidentes |
 
 ## Regras de segurança
 

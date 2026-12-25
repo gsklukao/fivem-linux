@@ -71,6 +71,7 @@ minutos.
 - [ ] Login SSH por senha desligado
 - [ ] `secrets.cfg` com permissão `600`
 - [ ] Backup automático ligado ([capítulo 8](08-operacao.md))
+- [ ] Lista de [segurança e governança](09-seguranca-e-governanca.md#confira-antes-de-abrir-ao-público) conferida
 - [ ] Você sabe se o provedor tem proteção contra DDoS que cobre UDP
 
 > Não publique o conteúdo do `/info.json`: ele traz um token ligado à sua license

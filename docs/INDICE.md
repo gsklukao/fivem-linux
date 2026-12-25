@@ -7,6 +7,7 @@ Ordem: o código manda; este índice só aponta. Divergiu → corrige o índice.
 - `docs/COMO-COMECAR.md` — requisitos, valores a trocar e ordem dos capítulos.
 - `docs/01-preparar-vps.md` · `02-firewall-nftables.md` · `03-instalar-fxserver.md` · `04-txadmin.md`
 - `docs/05-banco-e-qbox.md` · `06-recursos.md` · `07-publicar.md` · `08-operacao.md`
+- `docs/09-seguranca-e-governanca.md` — papéis, auditoria de resource, mudanças, LGPD e incidentes (modelos em `templates/governanca/`).
 - `docs/VALIDACAO.md` — checklist de testes no jogo.
 - `CONTRIBUTING.md` · `SECURITY.md` — como contribuir e como reportar falha.
 

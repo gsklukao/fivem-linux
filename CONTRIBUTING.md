@@ -2,7 +2,7 @@
 
 Obrigado pelo interesse. O repositório tem duas partes, com regras diferentes:
 
-- **Tutorial** (`docs/01` a `docs/08`): passo a passo para quem está montando o
+- **Tutorial** (`docs/01` a `docs/09`): passo a passo para quem está montando o
   próprio servidor.
 - **Diário** (`docs/_lab/`, `docs/BUGS/`, `docs/DECISOES/`): histórico do que foi
   testado, com datas, versões e erros.
