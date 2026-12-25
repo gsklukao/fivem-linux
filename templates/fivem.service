@@ -1,27 +1,23 @@
 # =============================================================================
-# fivem.service — FXServer (FiveM) no servidor
+# fivem.service: FXServer + txAdmin
 # -----------------------------------------------------------------------------
-# Instalar:  /etc/systemd/system/fivem.service
+# Instalar:   /etc/systemd/system/fivem.service (docs/04-txadmin.md)
 # Recarregar: systemctl daemon-reload
-# Operar:    systemctl start|stop|restart fivem
-# Logs:      journalctl -u fivem -f    (ou -b -o cat)
+# Operar:     systemctl start|stop|restart fivem
+# Logs:       journalctl -u fivem -f
 #
-# Decisoes:
 #  - roda como usuario de sistema "fivem", nunca como root;
-#  - sandbox do systemd: / somente leitura, sem home, sem devices, sem caps;
-#  - limites de cgroup para o servidor nao competir com o roteador/DNS/DHCP;
-#  - KillSignal=SIGINT: o FXServer trata Ctrl+C para desligar salvando dados.
-#
-# Estado: F1 (LAN only). Nada publicado na WAN.
+#  - sandbox: sistema somente leitura, sem home, sem devices, sem capabilities;
+#  - limite de memoria proporcional a RAM da VPS;
+#  - KillSignal=SIGINT: o FXServer desliga salvando os dados.
 # =============================================================================
 
 [Unit]
-Description=FiveM FXServer (LAN lab) - by XxKingxX
+Description=FiveM FXServer - by XxKingxX
 Documentation=https://docs.fivem.net/docs/server-manual/
 After=network-online.target
 Wants=network-online.target
-# Nao amarrar em network-online para nao travar boot se o WAN demorar:
-# o FXServer sobe, falha no login e o Restart cuida disso.
+# Cinco falhas em 5 minutos param as tentativas (start-limit-hit).
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
@@ -31,9 +27,8 @@ User=fivem
 Group=fivemadm
 WorkingDirectory=/opt/fivem/server-data
 Environment=HOME=/opt/fivem
-# F2: dados do txAdmin (painel, admins, bans) dentro do server-data.
+# Dados do txAdmin (painel, admins, bans) dentro do server-data.
 Environment=TXHOST_DATA_PATH=/opt/fivem/server-data/txData
-# +exec server.cfg carrega a configuracao do diretorio de trabalho.
 ExecStartPre=/usr/local/sbin/fivem-preflight
 # PROBLEMA: o FXServer encerra com "Quitting: Ctrl-C pressed in server console"
 # quando o stdin chega em EOF — e o systemd entrega /dev/null por padrao, o que
@@ -43,7 +38,7 @@ ExecStartPre=/usr/local/sbin/fivem-preflight
 RuntimeDirectory=fivem
 RuntimeDirectoryMode=0750
 ExecStartPre=-/usr/bin/mkfifo -m 600 /run/fivem/stdin
-# F2: SEM "+exec server.cfg". Nesse modo o FXServer inicia o txAdmin
+# SEM "+exec server.cfg". Nesse modo o FXServer inicia o txAdmin
 # (componente monitor) na 40120, e o txAdmin sobe o servidor usando o cfg
 # gerenciado por ele (autostart=true apos a configuracao inicial).
 # ATENCAO: neste modo o stdin do FIFO vai para o monitor, NAO para o servidor
@@ -64,10 +59,9 @@ TimeoutStopSec=90
 Restart=always
 RestartSec=5
 
-# --- cgroup: deixa 2 threads e RAM para roteador/DNS/DHCP --------------------
-CPUQuota=600%
-MemoryHigh=6G
-MemoryMax=8G
+# --- limites: deixam memoria para o banco e para o sistema -------------------
+MemoryHigh=70%
+MemoryMax=80%
 TasksMax=4096
 LimitNOFILE=65536
 
